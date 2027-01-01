@@ -222,7 +222,7 @@ describe('wiring', () => {
 
   it('opens labels by minting a fresh link rather than a stored expiring one', () => {
     expect(appSource).toContain('async function openShippoLabel');
-    expect(appSource).toContain("onclick=\"event.preventDefault(); openShippoLabel(");
+    expect(appSource).toContain("on.click(['$prevent'], ['openShippoLabel'");
   });
 });
 

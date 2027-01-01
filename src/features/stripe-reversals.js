@@ -150,7 +150,7 @@ function raiseDisputedStripeSales(signals) {
     detail: said.detail,
     tone: SYNC_TONES.PENDING,
     actionLabel: 'Open disputes in Stripe',
-    action: "window.open('https://dashboard.stripe.com/disputes', '_blank', 'noopener')",
+    action: ['openWebPage', 'https://dashboard.stripe.com/disputes'],
   });
 }
 
@@ -189,7 +189,7 @@ function showRefundAlert(items) {
     detail: said.detail,
     tone: SYNC_TONES.PENDING,
     actionLabel: 'Review refunds',
-    action: "switchTab('todo')",
+    action: ['switchTab', 'todo'],
   });
 }
 
@@ -241,7 +241,7 @@ function reverseSalesWithUndo(items, reason) {
     title: `Reversed ${reversed} sale${reversed === 1 ? '' : 's'}`,
     detail: `${copies} cop${copies === 1 ? 'y is' : 'ies are'} back in stock and the sale${reversed === 1 ? ' is' : 's are'} out of your earnings. The sale${reversed === 1 ? ' stays' : 's stay'} in your history, marked as voided.`,
     actionLabel: 'Undo',
-    action: 'undoLastReversalFromAlert(event)',
+    action: [['$stop'], ['undoLastReversalFromAlert']],
   });
 }
 

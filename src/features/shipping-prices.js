@@ -5,10 +5,11 @@ import { activeBook, BOOK_LIST, getState, states } from '../core/store.js';
 import { getWeightInKg, renderShippingAnalysisHub, shipAnalysisBookFilter } from './shipping-costs.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { REGION_NAMES, shippingPriceCheck } from '../lib/shipping-price-check.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
+import { now, on } from '../lib/actions.js';
 
 function getShipRecoMode() {
   return storageRead(`lm-ship-reco-mode-${shipAnalysisBookFilter}`) || 'blended';
@@ -373,17 +374,17 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
             <div style="flex:1;">
               <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Base ($)</span>
               <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentBase.toFixed(2)}"
-                onblur="updateManualShippingRates(${jsArg(meta.key)}, 'base', this.value)"
+                ${on.blur('updateManualShippingRates', String(meta.key), 'base', now('value'))}
                 style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
             <div style="flex:1;">
               <span style="font-size:12.5px; color:var(--os-second); display:block; margin-bottom:2px;">Add-on ($)</span>
               <input type="number" inputmode="decimal" step="0.50" min="0" value="${currentAddon.toFixed(2)}"
-                onblur="updateManualShippingRates(${jsArg(meta.key)}, 'addon', this.value)"
+                ${on.blur('updateManualShippingRates', String(meta.key), 'addon', now('value'))}
                 style="width:100%; padding:6px 8px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); text-align:right; font-family:var(--os-font); outline:none;" />
             </div>
           </div>
-          <button class="btn sm ghost" onclick="applySmartShippingRates(${jsArg(meta.key)}, ${recoBase}, ${recoAddon})"
+          <button class="btn sm ghost" ${on.click('applySmartShippingRates', String(meta.key), recoBase, recoAddon)}
             style="width:100%; font-size:12.5px; padding:4px; border-radius:var(--os-r-field); text-align:center; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px; height:28px; border:1px dashed var(--os-hair); cursor:pointer;">
             ⚡ Apply Recommended
           </button>
@@ -431,7 +432,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
         <div style="display:flex; flex-direction:column; gap:12px;">
           <div class="form-group" style="margin:0;">
             <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Select Book</label>
-            <select id="sim-book-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+            <select id="sim-book-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
               ${bookOptionsHtml}
             </select>
           </div>
@@ -439,11 +440,11 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
           <div style="display:flex; gap:12px;">
             <div class="form-group" style="flex:1; margin:0;">
               <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Quantity</label>
-              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+              <input type="number" inputmode="numeric" id="sim-qty-input" value="1" min="1" max="100" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
             </div>
             <div class="form-group" style="flex:1; margin:0;">
               <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Destination</label>
-              <select id="sim-region-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+              <select id="sim-region-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
                 <option value="ON">Ontario 🍁</option>
                 <option value="CA">Rest of Canada 🇨🇦</option>
                 <option value="US">United States 🇺🇸</option>
@@ -455,7 +456,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
           <div style="display:flex; gap:12px;">
             <div class="form-group" style="flex:1; margin:0;">
               <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">Packaging Tare</label>
-              <select id="sim-tare-select" onchange="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
+              <select id="sim-tare-select" ${on.change('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer;">
                 <option value="0">None (0 g)</option>
                 <option value="0.05" selected>Bubble Mailer (+50 g)</option>
                 <option value="0.15">Cardboard Box (+150 g)</option>
@@ -466,7 +467,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
               <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
                 Manual Weight <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(kg)</span>
               </label>
-              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+              <input type="number" inputmode="decimal" id="sim-weight-override" placeholder="Auto-calculated" step="0.05" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
             </div>
           </div>
 
@@ -474,7 +475,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
             <label style="font-size:12.5px; font-weight:700;  color:var(--os-muted); margin-bottom:4px; display:block;">
               Custom Postage Override <span style="font-weight:400; text-transform:none; color:var(--os-muted);">(optional)</span>
             </label>
-            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" oninput="updateShippingSimulation()" style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
+            <input type="number" inputmode="decimal" id="sim-postage-override" placeholder="Use default band fallback" step="0.50" min="0" ${on.input('updateShippingSimulation')} style="width:100%; padding:8px 12px; font-size:13px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; text-align:right; font-family:var(--os-font);" />
           </div>
         </div>
 
@@ -487,7 +488,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
   `;
 
   const insightsHtml = `
-    <details class="shipping-pnl-insights" ${isInsightsOpen ? 'open' : ''} ontoggle="onShipInsightsToggle(this.open)" style="margin-bottom: 24px !important;">
+    <details class="shipping-pnl-insights" ${isInsightsOpen ? 'open' : ''} ${on.toggle('onShipInsightsToggle', now('open'))} style="margin-bottom: 24px !important;">
       <summary>
         <span>
           <span class="shipping-pnl-eyebrow">Insights</span>
@@ -509,7 +510,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
           <div style="background:var(--os-inset); padding:8px 12px; border-radius:var(--os-r-field); border:1px solid var(--os-hair); font-size:12.5px; color:var(--os-second); display:flex; align-items:center; gap:12px; font-weight:600; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:4px;">
               <span style="font-size:14px;">⚖️</span> Weight Profile:
-              <select id="ship-reco-weight-select" onchange="onShipRecoWeightSelectChange(this.value)" style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
+              <select id="ship-reco-weight-select" ${on.change('onShipRecoWeightSelectChange', now('value'))} style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
                 <option value="default" ${weightOverride === 'default' ? 'selected' : ''}>Book Weight (${bookWeightKg.toFixed(2)} kg)</option>
                 <option value="under_0.5" ${weightOverride === 'under_0.5' ? 'selected' : ''}>Under 0.5 kg (0.3 kg)</option>
                 <option value="0.5_1" ${weightOverride === '0.5_1' ? 'selected' : ''}>0.5 - 1 kg (0.8 kg)</option>
@@ -518,7 +519,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
                 <option value="custom" ${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'selected' : ''}>Custom Weight...</option>
               </select>
               <input id="ship-reco-custom-weight-input" type="number" inputmode="decimal" step="0.1" min="0.01" value="${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? parseFloat(weightOverride).toFixed(2) : bookWeightKg.toFixed(2)}"
-                onchange="onShipRecoCustomWeightChange(this.value)"
+                ${on.change('onShipRecoCustomWeightChange', now('value'))}
                 style="display:${!['default','under_0.5','0.5_1','1_2','over_2'].includes(weightOverride) ? 'inline-block' : 'none'}; width:60px; padding:3px 6px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); text-align:right; font-family:var(--os-font); outline:none; margin-left:4px;" />
               <span style="font-size:12.5px; color:var(--os-muted); font-weight:400; margin-left:4px;">(${recoData.bandName})</span>
             </div>
@@ -527,7 +528,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
 
             <div style="display:flex; align-items:center; gap:4px;">
               <span style="font-size:14px;">⚙️</span> Methodology:
-              <select id="ship-reco-mode-select" onchange="onShipRecoModeChange(this.value)" style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
+              <select id="ship-reco-mode-select" ${on.change('onShipRecoModeChange', now('value'))} style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:pointer; margin-left:4px;">
                 <option value="blended" ${recoMode === 'blended' ? 'selected' : ''}>Blended (History + CP)</option>
                 <option value="cpost" ${recoMode === 'cpost' ? 'selected' : ''}>Canada Post Only</option>
               </select>
@@ -537,7 +538,7 @@ function buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, 
 
             <div style="display:flex; align-items:center; gap:4px; opacity:${recoMode === 'cpost' ? '0.5' : '1'};">
               <span style="font-size:14px;">🎯</span> Risk Profile:
-              <select id="ship-reco-percentile-select" onchange="onShipRecoPercentileChange(this.value)" ${recoMode === 'cpost' ? 'disabled' : ''} style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:${recoMode === 'cpost' ? 'not-allowed' : 'pointer'}; margin-left:4px;">
+              <select id="ship-reco-percentile-select" ${on.change('onShipRecoPercentileChange', now('value'))} ${recoMode === 'cpost' ? 'disabled' : ''} style="padding:4px 8px; font-size:12.5px; border:1px solid var(--os-hair); border-radius:var(--os-r-field); background:var(--os-tile); color:var(--os-ink); outline:none; font-weight:600; cursor:${recoMode === 'cpost' ? 'not-allowed' : 'pointer'}; margin-left:4px;">
                 <option value="90" ${recoPercentile === 90 ? 'selected' : ''}>Conservative (90th %)</option>
                 <option value="75" ${recoPercentile === 75 ? 'selected' : ''}>Balanced (75th %)</option>
                 <option value="50" ${recoPercentile === 50 ? 'selected' : ''}>Aggressive (50th %)</option>

@@ -468,7 +468,7 @@ function showPostageSweepAlert({ filed, linked, blank, needsReview, source = 'Ca
     detail,
     actionLabel: (blank || needsReview) ? 'Review labels' : '',
     action: (blank || needsReview)
-      ? `openShippingReconciliationFromAlert(event, '${source === 'your email' ? 'email' : 'canadapost'}')` : '',
+      ? [['$stop'], ['openShippingReconciliationFromAlert', null, source === 'your email' ? 'email' : 'canadapost']] : '',
   });
 }
 

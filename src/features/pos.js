@@ -43,7 +43,7 @@ import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { recordOrder, voidHistEntry } from './sales-ledger.js';
 import { updateDash } from './dashboard.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { posOversellSummary, posStockView } from '../lib/pos-stock.js';
@@ -54,7 +54,7 @@ import { storageSet, storageRead } from '../lib/safe-storage.js';
 import { bareIsbn } from '../lib/app-search.js';
 import { printReceipt } from '../lib/print-look.js';
 import { bookForCode, cameraScanSupported, openCameraScanner } from '../lib/barcode-scan.js';
-import { registerActions } from '../lib/actions.js';
+import { on, registerActions } from '../lib/actions.js';
 import { renderQrCode } from '../lib/qrcode.js';
 
 // ── EVENT POS ──
@@ -390,9 +390,9 @@ function posCartRowHtml(row, txnCurrency) {
         </div>
         <div class="pos-line-total mono-num">${lineTotal}</div>
         <div class="pos-line-actions">
-          <button type="button" class="pos-line-btn" onclick="openPosPriceModal(${jsArg(row?.book?.id ?? '')})" title="Adjust the price of this line">Adjust</button>
-          <button type="button" class="pos-line-btn" onclick="posGenerateLineQR(${jsArg(row?.book?.id ?? '')})" title="Payment QR for this line">QR</button>
-          <button type="button" class="pos-line-btn danger" onclick="posRemoveItem(${jsArg(row?.book?.id ?? '')})" title="Remove ${title} from the cart" aria-label="Remove ${title} from the cart">✕</button>
+          <button type="button" class="pos-line-btn" ${on.click('openPosPriceModal', String(row?.book?.id ?? ''))} title="Adjust the price of this line">Adjust</button>
+          <button type="button" class="pos-line-btn" ${on.click('posGenerateLineQR', String(row?.book?.id ?? ''))} title="Payment QR for this line">QR</button>
+          <button type="button" class="pos-line-btn danger" ${on.click('posRemoveItem', String(row?.book?.id ?? ''))} title="Remove ${title} from the cart" aria-label="Remove ${title} from the cart">✕</button>
         </div>
       </div>
     `;
@@ -448,8 +448,8 @@ function posBookCardHtml(book) {
     : '';
   const editControls = posOnly
     ? `<div class="pos-card-actions">
-           <button class="btn sm pos-card-btn" onclick="openPosBookModal(${jsArg(book.id)})" aria-label="Edit or view QR">✎ Edit / QR</button>
-           <button class="btn sm danger-btn pos-card-btn pos-card-btn-danger" onclick="removePosBook(${jsArg(book.id)})" title="Remove POS-only book" aria-label="Remove POS-only book">✕</button>
+           <button class="btn sm pos-card-btn" ${on.click('openPosBookModal', String(book.id))} aria-label="Edit or view QR">✎ Edit / QR</button>
+           <button class="btn sm danger-btn pos-card-btn pos-card-btn-danger" ${on.click('removePosBook', String(book.id))} title="Remove POS-only book" aria-label="Remove POS-only book">✕</button>
          </div>`
     : '';
   const isActiveClass = qty > 0 ? ' is-active' : '';
@@ -464,9 +464,9 @@ function posBookCardHtml(book) {
         </div>
         <div>
           <div class="pos-qty-wrapper">
-            <button class="pos-qty-btn" aria-label="Decrease quantity" onclick="posUpdateQty(${jsArg(book.id)}, -1)">-</button>
+            <button class="pos-qty-btn" aria-label="Decrease quantity" ${on.click('posUpdateQty', String(book.id), -1)}>-</button>
             <span class="pos-qty-val"${qty > 0 ? ' style="color:var(--os-ink);"' : ''}>${qty}</span>
-            <button class="pos-qty-btn" aria-label="Increase quantity" onclick="posUpdateQty(${jsArg(book.id)}, 1)">+</button>
+            <button class="pos-qty-btn" aria-label="Increase quantity" ${on.click('posUpdateQty', String(book.id), 1)}>+</button>
           </div>
           ${editControls}
         </div>
@@ -554,7 +554,7 @@ function renderPOS() {
     grid.innerHTML = `<div class="pos-search-empty">No books match <strong>&ldquo;${escapeHtml(posSearchQuery)}&rdquo;</strong>.<span class="pos-search-empty-hint">Clear the search to see every book.</span></div>`;
   } else {
     grid.innerHTML = booksArr.map(posBookCardHtml).join('') + (allowPosOnly && !posSearchQuery ? `
-      <button type="button" class="card pos-card pos-add-tile" onclick="openPosBookModal()" aria-label="Add POS-only book">
+      <button type="button" class="card pos-card pos-add-tile" ${on.click('openPosBookModal')} aria-label="Add POS-only book">
         <div class="pos-add-tile-icon" aria-hidden="true">＋</div>
         <div class="pos-add-tile-title">Add POS-only book</div>
         <div class="pos-add-tile-sub">Guest / consignment titles. Stays out of your catalog &amp; ledger.</div>
@@ -664,9 +664,9 @@ function renderFairMode(booksArr, titleCount, cartRows, totalText) {
 function fairPaintCharge(cartRows, totalText) {
   $('fm-charge-total').textContent = totalText;
   $('fm-charge-lines').innerHTML = cartRows.map((row) => {
-    const id = escapeHtml(JSON.stringify(String(row.book.id)));
+    const id = String(row.book.id);
     const line = row.convertedLine === null ? posFormat(row.sourceLine, row.sourceCode) : posFormat(row.convertedLine, posTransactionCurrency);
-    return `<li class="fm-line"><span class="fm-line-title">${escapeHtml(row.book.title)}</span><span class="fm-line-qty tnum">×${row.qty}</span><span class="fm-line-amt tnum">${line}</span><button type="button" class="fm-line-minus" onclick="posUpdateQty(${id}, -1)" aria-label="Remove one: ${escapeHtml(row.book.title)}">−</button></li>`;
+    return `<li class="fm-line"><span class="fm-line-title">${escapeHtml(row.book.title)}</span><span class="fm-line-qty tnum">×${row.qty}</span><span class="fm-line-amt tnum">${line}</span><button type="button" class="fm-line-minus" ${on.click('posUpdateQty', id, -1)} aria-label="Remove one: ${escapeHtml(row.book.title)}">−</button></li>`;
   }).join('');
   posRenderOversellNote('fm-charge-oversell', posOversellSummary(posStockLines()));
   const last = readLastMethod();
@@ -750,8 +750,8 @@ function renderFairToday() {
   $('fm-today-list').innerHTML = day.sales.map((sale) => {
     const lines = sale.lines.map((l) => `${escapeHtml(l.title)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ');
     const time = sale.at ? _FAIR_SALE_TIME_FMT.format(new Date(sale.at)) : '';
-    const num = escapeHtml(JSON.stringify(String(sale.num)));
-    return `<li class="fm-today-sale"><div class="fm-today-main"><span class="fm-today-lines">${lines}</span><span class="fm-today-meta">${escapeHtml(time)}</span></div><span class="fm-today-amt tnum">${escapeHtml(fairTotalsText(sale.totals))}</span><button type="button" class="fm-today-void" onclick="fairVoidSale(${num})" aria-label="Void this sale: ${lines}">Void</button></li>`;
+    const num = String(sale.num);
+    return `<li class="fm-today-sale"><div class="fm-today-main"><span class="fm-today-lines">${lines}</span><span class="fm-today-meta">${escapeHtml(time)}</span></div><span class="fm-today-amt tnum">${escapeHtml(fairTotalsText(sale.totals))}</span><button type="button" class="fm-today-void" ${on.click('fairVoidSale', num)} aria-label="Void this sale: ${lines}">Void</button></li>`;
   }).join('');
 }
 

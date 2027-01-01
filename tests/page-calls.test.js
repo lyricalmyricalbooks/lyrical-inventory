@@ -1,6 +1,6 @@
 // Buttons that name the page function they call, as data (src/lib/actions.js).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calls, callsOf, exposeToPage, isExposed, now, on, onActionFailure, pageOpenedBy, pressPasses } from '../src/lib/actions.js';
+import { callList, calls, callsOf, exposeToPage, isExposed, now, on, onActionFailure, pageOpenedBy, pressPasses } from '../src/lib/actions.js';
 import { callsInPage, calledNames, namesInTemplates } from '../scripts/page-calls.mjs';
 
 const log = [];
@@ -86,6 +86,39 @@ describe('a button that calls a page function', () => {
     $('#ok').click();
     expect(log).toEqual([['inner']]);
     quiet.mockRestore();
+  });
+});
+
+describe('the small jobs a button can do by itself', () => {
+  it('$self: what follows runs only when the box itself was pressed, not something in it', () => {
+    show(`<div ${on.click(['$self'], ['inner', 'close'])}><p>Inside</p></div>`);
+    $('p').click();
+    expect(log).toEqual([]);
+    $('div').click();
+    expect(log).toEqual([['inner', 'close']]);
+  });
+
+  it('$fold closes the fold around it, and $mark leaves a note on the element', () => {
+    show(`<details open><summary>More</summary><button ${on.click(['$fold'], ['$mark', 'touched'])}>Pick</button></details>`);
+    $('button').click();
+    expect($('details').open).toBe(false);
+    expect($('button').dataset.touched).toBe('1');
+  });
+
+  it('passes on whether a fold is open', () => {
+    show(`<details ${on.toggle('inner', now('open'))}></details>`);
+    $('details').open = true;
+    $('details').dispatchEvent(new Event('toggle'));
+    expect(log.at(-1)).toEqual(['inner', true]);
+  });
+
+  it('keeps what a message should do as one call or several, and draws both', () => {
+    expect(callList(['inner', 1])).toEqual([['inner', 1]]);
+    expect(callList([['inner', 1], ['after']])).toEqual([['inner', 1], ['after']]);
+    expect(callList('')).toEqual([]);
+    show(`<button ${on.click(['outer'], ...callList(['inner', 1]))}>Open</button>`);
+    $('button').click();
+    expect(log).toEqual([['outer'], ['inner', 1]]);
   });
 });
 

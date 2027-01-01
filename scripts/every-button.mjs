@@ -19,18 +19,13 @@ const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: tru
   return f.isDirectory() ? files(at) : /\.(js|html)$/.test(f.name) ? [at] : [];
 });
 
-/** The names a page's markup runs when something is clicked, changed, typed or sent: inline calls and named actions. */
+/** The names a page's markup runs when something is clicked, changed, typed or sent: calls and named actions. */
 export function namesIn(text) {
   const names = new Set();
   // data-action="fair.pay", data-on-change="…": the name itself.
   for (const m of text.matchAll(/data-(?:action|on-change|on-input)=\\?["']([\w.-]+)\\?["']/g)) names.add(m[1]);
   // data-action='["saveInvoice","x"]' in a page, on.click('saveInvoice', id) in a template: the function's name.
   for (const name of [...calledNames(text, { page: true }), ...calledNames(text)]) names.add(name);
-  // onclick="saveInvoice('x')": every call that isn't something's method.
-  for (const m of text.matchAll(/\bon(?:click|change|submit|input|blur|keydown|drop)=(\\?)(["'])([\s\S]*?)\1\2/g)) {
-    for (const call of m[3].matchAll(/(?<![\w.$])(?:window\.)?([A-Za-z_$][\w$]*)\s*\(/g)) names.add(call[1]);
-  }
-  for (const not of ['if', 'function', 'return', 'String', 'Number', 'parseInt', 'parseFloat', 'setTimeout', 'escapeHtml', 'esc', 'encodeURIComponent', 'alert', 'print']) names.delete(not);
   return names;
 }
 

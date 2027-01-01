@@ -6,7 +6,7 @@
 // Lifted out of src/main.js as one unit. main.js and this module import from
 // each other; that cycle is fine because nothing here reads an imported name
 // at module-evaluation time — every export is a function called later. The
-// inline onclick handlers reach these through the Object.assign(window, …)
+// the page's buttons reach these through the Object.assign(window, …)
 // list in main.js's startup, as before.
 import { confirmDialog } from '../lib/modal.js';
 import {
@@ -17,8 +17,9 @@ import {
   showToast,
 } from '../main.js';
 import { activeBook } from '../core/store.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
+import { on } from '../lib/actions.js';
 
 let activeSimTab = 'Overview';
 
@@ -178,7 +179,7 @@ function renderMockSpreadsheet() {
   if (!mockData[activeSimTab]) activeSimTab = 'Overview';
 
   tabsContainer.innerHTML = Object.keys(mockData).map(tab =>
-    `<button type="button" onclick="selectSimSheetTab(${jsArg(tab)})" class="mock-sheets-tab${tab === activeSimTab ? ' active' : ''}" aria-pressed="${tab === activeSimTab}">${escapeHtml(tab)}</button>`).join('');
+    `<button type="button" ${on.click('selectSimSheetTab', String(tab))} class="mock-sheets-tab${tab === activeSimTab ? ' active' : ''}" aria-pressed="${tab === activeSimTab}">${escapeHtml(tab)}</button>`).join('');
 
   const rows = mockData[activeSimTab] || [];
   if (countEl) countEl.textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;

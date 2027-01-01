@@ -183,8 +183,8 @@ describe('the empty buyer table', () => {
   it('uses the rich empty state with an icon and a call to action', () => {
     expect(emptyFn.match(/empty-state sys-empty/g)).toHaveLength(2);
     expect(emptyFn.match(/sys-empty-actions/g)).toHaveLength(2);
-    expect(emptyFn).toMatch(/clearCustomerFilters\(\)/);
-    expect(emptyFn).toMatch(/customerPullStripe\(\)/);
+    expect(emptyFn).toContain("on.click('clearCustomerFilters')");
+    expect(emptyFn).toContain("on.click('customerPullStripe')");
   });
 
   it('counts the buyers that are hidden, in tabular figures', () => {

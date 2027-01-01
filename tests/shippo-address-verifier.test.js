@@ -296,7 +296,7 @@ describe('destination address verifier — verdict panel', () => {
     expect(panel.innerHTML).toContain('commercial');
     expect(panel.innerHTML).toContain('Address inputted was standardized.');
     expect(panel.innerHTML).toContain('731 Market St');
-    expect(panel.innerHTML).toContain('applyVerifiedAddressCorrections()');
+    expect(panel.innerHTML).toContain('applyVerifiedAddressCorrections');
   });
 
   it('flags an undeliverable address in the error tone with nothing to apply', async () => {
@@ -308,7 +308,7 @@ describe('destination address verifier — verdict panel', () => {
 
     expect(panel.className).toContain('err');
     expect(panel.innerHTML).toContain('Undeliverable');
-    expect(panel.innerHTML).not.toContain('applyVerifiedAddressCorrections()');
+    expect(panel.innerHTML).not.toContain('applyVerifiedAddressCorrections');
   });
 
   it('escapes what Shippo sends back rather than injecting it', async () => {
@@ -360,7 +360,7 @@ describe('destination address verifier — staleness', () => {
     // With a key and a connection the edit is re-checked on its own.
     expect(verifier.panel().innerHTML).toContain('checking it again');
     // A stale verdict must not still be offering to rewrite the form.
-    expect(verifier.panel().innerHTML).not.toContain('applyVerifiedAddressCorrections()');
+    expect(verifier.panel().innerHTML).not.toContain('applyVerifiedAddressCorrections');
   });
 
   it('stops vouching for an edited address when a label purchase asks', async () => {
@@ -561,7 +561,7 @@ describe('destination address verifier — applying corrections', () => {
 
     const panel = verifier.panel();
     expect(panel.className).not.toContain('stale');
-    expect(panel.innerHTML).not.toContain('applyVerifiedAddressCorrections()');
+    expect(panel.innerHTML).not.toContain('applyVerifiedAddressCorrections');
     expect(verifier.currentDestinationVerification()).not.toBeNull();
   });
 
@@ -844,14 +844,14 @@ describe('the ledger row’s verify cell', () => {
 
   it('offers a verify button on an unchecked order', () => {
     const html = cellFor(ledgerOrder());
-    expect(html).toContain('verifyLedgerOrderAddress(');
+    expect(html).toContain('verifyLedgerOrderAddress');
     expect(html).toContain('Verify address');
   });
 
   it('says so instead of offering a check it cannot run', () => {
     const html = cellFor(ledgerOrder({ shipAddr1: '' }));
     expect(html).toContain('No address');
-    expect(html).not.toContain('verifyLedgerOrderAddress(');
+    expect(html).not.toContain('verifyLedgerOrderAddress');
     // Wrapped, or the Recipient cell's span rule truncates it to an ellipsis.
     expect(html.startsWith('<div class="ship-verify-cell"')).toBe(true);
   });
@@ -864,7 +864,7 @@ describe('the ledger row’s verify cell', () => {
     );
     const html = cellFor(order);
     expect(html).toContain('Needs corrections');
-    expect(html).toContain('applyLedgerAddressCorrections(');
+    expect(html).toContain('applyLedgerAddressCorrections');
     expect(html).toContain('Fix 3');
   });
 
@@ -877,7 +877,7 @@ describe('the ledger row’s verify cell', () => {
     const edited = { ...order, shipPostal: '94104' };
     const html = cellFor(edited);
     expect(html).toContain('Re-verify address');
-    expect(html).not.toContain('applyLedgerAddressCorrections(');
+    expect(html).not.toContain('applyLedgerAddressCorrections');
     expect(html).not.toContain('Needs corrections');
   });
 

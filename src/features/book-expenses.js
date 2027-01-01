@@ -6,7 +6,7 @@ import { $, today, showToast, saveState, isAuthor, TAX_CENTER, _fxRateCache, fet
 import { getBook, activeBook, getState, BOOKS, states } from '../core/store.js';
 import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, normalizeCurrencyCode } from '../lib/money.js';
 import { storageRead } from '../lib/safe-storage.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { updateDash } from './dashboard.js';
 import { syncToSheets, notifyPublisherSubmission } from './sheets-bridge.js';
@@ -18,7 +18,7 @@ import {
   isLocalReceipt, localRefPath, isGratuityExpense, receiptRefsOf, expenseMissingReceipt, expensesWithSettlements,
   isRentExpense
 } from '../lib/receipt-storage.js';
-import { registerActions, registeredActions } from '../lib/actions.js';
+import { now, on, registerActions, registeredActions } from '../lib/actions.js';
 import { costIconHtml, renderExpenseTiles } from './bento.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
 import { showGstFields } from './tax-entries.js';
@@ -243,7 +243,7 @@ function _expenseReceiptLinks(refs) {
     const name = receiptRefName(r);
     const thumb = `<span class="exp-receipt-thumb" data-thumb-key="${_receiptThumbKey(r)}" aria-hidden="true">${receiptLooksLikeImage(r) || isLocalReceipt(r) ? '🧾' : '📄'}</span>`;
     if (isLocalReceipt(r)) {
-      return `<a href="#" class="exp-receipt-link" title="${escapeHtml(name)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(localRefPath(r)))})">${thumb}${refs.length > 1 ? label : 'View Local'}</a>`;
+      return `<a href="#" class="exp-receipt-link" title="${escapeHtml(name)}" ${on.click(['$prevent'], ['viewLocalReceipt', localRefPath(r)])}>${thumb}${refs.length > 1 ? label : 'View Local'}</a>`;
     }
     const href = followableUrl(r);
     return href
@@ -321,11 +321,11 @@ function _canManageExpenseReceipts(e) {
 }
 
 function _addExpenseReceiptButton(id, missing = false) {
-  return `<button type="button" class="btn sm outline exp-add-receipt${missing ? ' is-missing' : ''}" onclick="addReceiptsToExpense(${Number(id)})" title="${isAuthor() ? 'Send another receipt for this expense to the publisher' : 'Attach another receipt to this expense'}" aria-label="Add a receipt to this expense">${missing ? '＋ Add receipt' : '＋ Receipt'}</button>`;
+  return `<button type="button" class="btn sm outline exp-add-receipt${missing ? ' is-missing' : ''}" ${on.click('addReceiptsToExpense', Number(id))} title="${isAuthor() ? 'Send another receipt for this expense to the publisher' : 'Attach another receipt to this expense'}" aria-label="Add a receipt to this expense">${missing ? '＋ Add receipt' : '＋ Receipt'}</button>`;
 }
 
 function _manageExpenseReceiptsButton(id) {
-  return `<button type="button" class="btn sm outline exp-add-receipt" onclick="openExpenseReceipts(${Number(id)})" title="See, add or remove this expense's receipts" aria-label="Manage this expense's receipts">Manage</button>`;
+  return `<button type="button" class="btn sm outline exp-add-receipt" ${on.click('openExpenseReceipts', Number(id))} title="See, add or remove this expense's receipts" aria-label="Manage this expense's receipts">Manage</button>`;
 }
 
 // A busy book has hundreds of expenses, and drawing every row made opening
@@ -389,7 +389,7 @@ function renderExpenses() {
             <div class="e-icon" aria-hidden="true">🧾</div>
             <strong>No expenses yet</strong>
             <p>Printing, postage, ISBNs, fair tables: log what this book costs and its real profit shows up on the dashboard.</p>
-            <button type="button" class="btn sm gold" onclick="openBatchExpenseModal('book')" title="Log several receipts and expenses at once">
+            <button type="button" class="btn sm gold" ${on.click('openBatchExpenseModal', 'book')} title="Log several receipts and expenses at once">
               <span aria-hidden="true">📄</span>
               <span>Log several at once</span>
             </button>
@@ -425,7 +425,7 @@ function renderExpenses() {
   body.innerHTML = visible.map(e => {
     if (e.pendingAuth) {
       const actionCell = window.IS_PUBLISHER
-        ? `<div class="approval-actions"><button class="appr-btn approve" onclick="approveSubmission('expenses', ${jsArg(e._subKey)})" aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" onclick="rejectSubmission('expenses', ${jsArg(e._subKey)})" title="Reject submission" aria-label="Reject submission">✕</button></div>`
+        ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'expenses', String(e._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'expenses', String(e._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
         : `<span style="font-size:12.5px;color:var(--os-text-warn);">Awaiting Publisher</span>`;
       return `<tr class="is-awaiting">
         ${showSelectCol ? '<td></td>' : ''}
@@ -448,7 +448,7 @@ function renderExpenses() {
         ? `<span class="pill green" style="font-size:12.5px;"${e.settlementId ? ` title="Paid back in the author settlement of ${escapeHtml(fmtD(e.receivedDate))}"` : ''}>✓ Received</span>`
         : '<span style="font-size:12.5px;color:var(--os-muted);">Pending</span>';
     const actionCell = (!e.received && !isAuthor() && !isGratuity)
-      ? `<button class="edit-btn" onclick="voidExpense(${e.id})" title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
+      ? `<button class="edit-btn" ${on.click('voidExpense', e.id)} title="Remove" aria-label="Remove" style="opacity:1;color:var(--os-text-bad);">✕</button>` : '';
     const receiptRefs = receiptRefsOf(e);
     const baseReceiptLink = receiptRefs.length ? (
       _expenseReceiptLinks(receiptRefs)
@@ -500,7 +500,7 @@ function renderExpenses() {
 
     const selectCell = showSelectCol
       ? (eligibleIds.has(e.id)
-        ? `<td><input type="checkbox" onchange="toggleExpenseReimburseSelect(${e.id}, this.checked)" ${_expReimburseSelection.has(e.id) ? 'checked' : ''}></td>`
+        ? `<td><input type="checkbox" ${on.change('toggleExpenseReimburseSelect', e.id, now('checked'))} ${_expReimburseSelection.has(e.id) ? 'checked' : ''}></td>`
         : '<td></td>')
       : '';
 

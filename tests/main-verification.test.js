@@ -125,7 +125,7 @@ describe('main.js window binding verification', () => {
 
   it('offers a safe reapply path for already-applied website orders', () => {
     expect(appSource).toContain('function reapplyOne');
-    expect(appSource).toContain('onclick="reapplyOne');
+    expect(appSource).toContain("on.click('reapplyOne'");
     expect(appSource).toContain('does not decrement stock');
   });
 
@@ -133,9 +133,9 @@ describe('main.js window binding verification', () => {
     expect(appSource).toContain('function cancelOrder');
     expect(appSource).toContain('function restoreOrder');
     expect(appSource).toContain('function unapplyOne');
-    expect(appSource).toContain('onclick="cancelOrder');
-    expect(appSource).toContain('onclick="restoreOrder');
-    expect(appSource).toContain('onclick="unapplyOne');
+    expect(appSource).toContain("on.click('cancelOrder'");
+    expect(appSource).toContain("on.click('restoreOrder'");
+    expect(appSource).toContain("on.click('unapplyOne'");
     expect(appSource).toContain('show-all-orders-chk');
   });
 

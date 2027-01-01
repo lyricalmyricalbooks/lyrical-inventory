@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { describeArtistSettlement } from '../src/lib/earnings.js';
 import { needsSettleUp, settleUpModel, settleUpHtml, settlementPayoutSummary } from '../src/lib/settle-up-view.js';
+import { callsOf } from '../src/lib/actions.js';
 
 // The figures from the owner's screenshot: the author holds 574.68, keeps their
 // 74.71 share, so owes 499.97; the publisher owes 267.76 → author sends 232.21.
@@ -89,8 +90,8 @@ describe('the sales behind the held line', () => {
     const sub = list.querySelector('.ps-ledger-item');
     expect([...sub.querySelectorAll('.ps-ledger-when,.ps-ledger-what,.ps-ledger-qty,.ps-ledger-amt')].map(c => c.textContent))
       .toEqual(['Mar 1, 2026', 'S-2 · In Person', '10×', 'CA$400.00']);
-    const opts = [...sub.querySelectorAll('.settle-opt')].map(b => b.getAttribute('onclick'));
-    expect(opts.map(o => o.split(';')[1])).toEqual(['markArtistTransferReceived(7)', 'settleArtistTransferKeepShare(7)', 'settleArtistTransferKeepAll(7)']);
+    const opts = [...sub.querySelectorAll('.settle-opt')].map(b => callsOf(b));
+    expect(opts).toEqual(['markArtistTransferReceived', 'settleArtistTransferKeepShare', 'settleArtistTransferKeepAll'].map(fn => [['$fold'], [fn, 7]]));
   });
 
   it("says when a held sale has no amount it can trust", () => {

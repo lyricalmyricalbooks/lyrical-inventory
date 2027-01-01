@@ -43,7 +43,6 @@ describe('Income vs Expenses chart (round 4)', () => {
   });
 
   it('keeps the bar click and keyboard handlers on each bar', () => {
-    expect(taxJs).toContain('onclick="tcSelectCashFlowBucket(${jsArg(b.key)})"');
-    expect(taxJs).toContain("onkeydown=\"if(event.key==='Enter'||event.key===' '){event.preventDefault();tcSelectCashFlowBucket(${jsArg(b.key)})}\"");
+    expect(taxJs).toContain("${on.click('tcSelectCashFlowBucket', String(b.key))} data-keys");
   });
 });

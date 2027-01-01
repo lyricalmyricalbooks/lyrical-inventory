@@ -77,7 +77,7 @@ const isoToday = () => localDay();
 // Expressed as DATA — `{kind, bookId, tab}` — never as a snippet of JavaScript.
 //
 // The first version of this built strings like `switchBook('hound')` and the
-// renderer dropped them straight into an onclick. That is unsafe in a way that
+// renderer dropped them straight into the markup as code. That is unsafe in a way that
 // is easy to miss: escapeHtml() keeps a value from breaking out of the
 // ATTRIBUTE, but the browser decodes those entities before the JS engine ever
 // sees the code, so a book id containing a quote would break out of the JS

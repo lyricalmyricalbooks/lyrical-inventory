@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A finished month with one number left: typed in, checked, closed, reopened.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const KEY = 'lyrical-bank-check-v1:u1';
 const L = (id, date, description, amount, account = 'TD Chequing ••1') => ({ id, date, description, amount, currency: 'CAD', source: 'bank:TD', account });
@@ -25,6 +25,10 @@ async function mount(saved = {}) {
 const type = (host, key, value) => { const el = host.querySelector(`[data-bank-balance="${key}"]`); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); };
 const click = async (host, sel) => { host.querySelector(sel).click(); await settle(); };
 const title = host => host.querySelector('.bank-tally-title').textContent;
+
+// A month of this year is named without its year, so the day is fixed.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00') }); });
+afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
   deps = {

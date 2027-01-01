@@ -12,7 +12,7 @@ import {
 import { pushAppAlert } from '../lib/app-alert.js';
 import { localDayPlus } from '../lib/calendar-day.js';
 import { hasBackend } from '../lib/cloud-api.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { invoiceAmountOwed } from '../lib/invoice-payments.js';
 import { confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { fmt, fmtD } from '../lib/money.js';
@@ -23,6 +23,7 @@ import {
 import { storageRead } from '../lib/safe-storage.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { startWatch } from '../lib/watch-schedule.js';
+import { on } from '../lib/actions.js';
 
 // ── CHASING A LATE INVOICE ──────────────────────────────────────────────────
 //
@@ -201,7 +202,7 @@ async function sweepPaymentReminders() {
         detail: said.detail,
         tone: said.needsReview ? SYNC_TONES.FAILED : '',
         actionLabel: 'Open invoices',
-        action: 'switchTab(\'consignment\')',
+        action: ['switchTab', 'consignment'],
       });
     }
     renderInvoices();
@@ -272,7 +273,7 @@ function noticeUpcomingReminders() {
     detail: said.detail,
     tone: SYNC_TONES.PENDING,
     actionLabel: 'Review them',
-    action: 'openReminderReview()',
+    action: ['openReminderReview'],
   });
   markReminderNoticeShown();
   return { count: batch.length };
@@ -313,8 +314,8 @@ function renderReminderReview() {
         <div class="rr-inv"><strong class="mono-num">${escapeHtml(invoiceAmountLabel(inv))}</strong><span>${escapeHtml(inv.num)}, due ${escapeHtml(fmtD(inv.dueDate))}</span></div>
         <span class="rr-late">${late} day${late === 1 ? '' : 's'} late</span>
         <div class="rr-act">
-          <button type="button" class="btn" onclick="reminderReviewHoldOff(${jsArg(inv.id)})" title="They told you when they'll pay. No reminder goes out before then.">Hold off</button>
-          <button type="button" class="btn" onclick="reminderReviewMarkPaid(${jsArg(inv.id)})" title="They already paid. Settle it and send nothing.">Paid</button>
+          <button type="button" class="btn" ${on.click('reminderReviewHoldOff', String(inv.id))} title="They told you when they'll pay. No reminder goes out before then.">Hold off</button>
+          <button type="button" class="btn" ${on.click('reminderReviewMarkPaid', String(inv.id))} title="They already paid. Settle it and send nothing.">Paid</button>
         </div>
       </div>`;
   }).join('')}</div>`;

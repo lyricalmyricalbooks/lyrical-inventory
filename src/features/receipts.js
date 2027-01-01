@@ -45,7 +45,7 @@ import { costIconHtml } from './bento.js';
 import { TAX_CATEGORIES, TC_CATEGORIES, _editingExpense, resetCategoryAutofill, recordBusinessExpense } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { fetchSheetsCapabilities, notifyPublisherSubmission } from './sheets-bridge.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { runOpenRouterRead, friendlyOpenRouterError } from '../lib/openrouter-chat.js';
@@ -155,6 +155,7 @@ import {
   _expenseFxRateCur, _hydrateReceiptThumbs, _receiptThumbKey, _reqPromise, _txPromise, openReceiptCacheDb,
   readCachedReceipt, renderExpenses
 } from './book-expenses.js';
+import { now, on } from '../lib/actions.js';
 
 function receiptFinderDependencies() {
   return {
@@ -854,7 +855,7 @@ async function useReceiptPhoto() {
         _pendingWebcamReceipt = { name: file.name, size: file.size, url: localUrl };
         if (preview) {
           const relPath = localUrl.replace('local://', '');
-          preview.innerHTML = `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" onclick="event.preventDefault(); viewLocalReceipt(${jsArg(relPath)})" style="color:var(--os-ink);text-decoration:underline;">View receipt</a>`;
+          preview.innerHTML = `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" ${on.click(['$prevent'], ['viewLocalReceipt', String(relPath)])} style="color:var(--os-ink);text-decoration:underline;">View receipt</a>`;
         }
         showToast('✓ Photo saved to local receipt folder', 'ok');
         closeReceiptCameraModal();
@@ -1447,7 +1448,7 @@ function _localReceiptCell(item) {
       return '<span class="pill gray" style="font-size:12.5px;" title="Rent / lease payment (receipt exempt — documented via tenancy lease & bank statement)">Lease record</span>';
     }
     if (item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense') {
-      return `<button class="btn sm outline" type="button" onclick="attachReceiptToExpenseRow(${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})" style="font-size:12.5px;padding:1px 6px;color:var(--os-ink);" title="Attach receipt file">📎 Attach</button>`;
+      return `<button class="btn sm outline" type="button" ${on.click('attachReceiptToExpenseRow', String(item.sourceType || ''), String(item.sourceId || ''), String(item.itemId || ''))} style="font-size:12.5px;padding:1px 6px;color:var(--os-ink);" title="Attach receipt file">📎 Attach</button>`;
     }
     return '';
   }
@@ -1472,7 +1473,7 @@ function _localReceiptCell(item) {
       const label = shippoRow && hasShippoReceipt
         ? (isLocalLabel ? 'Label' : 'Receipt')
         : (multi ? `View ${idx + 1}` : 'View Local');
-      return `<a href="#" title="${escapeHtml(base)}" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})" style="color:var(--os-ink);text-decoration:underline;">${label}</a>`;
+      return `<a href="#" title="${escapeHtml(base)}" ${on.click(['$prevent'], ['viewLocalReceipt', fn])} style="color:var(--os-ink);text-decoration:underline;">${label}</a>`;
     }
     // A stored Shippo label link is signed and expires a year after the label
     // was created, so linking to it directly hands the owner a link that dies
@@ -1482,7 +1483,7 @@ function _localReceiptCell(item) {
     if (shippoTx && isExpiringLabelUrl(r)) {
       const expired = isLabelUrlExpired(r);
       const label = multi && !shippoRow ? `Label ${idx + 1}` : 'Label';
-      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" onclick="event.preventDefault(); openShippoLabel(${jsArg(String(item.ref))})" style="color:var(--os-ink);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
+      return `<a href="#" title="${expired ? 'This saved link has expired — opens a fresh one from Shippo' : 'Opens a fresh link from Shippo'}" ${on.click(['$prevent'], ['openShippoLabel', String(item.ref)])} style="color:var(--os-ink);text-decoration:underline;">${label}${expired ? ' ↻' : ''}</a>`;
     }
     const label = multi && !shippoRow ? `Receipt ${idx + 1}` : 'Receipt';
     const href = followableUrl(r);
@@ -1491,7 +1492,7 @@ function _localReceiptCell(item) {
       : `<span style="color:var(--os-muted);" title="This receipt reference cannot be opened">${label}</span>`;
   });
   if (shippoRow && !hasShippoReceipt) {
-    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" onclick="event.preventDefault(); findShippoReceipts(this)" style="color:var(--os-ink);text-decoration:underline;">Find receipt</a>`);
+    cells.push(`<a href="#" data-ref="${escapeHtml(String(item.ref))}" title="Look up the Shippo invoice that paid for this label and attach it" ${on.click(['$prevent'], ['findShippoReceipts', now('this')])} style="color:var(--os-ink);text-decoration:underline;">Find receipt</a>`);
   }
   return cells.join(' · ');
 }
@@ -1602,8 +1603,8 @@ function renderReceiptFolderAlert() {
     + `<strong>Your receipts folder can't be found.</strong> It was probably moved or renamed. `
     + `Receipts still open from offline device cache, and new uploads save to cloud until you reconnect.`
     + `</div>`
-    + `<button class="btn sm gold" type="button" onclick="setupReceiptFolder()">Reconnect Folder</button>`
-    + `<button class="card-x" type="button" onclick="closeReceiptFolderAlert()" aria-label="Close this warning" title="Close until you next open the app">✕</button>`
+    + `<button class="btn sm gold" type="button" ${on.click('setupReceiptFolder')}>Reconnect Folder</button>`
+    + `<button class="card-x" type="button" ${on.click('closeReceiptFolderAlert')} aria-label="Close this warning" title="Close until you next open the app">✕</button>`
     + `</div>`;
   el.style.display = '';
 }
@@ -2099,7 +2100,7 @@ function renderReceiptProblemPanel() {
     + `<ul class="tc-problem-list">${groups.map(g =>
       `<li><strong>${g.count}×</strong> ${escapeHtml(g.reason)}</li>`).join('')}</ul>`
     + `<div class="tc-problem-action">`
-    + `<button class="btn sm" type="button" onclick="copyReceiptDiagnostic()">📋 Copy diagnostic report</button>`
+    + `<button class="btn sm" type="button" ${on.click('copyReceiptDiagnostic')}>📋 Copy diagnostic report</button>`
     + `</div>`;
   el.style.display = '';
 }
@@ -2498,7 +2499,7 @@ function renderOrganizerTable() {
         <td data-label="File"><span class="organizer-src">${escapeHtml(p.source.name)}</span></td>
         <td data-label="Goes to">${dest}</td>
         <td data-label="Matched expense">${matched}</td>
-        <td><label class="organizer-skip"><input type="checkbox" ${p.skip ? 'checked' : ''} onchange="toggleOrganizerSkip(${i}, this.checked)"> Skip</label></td>
+        <td><label class="organizer-skip"><input type="checkbox" ${p.skip ? 'checked' : ''} ${on.change('toggleOrganizerSkip', i, now('checked'))}> Skip</label></td>
       </tr>`;
   }).join('')}</tbody></table>`;
 }
@@ -2749,7 +2750,7 @@ function renderExpFileList() {
     list.innerHTML = _expReceiptPicks.map((f, i) => `<div class="dz-file">
       <div class="dz-thumb" aria-hidden="true">${/pdf/i.test(f.type || f.name) ? '📄' : '🧾'}</div>
       <div class="dz-fname" title="${escapeHtml(f.name)}">${n > 1 ? `${i + 1}. ` : ''}${escapeHtml(f.name)}</div>
-      <button class="dz-remove" type="button" title="Remove this receipt" aria-label="Remove receipt ${escapeHtml(f.name)}" onclick="expFileClear(event, ${i})">×</button>
+      <button class="dz-remove" type="button" title="Remove this receipt" aria-label="Remove receipt ${escapeHtml(f.name)}" ${on.click('expFileClear', now('event'), i)}>×</button>
     </div>`).join('');
   }
   if (dz) {
@@ -2824,7 +2825,7 @@ async function scanProjectReceiptWithAI() {
 }
 
 // ── EMAIL RECEIPT IMPORT
-// Module-level draft store so we don't smuggle JSON through onclick attributes.
+// Module-level draft store so we don't smuggle JSON through the markup.
 const EMAIL_RECEIPT_DRAFTS_KEY = 'lm-email-receipt-drafts';
 
 function readPersistedEmailReceiptDrafts() {
@@ -3806,7 +3807,7 @@ function renderGmailChips() {
   const chipsContainer = $('email-gmail-chips');
   if (!chipsContainer) return;
   chipsContainer.innerHTML = GMAIL_RECEIPT_PRESETS.map((p, idx) => {
-    return `<button type="button" class="filter-chip${idx === _activeGmailPresetIdx ? ' active' : ''}" onclick="applyGmailPresetQuery(${idx})">${escapeHtml(p.label)}</button>`;
+    return `<button type="button" class="filter-chip${idx === _activeGmailPresetIdx ? ' active' : ''}" ${on.click('applyGmailPresetQuery', idx)}>${escapeHtml(p.label)}</button>`;
   }).join('');
 }
 
@@ -4001,7 +4002,7 @@ function renderGmailEmailsList() {
           <label class="email-card-check" title="Select this email">
             <input type="checkbox" class="gmail-email-cb" data-msg-id="${email.id}" ${isChecked ? 'checked' : ''}
               aria-label="Select email: ${esc(subject)}"
-              onchange="toggleEmailRowSelection(${jsArg(email.id)}, this.checked)">
+              ${on.change('toggleEmailRowSelection', String(email.id), now('checked'))}>
           </label>
           <div class="email-card-body">
             <div class="email-card-meta">
@@ -4015,7 +4016,7 @@ function renderGmailEmailsList() {
           <div class="email-card-actions">
             ${attachmentBadge}
             <button type="button" class="btn sm email-preview-btn" id="email-preview-btn-${email.id}"
-              onclick="toggleEmailPreview(${jsArg(email.id)})">Preview</button>
+              ${on.click('toggleEmailPreview', String(email.id))}>Preview</button>
           </div>
         </div>
         <div class="email-card-preview" id="email-preview-row-${email.id}" style="display:none;">
@@ -4035,14 +4036,14 @@ function renderGmailEmailsList() {
   const metaHeader = `
     <div class="email-list-meta-header">
       <label class="email-select-all" title="Select every email in this list">
-        <input type="checkbox" id="gmail-email-select-all" ${allSelected ? 'checked' : ''} onchange="toggleAllGmailSelections(this.checked)">
+        <input type="checkbox" id="gmail-email-select-all" ${allSelected ? 'checked' : ''} ${on.change('toggleAllGmailSelections', now('checked'))}>
         <span>Select all</span>
       </label>
       <span class="email-list-meta-count">
         <span class="email-list-meta-account">✓ ${meta.account ? `<b>${escapeHtml(meta.account)}</b>` : 'Gmail'}</span>
         <span class="email-list-meta-tally">${shown} shown${moreNote}${skippedNote}</span>
       </span>
-      <button type="button" class="btn sm" onclick="searchGmailEmails()" title="Re-run this search to catch anything new">↻ Refresh</button>
+      <button type="button" class="btn sm" ${on.click('searchGmailEmails')} title="Re-run this search to catch anything new">↻ Refresh</button>
     </div>`;
 
   // Preserve scroll position across the rebuild — otherwise every checkbox
@@ -4128,7 +4129,7 @@ function renderDirectGmailChips() {
   const chips = $('email-direct-chips');
   if (!chips) return;
   chips.innerHTML = GMAIL_RECEIPT_PRESETS.map((preset, index) => `
-    <button type="button" class="filter-chip${index === _activeDirectGmailPresetIdx ? ' active' : ''}" aria-pressed="${index === _activeDirectGmailPresetIdx}" onclick="applyDirectGmailPresetQuery(${index})">
+    <button type="button" class="filter-chip${index === _activeDirectGmailPresetIdx ? ' active' : ''}" aria-pressed="${index === _activeDirectGmailPresetIdx}" ${on.click('applyDirectGmailPresetQuery', index)}>
       ${escapeHtml(preset.label)}
     </button>`).join('');
 }
@@ -4223,20 +4224,20 @@ function renderDirectGmailEmailsList() {
     return `<li class="email-card${selected ? ' selected' : ''}" id="direct-email-row-${email.id}">
       <div class="email-card-main">
         <label class="email-card-check" title="Select this email to archive">
-          <input type="checkbox" class="direct-gmail-email-cb" data-msg-id="${email.id}" ${selected ? 'checked' : ''} aria-label="Archive email: ${escapeHtml(subject)}" onchange="toggleDirectGmailSelection(${jsArg(email.id)}, this.checked)">
+          <input type="checkbox" class="direct-gmail-email-cb" data-msg-id="${email.id}" ${selected ? 'checked' : ''} aria-label="Archive email: ${escapeHtml(subject)}" ${on.change('toggleDirectGmailSelection', String(email.id), now('checked'))}>
         </label>
         <div class="email-card-body">
           <div class="email-card-meta"><span class="email-sender" title="${escapeHtml(email.from || '')}">${escapeHtml(_directGmailVendor(email))}</span><span class="email-card-date">${escapeHtml(date)}</span>${imported.has(email.id) ? '<span class="pill green email-card-imported">✓ imported</span>' : ''}</div>
           <div class="email-subject">${escapeHtml(subject)}</div>
           ${email.snippet ? `<div class="email-snippet">${escapeHtml(email.snippet)}</div>` : ''}
         </div>
-        <div class="email-card-actions">${email.hasAttachments ? `<span class="pill gray email-card-att">📎 ${Number(email.attachmentCount) || ''}</span>` : ''}<button type="button" class="btn sm email-preview-btn" id="direct-email-preview-btn-${email.id}" onclick="toggleDirectEmailPreview(${jsArg(email.id)})">Preview</button></div>
+        <div class="email-card-actions">${email.hasAttachments ? `<span class="pill gray email-card-att">📎 ${Number(email.attachmentCount) || ''}</span>` : ''}<button type="button" class="btn sm email-preview-btn" id="direct-email-preview-btn-${email.id}" ${on.click('toggleDirectEmailPreview', String(email.id))}>Preview</button></div>
       </div>
       <div class="email-card-preview" id="direct-email-preview-row-${email.id}" style="display:none;"><div class="email-preview-drawer" id="direct-email-preview-drawer-${email.id}"></div></div>
     </li>`;
   }).join('');
   const account = _directGmailSearchMeta?.account ? `<b>${escapeHtml(_directGmailSearchMeta.account)}</b>` : 'Gmail';
-  list.innerHTML = `<div class="email-list-meta-header"><label class="email-select-all"><input type="checkbox" id="direct-gmail-select-all" ${allSelected ? 'checked' : ''} onchange="toggleAllDirectGmailSelections(this.checked)"><span>Select all</span></label><span class="email-list-meta-count"><span class="email-list-meta-account">✓ ${account}</span><span class="email-list-meta-tally">${_directGmailEmailsFetched.length} shown</span></span><button type="button" class="btn sm" onclick="searchDirectGmailEmails()">↻ Refresh</button></div><ul class="email-card-list">${rows}</ul>`;
+  list.innerHTML = `<div class="email-list-meta-header"><label class="email-select-all"><input type="checkbox" id="direct-gmail-select-all" ${allSelected ? 'checked' : ''} ${on.change('toggleAllDirectGmailSelections', now('checked'))}><span>Select all</span></label><span class="email-list-meta-count"><span class="email-list-meta-account">✓ ${account}</span><span class="email-list-meta-tally">${_directGmailEmailsFetched.length} shown</span></span><button type="button" class="btn sm" ${on.click('searchDirectGmailEmails')}>↻ Refresh</button></div><ul class="email-card-list">${rows}</ul>`;
   _updateEmailExtractButtonLabel();
 }
 
@@ -4414,7 +4415,7 @@ function renderEmailPreviewContent(msgId, container) {
       const isChecked = !(excluded && excluded.has(idx));
       return `
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;padding:2px 0;">
-          <input type="checkbox" class="email-att-cb-${msgId}" data-idx="${idx}" ${isChecked ? 'checked' : ''} onchange="_setEmailAttExcluded(${jsArg(msgId)}, ${idx}, !this.checked)" style="width:14px;height:14px;">
+          <input type="checkbox" class="email-att-cb-${msgId}" data-idx="${idx}" ${isChecked ? 'checked' : ''} ${on.change('_setEmailAttIncluded', String(msgId), idx, now('checked'))} style="width:14px;height:14px;">
           <span style="font-family:var(--os-font);font-size:12.5px;">${icon} ${esc(f.name)} <span style="opacity:.6;font-size:12.5px;">(${typeLabel})</span></span>
         </label>
       `;
@@ -4441,10 +4442,10 @@ function renderEmailPreviewContent(msgId, container) {
   `;
 }
 
-function _setEmailAttExcluded(msgId, idx, isExcluded) {
+function _setEmailAttIncluded(msgId, idx, included) {
   if (!_emailAttExcluded[msgId]) _emailAttExcluded[msgId] = new Set();
-  if (isExcluded) _emailAttExcluded[msgId].add(idx);
-  else _emailAttExcluded[msgId].delete(idx);
+  if (included) _emailAttExcluded[msgId].delete(idx);
+  else _emailAttExcluded[msgId].add(idx);
 }
 
 
@@ -5915,7 +5916,7 @@ function _batchExpenseStatusCell(row, ledgerIndex) {
   if (dup === 'batch') bits.push(`<span class="bx-flag bx-flag-warn">same as a row above</span>`);
   (row.scanFlags || []).forEach((f, i) => {
     const fix = f.fix
-      ? ` <button class="btn sm bx-fix" type="button" onclick="applyBatchScanFix(${jsArg(row.uid)}, ${i})">${escapeHtml(f.fix.label)}</button>`
+      ? ` <button class="btn sm bx-fix" type="button" ${on.click('applyBatchScanFix', String(row.uid), i)}>${escapeHtml(f.fix.label)}</button>`
       : '';
     bits.push(`<span class="bx-flag${f.tone === 'note' ? '' : ' bx-flag-warn'}">${escapeHtml(f.text)}${fix}</span>`);
   });
@@ -5973,8 +5974,8 @@ function renderBatchExpenseRows() {
               <input type="number" inputmode="decimal" step="0.01" min="0" data-bx-uid="${r.uid}" data-bx-field="amount" value="${r.amount === '' ? '' : escapeHtml(String(r.amount))}" placeholder="0.00" aria-label="Amount">
             </td>
             <td class="bx-col-actions">
-              ${r.file ? `<button class="btn sm" type="button" title="Read this receipt again" aria-label="Read this receipt again" onclick="rescanBatchExpenseRow(${jsArg(r.uid)})"><span class="lead-emoji" aria-hidden="true">✨</span></button>` : ''}
-              <button class="btn sm" type="button" title="Remove this row" aria-label="Remove this row" onclick="removeBatchExpenseRow(${jsArg(r.uid)})"><span class="lead-emoji" aria-hidden="true">🗑️</span></button>
+              ${r.file ? `<button class="btn sm" type="button" title="Read this receipt again" aria-label="Read this receipt again" ${on.click('rescanBatchExpenseRow', String(r.uid))}><span class="lead-emoji" aria-hidden="true">✨</span></button>` : ''}
+              <button class="btn sm" type="button" title="Remove this row" aria-label="Remove this row" ${on.click('removeBatchExpenseRow', String(r.uid))}><span class="lead-emoji" aria-hidden="true">🗑️</span></button>
             </td>
           </tr>`).join('')}
         </tbody>
@@ -6819,7 +6820,7 @@ function _renderExtractProgress(state) {
     <div class="email-extract-progress-head">
       <span class="spinner" style="width:13px;height:13px;"></span>
       <span>Reading email ${Math.min(state.completed + 1, state.total)} of ${state.total}${state.found ? ` · ${state.found} receipt${state.found === 1 ? '' : 's'} found` : ''}</span>
-      <button type="button" class="btn sm" onclick="cancelEmailReceiptExtraction()">Cancel</button>
+      <button type="button" class="btn sm" ${on.click('cancelEmailReceiptExtraction')}>Cancel</button>
     </div>
     <div class="email-extract-progress-bar"><span style="width:${pct}%;"></span></div>`;
 }
@@ -6838,7 +6839,7 @@ function _renderExtractSummary({ total, failures, alreadyImported, flaggedRows, 
   if (!wrap) return;
   const bits = [];
   if (alreadyImported) bits.push(`${alreadyImported} already imported, skipped`);
-  if (failures && failures.length) bits.push(`${failures.length} of ${total} couldn't be read — <button type="button" class="btn sm" onclick="retryFailedEmailExtractions()">Retry</button>`);
+  if (failures && failures.length) bits.push(`${failures.length} of ${total} couldn't be read — <button type="button" class="btn sm" ${on.click('retryFailedEmailExtractions')}>Retry</button>`);
   if (flaggedRows) bits.push(`${flaggedRows} row${flaggedRows > 1 ? 's' : ''} need${flaggedRows > 1 ? '' : 's'} an amount before importing`);
   if (truncated) bits.push(`a response was truncated — some receipts on a busy email may be missing`);
   if (!bits.length) return;
@@ -7339,9 +7340,9 @@ function renderEmailReceiptDrafts(receipts) {
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
       <div style="font-size:13px;color:var(--os-second);">${receipts.length} draft${receipts.length > 1 ? 's' : ''} extracted${dupCount ? ` · <span style="color:var(--os-text-warn);font-weight:600;">${dupCount} possible duplicate${dupCount > 1 ? 's' : ''}</span>` : ''}. Edit any field, deselect rows you don't want.</div>
       <div style="display:flex;gap:6px;">
-        <button class="btn sm" type="button" onclick="toggleAllEmailDrafts(true)">Select all</button>
-        <button class="btn sm" type="button" onclick="toggleAllEmailDrafts(false)">Select none</button>
-        ${dupCount ? `<button class="btn sm" type="button" onclick="deselectDuplicateEmailDrafts()">Deselect duplicates</button>` : ''}
+        <button class="btn sm" type="button" ${on.click('toggleAllEmailDrafts', true)}>Select all</button>
+        <button class="btn sm" type="button" ${on.click('toggleAllEmailDrafts', false)}>Select none</button>
+        ${dupCount ? `<button class="btn sm" type="button" ${on.click('deselectDuplicateEmailDrafts')}>Deselect duplicates</button>` : ''}
       </div>
     </div>
     <div class="tbl-wrap erd-table-wrap">
@@ -7391,7 +7392,7 @@ function renderEmailReceiptDrafts(receipts) {
               </div>
             </td>
             <td>
-              ${(r._fromSweep || r._inboxId) ? `<button class="btn sm" type="button" title="Discard this receipt" aria-label="Discard this receipt" onclick="dismissEmailReceiptDraft(${i})">Discard</button>` : ''}
+              ${(r._fromSweep || r._inboxId) ? `<button class="btn sm" type="button" title="Discard this receipt" aria-label="Discard this receipt" ${on.click('dismissEmailReceiptDraft', i)}>Discard</button>` : ''}
             </td>
           </tr>`;
   }).join('')}
@@ -7400,7 +7401,7 @@ function renderEmailReceiptDrafts(receipts) {
     </div>
     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:flex-end;">
       <span style="font-size:12.5px;color:var(--os-muted);font-family:var(--os-font);">FX rates auto-fetched at import</span>
-      <button class="btn gold" type="button" onclick="importEmailReceiptDrafts()">File selected receipts</button>
+      <button class="btn gold" type="button" ${on.click('importEmailReceiptDrafts')}>File selected receipts</button>
     </div>
   `;
 
@@ -8419,7 +8420,7 @@ function _showReceiptSweepAlert(foundDrafts) {
     title: said.title,
     detail: said.detail,
     actionLabel: `Review ${foundDrafts.length} receipt${foundDrafts.length === 1 ? '' : 's'}`,
-    action: 'openReceiptSweepReviewFromAlert(event)',
+    action: [['$stop'], ['openReceiptSweepReviewFromAlert']],
   });
 }
 
@@ -8921,12 +8922,12 @@ function _renderExpenseReceiptsModal() {
   body.innerHTML = refs.length ? refs.map((r, i) => {
     const name = receiptRefName(r);
     const open = isLocalReceipt(r)
-      ? `<button type="button" class="btn sm" onclick="viewLocalReceipt(${escapeHtml(JSON.stringify(localRefPath(r)))})">Open</button>`
+      ? `<button type="button" class="btn sm" ${on.click('viewLocalReceipt', localRefPath(r))}>Open</button>`
       : (followableUrl(r) ? `<a class="btn sm" href="${escapeHtml(followableUrl(r))}" target="_blank" rel="noopener">Open</a>` : '');
     return `<div class="exp-receipt-item">
       <span class="exp-receipt-thumb exp-receipt-thumb--lg" data-thumb-key="${_receiptThumbKey(r)}" aria-hidden="true">${receiptLooksLikeImage(r) || isLocalReceipt(r) ? '🧾' : '📄'}</span>
       <div class="exp-receipt-name"><strong>${refs.length > 1 ? `${i + 1}. ` : ''}${escapeHtml(name)}</strong><span>${isLocalReceipt(r) ? 'In your receipts folder' : (isOurCloudReceipt(r) ? 'Saved in the cloud' : 'Linked file')}</span></div>
-      <div class="exp-receipt-actions">${open}<button type="button" class="btn sm danger-btn" onclick="removeReceiptFromExpense(${i})" aria-label="Remove receipt ${escapeHtml(name)}">Remove</button></div>
+      <div class="exp-receipt-actions">${open}<button type="button" class="btn sm danger-btn" ${on.click('removeReceiptFromExpense', i)} aria-label="Remove receipt ${escapeHtml(name)}">Remove</button></div>
     </div>`;
   }).join('') : '<div class="exp-receipts-empty">No receipts on this expense yet.</div>';
   _hydrateReceiptThumbs(body);
@@ -9009,7 +9010,7 @@ export {
   _runReceiptScan,
   _saveDraftReceiptFiles,
   _selectedFileParts,
-  _setEmailAttExcluded,
+  _setEmailAttIncluded,
   _setReceiptCamStatus,
   _stopReceiptCamStream,
   applyBatchExpenseBulk,

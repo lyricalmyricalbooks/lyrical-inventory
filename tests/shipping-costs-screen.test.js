@@ -58,7 +58,7 @@ describe('what shipping took in and what it cost', () => {
   it('files each order under where it went, whatever the country was called', async () => {
     order('bk', '#LYRI-100004').shipCountry = 'Serbia';
     screen.renderShippingAnalysisHub();
-    const region = (code) => text(all('.insight-clickable-row').find((r) => (r.getAttribute('onclick') || '').includes(`RegionFilter('${code}')`)));
+    const region = (code) => text(all('.insight-clickable-row').find((r) => /RegionFilter/.test(r.dataset.action) && r.dataset.action.includes(`"${code}"`)));
     expect(region('CA')).toMatch(/Canadian 1 12\.00 CAD/);
     expect(region('US')).toMatch(/USA 1 15\.00 CAD/);
     expect(region('intl')).toMatch(/International 2 29\.00 CAD/);
@@ -100,19 +100,19 @@ describe('finding an order', () => {
 
 describe('fixing an order by hand', () => {
   it('saves the postage and what the customer paid, and gives both back when cleared', async () => {
-    await change(all('.inline-postage-input[onchange^="onInlinePostageChange"]').find((i) => i.dataset.orderId === '#LYRI-100003'), '6.50');
+    await change(all('.inline-postage-input[data-on-change*="onInlinePostageChange"]').find((i) => i.dataset.orderId === '#LYRI-100003'), '6.50');
     expect(order('other', '#LYRI-100003')).toMatchObject({ postagePaid: 6.5, manualPostagePaid: true });
     expect(app.cloud.lastSave('other').state.hist[0].postagePaid).toBe(6.5);
     expect(text(row('#LYRI-100003'))).toContain('+8.50 CAD');
     await screen.unlinkManualPostage('other', '#LYRI-100003');
     expect(order('other', '#LYRI-100003').postagePaid).toBeUndefined();
-    await change(all('.inline-postage-input[onchange^="onInlineShippingPaidChange"]').find((i) => i.dataset.orderId === '#LYRI-100002'), '35');
+    await change(all('.inline-postage-input[data-on-change*="onInlineShippingPaidChange"]').find((i) => i.dataset.orderId === '#LYRI-100002'), '35');
     expect(order('bk', '#LYRI-100002')).toMatchObject({ shippingPaid: 35, manualShippingPaid: true });
     expect(text(row('#LYRI-100002'))).toContain('+4.00 CAD');
   });
 
   it('refuses a figure that is not one', async () => {
-    await change(all('.inline-postage-input[onchange^="onInlinePostageChange"]').find((i) => i.dataset.orderId === '#LYRI-100003'), '-4');
+    await change(all('.inline-postage-input[data-on-change*="onInlinePostageChange"]').find((i) => i.dataset.orderId === '#LYRI-100003'), '-4');
     expect(order('other', '#LYRI-100003').postagePaid).toBeUndefined();
     expect(app.toast()).toContain('Invalid postage cost amount');
   });

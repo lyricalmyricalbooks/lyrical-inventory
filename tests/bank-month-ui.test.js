@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The month on the bank check, clicked through: yes to all with something
 // unticked, Undo, "Not this", and the shop's sales it marks paid.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('../src/styles/bank-check.css', () => ({}));
 vi.mock('../src/styles/bank-month.css', () => ({}));
@@ -25,6 +25,10 @@ async function mount(lines, saved = {}) {
   await settle();
   return host;
 }
+
+// A month of this year is named without its year, so the day is fixed.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T12:00:00') }); });
+afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
   costs = [];

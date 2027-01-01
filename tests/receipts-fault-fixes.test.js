@@ -989,7 +989,6 @@ describe('physical receipt attachment filing and backfill', () => {
         isExpiringLabelUrl: () => false,
         isLabelUrlExpired: () => false,
         escapeHtml: (s) => String(s),
-        jsArg: (s) => JSON.stringify(s),
         followableUrl: (u) => u,
         isGratuityExpense: () => false,
         isRentExpense: () => false,

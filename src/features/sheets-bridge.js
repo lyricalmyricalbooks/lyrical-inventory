@@ -11,7 +11,7 @@
 // queue/log read back from localStorage, and every other export is a hoisted
 // function declaration called later. The three listeners that drain the queue
 // (coming back online, the tab becoming visible, the start-up resume) stay in
-// main.js for the same reason, and the inline onclick handlers reach these
+// main.js for the same reason, and the page's buttons reach these
 // through main.js's Object.assign(window, …) list as before.
 //
 // _sheetsQueue is exported as a live binding for main.js's start-up resume to
@@ -41,6 +41,7 @@ import { consignmentSyncPayload } from '../lib/consignment.js';
 import { diffSheetRows, isMoneyOutRow, moneyOutSheetRows } from '../lib/sheet-rows.js';
 import { readStoredList } from '../lib/stored-list.js';
 import { callCloud, hasBackend, isCloudRoute, makeIdempotencyKey, queueSheetsOutbox } from '../lib/cloud-api.js';
+import { on } from '../lib/actions.js';
 
 // Write one row and say what actually happened to it.
 //
@@ -1202,6 +1203,10 @@ function addSheetsLog(book, type, summary, status) {
   renderSheetsLog();
 }
 let _syncLogPage = 0;
+function turnSheetsLogPage(by) {
+  _syncLogPage = Math.max(0, _syncLogPage + by); // the drawing below stops at the last page
+  renderSheetsLog();
+}
 function renderSheetsLog() {
   renderLastFullSync();
   const b = $('sheets-log-body');
@@ -1215,7 +1220,7 @@ function renderSheetsLog() {
             <strong style="font-size:14px;font-weight:700;color:var(--os-ink);display:block;margin-bottom:4px;">Nothing sent yet</strong>
             <p style="font-size:12.5px;color:var(--os-second);max-width:400px;margin:0 auto 12px;line-height:1.45;">Each sale and expense sent to your Google Sheet shows here.</p>
             <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn sm gold" onclick="testSheets()" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
+              <button type="button" class="btn sm gold" ${on.click('testSheets')} style="min-height:44px;display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
                 <span aria-hidden="true">🔄</span>
                 <span>Test the link</span>
               </button>
@@ -1248,9 +1253,9 @@ function renderSheetsLog() {
 
   if (totalPages > 1) {
     html += `<tr><td colspan="5" class="sheets-pager">
-      <button class="btn sm" onclick="_syncLogPage=Math.max(0,_syncLogPage-1);renderSheetsLog()" ${_syncLogPage === 0 ? 'disabled' : ''}>← Prev</button>
+      <button class="btn sm" ${on.click('turnSheetsLogPage', -1)} ${_syncLogPage === 0 ? 'disabled' : ''}>← Prev</button>
       <span class="sheets-page-label">Page ${_syncLogPage + 1} of ${totalPages}</span>
-      <button class="btn sm" onclick="_syncLogPage=Math.min(${totalPages - 1},_syncLogPage+1);renderSheetsLog()" ${_syncLogPage === totalPages - 1 ? 'disabled' : ''}>Next</button>
+      <button class="btn sm" ${on.click('turnSheetsLogPage', 1)} ${_syncLogPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
     </td></tr>`;
   }
   b.innerHTML = html;
@@ -1367,6 +1372,7 @@ export {
   postToSheets,
   pushAllToSheets,
   renderSheetsLog,
+  turnSheetsLogPage,
   retryDelayMs,
   sendTestNotification,
   sheetPayloadWithBookAccent,

@@ -16,7 +16,8 @@
 
 import { stableStringify, keyRows, DERIVED_METADATA_KEYS, COUNTER_METADATA_KEYS } from './merge-state.js';
 import { fmt, fmtD } from './money.js';
-import { escapeHtml, jsArg } from './html.js';
+import { escapeHtml } from './html.js';
+import { on } from './actions.js';
 
 export const SYNC_CONFLICTS_KEY = 'lyrical_sync_conflicts_v1';
 
@@ -445,7 +446,7 @@ export function formatFieldValue(field, value, cur = '') {
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v));
-const on = (date) => { const d = fmtD(date); return d === '—' ? '' : ` on ${d}`; };
+const onDay = (date) => { const d = fmtD(date); return d === '—' ? '' : ` on ${d}`; };
 
 /**
  * One line naming the record in plain words, e.g.
@@ -468,48 +469,48 @@ export function describeRecord(entry) {
       const label = row.gratuity ? 'Gifted copy' : isHistMirror(row) ? 'Consignment sale' : 'Sale';
       const price = row.gratuity ? '' : money(row.price);
       const order = row.num ? ` · order ${row.num}` : '';
-      return `${label}${on(row.date)} — ${qty} × ${title}${price ? ` at ${price}` : ''}${order}`;
+      return `${label}${onDay(row.date)} — ${qty} × ${title}${price ? ` at ${price}` : ''}${order}`;
     }
     case 'ledger': {
       const qty = plural(num(row.qty) || 0, 'copy', 'copies');
       const store = row.storeName || 'a store';
-      if (row.type === 'Shipment') return `Sent to ${store}${on(row.date)} — ${qty}`;
-      if (row.type === 'Return') return `Returned from ${store}${on(row.date)} — ${qty}`;
+      if (row.type === 'Shipment') return `Sent to ${store}${onDay(row.date)} — ${qty}`;
+      if (row.type === 'Return') return `Returned from ${store}${onDay(row.date)} — ${qty}`;
       if (row.type === 'Sale') {
         const due = money(row.amountDue);
-        return `Sold at ${store}${on(row.date)} — ${qty}${due ? `, ${due} due to you` : ''}`;
+        return `Sold at ${store}${onDay(row.date)} — ${qty}${due ? `, ${due} due to you` : ''}`;
       }
-      return `${row.type || 'Consignment entry'} · ${store}${on(row.date)}`;
+      return `${row.type || 'Consignment entry'} · ${store}${onDay(row.date)}`;
     }
     case 'expenses': {
       const amt = money(row.amount);
-      return `Expense${on(row.date)} — ${row.desc || row.cat || 'no description'}${amt ? `, ${amt}` : ''}`;
+      return `Expense${onDay(row.date)} — ${row.desc || row.cat || 'no description'}${amt ? `, ${amt}` : ''}`;
     }
     case 'stores':
       return `Store details — ${row.name || 'unnamed store'}`;
     case 'artistTransfers': {
       const qty = num(row.qty) || 0;
       const price = money(row.price);
-      return `Sale paid straight to the artist${on(row.date)} — ${qty} × ${title}${price ? ` at ${price}` : ''}`;
+      return `Sale paid straight to the artist${onDay(row.date)} — ${qty} × ${title}${price ? ` at ${price}` : ''}`;
     }
     case 'artistPayouts': {
       const amt = money(row.amount);
-      return `Payment to the artist${on(row.date)}${amt ? ` — ${amt}` : ''}`;
+      return `Payment to the artist${onDay(row.date)}${amt ? ` — ${amt}` : ''}`;
     }
     case 'artistReceivables': {
       const amt = money(row.amount);
-      return `Money the artist owes you${on(row.date)}${amt ? ` — ${amt}` : ''}`;
+      return `Money the artist owes you${onDay(row.date)}${amt ? ` — ${amt}` : ''}`;
     }
     case 'invoices':
-      return `Invoice ${row.num || ''}${on(row.date)}`.replace(/\s+/g, ' ').trim();
+      return `Invoice ${row.num || ''}${onDay(row.date)}`.replace(/\s+/g, ' ').trim();
     case 'payoutRequests': {
       const amt = money(row.amount);
-      return `Artist payout request${on(row.date || row.createdAt)}${amt ? ` — ${amt}` : ''}`;
+      return `Artist payout request${onDay(row.date || row.createdAt)}${amt ? ` — ${amt}` : ''}`;
     }
     case 'stockTransfers':
-      return `Stock handed over${on(row.date)} — ${plural(num(row.qty) || 0, 'copy', 'copies')}`;
+      return `Stock handed over${onDay(row.date)} — ${plural(num(row.qty) || 0, 'copy', 'copies')}`;
     default:
-      return `${fieldLabel(loc.list)}${on(row.date)}`;
+      return `${fieldLabel(loc.list)}${onDay(row.date)}`;
   }
 }
 
@@ -527,8 +528,8 @@ export function formatConflictWhen(at) {
 
 // ── REVIEW SCREEN MARKUP ────────────────────────────────────────────────────
 // Built here rather than in main.js so the exact words and structure the owner
-// sees are testable. Buttons call window.keepSyncConflict / restoreSyncConflict
-// (wired in main.js), matching the app's inline-handler convention.
+// sees are testable. Buttons call keepSyncConflict / restoreSyncConflict
+// (wired in main.js).
 
 const partOf = (entry) => { const loc = conflictLocation(entry); return loc.kind === 'value' ? '' : loc.list; };
 
@@ -572,8 +573,8 @@ export function renderConflictItemHtml(entry) {
     + `This device's version is the one in your records now${nDiff ? `, and ${plural(nDiff, 'detail differs', 'details differ')}` : ''}.</p>`
     + renderCompareTableHtml(entry)
     + '<div class="sc-actions">'
-    + `<button type="button" class="btn sm sys-target" onclick="keepSyncConflict(${jsArg(entry.id)})">Keep this device's version</button>`
-    + `<button type="button" class="btn sm ink sys-target" onclick="restoreSyncConflict(${jsArg(entry.id)})">Use the other device's version</button>`
+    + `<button type="button" class="btn sm sys-target" ${on.click('keepSyncConflict', String(entry.id))}>Keep this device's version</button>`
+    + `<button type="button" class="btn sm ink sys-target" ${on.click('restoreSyncConflict', String(entry.id))}>Use the other device's version</button>`
     + '</div>'
     + '</article>';
 }

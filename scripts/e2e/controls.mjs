@@ -34,12 +34,6 @@ await rig.run(async () => {
               if (!isExposed(name) || typeof window[name] !== 'function') missing.add(tab + ' / ' + name);
             }
           }
-          for (const attr of ['onclick', 'onchange', 'oninput']) {
-            const name = el.getAttribute(attr)?.match(/^\s*(?:return\s+)?([\w$]+)\s*\(/)?.[1];
-            if (!name || name === 'if') continue;
-            checked.add(name);
-            if (typeof window[name] !== 'function') missing.add(tab + ' / ' + name);
-          }
         }
       }
       return { tabs: tabs.length, checked: checked.size, missing: [...missing] };

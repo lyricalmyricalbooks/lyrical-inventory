@@ -5,7 +5,7 @@ import { orders } from './website-orders.js';
 import {
   normalizeShippingOrderNumber, linkedShippingSummary, isUnresolvedShippoPostage, needsAmountAttention,
 } from '../lib/shipping-reconciliation.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { fmtD, fmt, cadEquivalentForSale } from '../lib/money.js';
 import { TAX_CENTER, renderHist, saveState, today, $, isAuthor } from '../main.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
@@ -72,7 +72,7 @@ function renderOrderShippingSummary(order, expenses = linkablePostageExpenses())
   if (order.returnTrackingNumber) parts.push(`Return label ${escapeHtml(order.returnTrackingNumber)}`);
   const declId = order.declarationId || order.zonosDeclarationId || '';
   if (declId) {
-    parts.push(`<span class="zonos-decl-tag" style="font-family:var(--os-font);font-size:12.5px;color:var(--os-text-good);background:rgba(46,125,50,0.08);padding:2px 6px;border-radius:var(--os-r-field);border:1px solid rgba(46,125,50,0.2);display:inline-flex;align-items:center;gap:4px;">Decl ID: <strong>${escapeHtml(declId)}</strong> <button type="button" onclick="navigator.clipboard.writeText(${jsArg(declId)});showToast('✓ Copied Declaration ID');" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12.5px;" title="Copy Declaration ID">📋</button></span>`);
+    parts.push(`<span class="zonos-decl-tag" style="font-family:var(--os-font);font-size:12.5px;color:var(--os-text-good);background:rgba(46,125,50,0.08);padding:2px 6px;border-radius:var(--os-r-field);border:1px solid rgba(46,125,50,0.2);display:inline-flex;align-items:center;gap:4px;">Decl ID: <strong>${escapeHtml(declId)}</strong> <button type="button" data-action="ship.copyDeclaration" data-declaration="${escapeHtml(declId)}" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12.5px;" title="Copy Declaration ID">📋</button></span>`);
   }
   return parts.length ? `<span class="subtext-mute">${parts.join(' · ')}</span>` : '';
 }

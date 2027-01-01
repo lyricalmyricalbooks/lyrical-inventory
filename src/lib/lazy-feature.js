@@ -2,8 +2,8 @@
 // download.
 //
 // `load` is a `() => import('./feature.js')` — Vite turns that into its own
-// file. `names` are the module's functions that inline handlers in the page
-// reach on `window` (onclick="ocAdd()"). Until the module arrives, each of
+// file. `names` are the module's functions that buttons call by name
+// (on.click('ocAdd'), looked up on `window`). Until the module arrives, each of
 // those names is a stub that loads it and then calls through; once it has
 // arrived the stubs are swapped for the real functions, so later clicks run
 // synchronously exactly as before.

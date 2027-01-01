@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { callList, calls, now, on } from '../../src/lib/actions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -122,6 +123,8 @@ export function extractDecl(name, source = mainJs) {
  */
 export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   const body = names.map(n => extractDecl(n)).join('\n\n');
+  // Every template says what its buttons call with these.
+  deps = { on, now, calls, callList, ...deps };
   const depNames = Object.keys(deps);
   // eslint-disable-next-line no-new-func
   const factory = new Function(...depNames, `${body}\n${moduleState}\nreturn (${returns});`);

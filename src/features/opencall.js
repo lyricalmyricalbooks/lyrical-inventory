@@ -34,7 +34,7 @@ import {
   switchCustomersSubTab,
 } from './customers.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
-import { escapeHtml, hasHtmlTag, jsArg } from '../lib/html.js';
+import { escapeHtml, hasHtmlTag } from '../lib/html.js';
 import { fmtDateTime, fmtLongDate } from '../lib/dates.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { legacyCopy } from '../lib/clipboard.js';
@@ -51,6 +51,7 @@ import {
 } from '../lib/opencall.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { mergeOpenCallData } from '../lib/unread-settings.js';
+import { now, on } from '../lib/actions.js';
 
 let ocImportOpen = false;
 let ocSortBy = 'dateDesc';
@@ -283,13 +284,13 @@ function renderOcBulkModalContent(retryMode = false) {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkSelectAll(true)">Select All</button>
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkSelectAll(false)">Deselect All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', true)}>Select All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', false)}>Deselect All</button>
         <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-recipient-count">${eligible.length} recipient${eligible.length !== 1 ? 's' : ''}</span>
       </div>` +
     eligible.map(c => `
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
-          <input type="checkbox" class="oc-bulk-recipient-check" value="${c.id}" ${isChecked(c) ? 'checked' : ''} style="margin:0;cursor:pointer;" onchange="ocBulkUpdateCount()">
+        <label class="oc-pick-row" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;">
+          <input type="checkbox" class="oc-bulk-recipient-check" value="${c.id}" ${isChecked(c) ? 'checked' : ''} style="margin:0;cursor:pointer;" ${on.change('ocBulkUpdateCount')}>
           <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--os-muted);">(${escapeHtml(c.email)})</span></span>
         </label>
       `).join('')
@@ -311,8 +312,8 @@ function renderOcBulkModalContent(retryMode = false) {
     .replace(/\{\{date\}\}/g, dl) : '';
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
-      <button type="button" class="modal-close-btn" onclick="closeOcBulkModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
+    <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
+      <button type="button" class="modal-close-btn" ${on.click('closeOcBulkModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
       <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✉ Send Bulk Pipeline Emails</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Personalize and send stage emails to selected contributors.</div>
@@ -321,14 +322,14 @@ function renderOcBulkModalContent(retryMode = false) {
       <div style="display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:end;margin-bottom:14px;">
         <div>
           <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Pipeline Stage</label>
-          <select id="oc-bulk-stage" onchange="onOcBulkStageChange(this.value)" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
+          <select id="oc-bulk-stage" ${on.change('onOcBulkStageChange', now('value'))} style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
             <option value="selectionSent" ${stage === 'selectionSent' ? 'selected' : ''}>Stage 1 — Selection Notice</option>
             <option value="cmykSent" ${stage === 'cmykSent' ? 'selected' : ''}>Stage 2 — Request Files (CMYK)</option>
             <option value="preorderSent" ${stage === 'preorderSent' ? 'selected' : ''}>Stage 3 — Pre-order Launch Info</option>
           </select>
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--os-second);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Also show contributors who already received this stage email">
-          <input type="checkbox" id="oc-bulk-resend-toggle" onchange="renderOcBulkModalContent()" style="cursor:pointer;">
+          <input type="checkbox" id="oc-bulk-resend-toggle" ${on.change('renderOcBulkModalContent')} style="cursor:pointer;">
           Re-send mode
         </label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--os-second);cursor:pointer;white-space:nowrap;padding-bottom:4px;" title="Simulate sending without actually delivering any emails">
@@ -354,7 +355,7 @@ function renderOcBulkModalContent(retryMode = false) {
         </div>
         <div>
           <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Deadline ({{date}})</label>
-          <input id="oc-bulk-deadline" type="text" placeholder="e.g. July 15th" value="${escapeHtml(dl)}" oninput="localStorage.setItem('lm-oc-last-deadline', this.value); ocUpdateBulkPreview();" style="width:100%;padding:8px 12px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
+          <input id="oc-bulk-deadline" type="text" placeholder="e.g. July 15th" value="${escapeHtml(dl)}" ${on.input(['ocRemember', 'lm-oc-last-deadline', now('value')], ['ocUpdateBulkPreview'])} style="width:100%;padding:8px 12px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         <div>
           <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:5px;">Delay</label>
@@ -383,7 +384,7 @@ function renderOcBulkModalContent(retryMode = false) {
       <div style="margin-bottom:16px;padding:10px 12px;background:rgba(255,255,255,0.02);border:1px dashed var(--os-hair);border-radius:var(--os-r-field);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span style="font-size:12.5px;color:var(--os-muted);font-weight:600;">Test Send</span>
         <input id="oc-bulk-test-email" type="email" placeholder="your@email.com" style="flex:1;min-width:140px;padding:6px 10px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
-        <button class="btn sm" onclick="sendOcBulkTestEmail()" ${tmpl ? '' : 'disabled'} title="Send the template to yourself using sample data">📨 Send Test</button>
+        <button class="btn sm" ${on.click('sendOcBulkTestEmail')} ${tmpl ? '' : 'disabled'} title="Send the template to yourself using sample data">📨 Send Test</button>
       </div>
 
       <!-- Progress Bar (Initially Hidden) -->
@@ -399,8 +400,8 @@ function renderOcBulkModalContent(retryMode = false) {
       </div>
       
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;" id="oc-bulk-actions">
-        <button class="btn" onclick="closeOcBulkModal()">Cancel</button>
-        <button class="btn gold" id="oc-bulk-send-btn" onclick="sendOcBulkEmails(false)" ${eligible.length > 0 ? '' : 'disabled'}>✉ Send ${eligible.length > 0 ? eligible.length + ' Email' + (eligible.length !== 1 ? 's' : '') : 'Emails'}</button>
+        <button class="btn" ${on.click('closeOcBulkModal')}>Cancel</button>
+        <button class="btn gold" id="oc-bulk-send-btn" ${on.click('sendOcBulkEmails', false)} ${eligible.length > 0 ? '' : 'disabled'}>✉ Send ${eligible.length > 0 ? eligible.length + ' Email' + (eligible.length !== 1 ? 's' : '') : 'Emails'}</button>
       </div>
     </div>`;
   // Ticked-rows mode starts with only some boxes checked — sync the count/button.
@@ -536,7 +537,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
   // Show progress UI
   $('oc-bulk-progress-container').style.display = 'block';
   $('oc-bulk-actions').innerHTML = `
-    <button class="btn" id="oc-bulk-cancel-btn" onclick="cancelOcBulkSend()" style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
+    <button class="btn" id="oc-bulk-cancel-btn" ${on.click('cancelOcBulkSend')} style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
   `;
 
   const consoleEl = $('oc-bulk-console');
@@ -619,11 +620,11 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
 
   // Show done actions — with retry button if there were failures (and not in simulation)
   const retryBtn = (_ocBulkFailedIds.length > 0 && !simulate)
-    ? `<button class="btn" onclick="sendOcBulkEmails(true)" style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
+    ? `<button class="btn" ${on.click('sendOcBulkEmails', true)} style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
     : '';
   $('oc-bulk-actions').innerHTML = `
     ${retryBtn}
-    <button class="btn gold" onclick="closeOcBulkModal()">Done</button>
+    <button class="btn gold" ${on.click('closeOcBulkModal')}>Done</button>
   `;
 }
 
@@ -678,23 +679,23 @@ function renderOcBulkRemoveModalContent() {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkRemoveSelectAll(true)">Select All</button>
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" onclick="ocBulkRemoveSelectAll(false)">Deselect All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', true)}>Select All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', false)}>Deselect All</button>
         <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-remove-count">0 selected</span>
       </div>
       <div id="oc-bulk-remove-list" style="max-height:300px;overflow-y:auto;border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px;background:var(--os-inset);display:flex;flex-direction:column;gap:2px;">
       ` +
     eligible.map(c => `
-        <label class="oc-bulk-remove-item" data-name="${escapeHtml((c.name || '').toLowerCase())}" data-email="${escapeHtml((c.email || '').toLowerCase())}" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
-          <input type="checkbox" class="oc-bulk-remove-check" value="${c.id}" style="margin:0;cursor:pointer;" onchange="ocBulkRemoveUpdateCount()">
+        <label class="oc-pick-row oc-bulk-remove-item" data-name="${escapeHtml((c.name || '').toLowerCase())}" data-email="${escapeHtml((c.email || '').toLowerCase())}" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--os-ink);cursor:pointer;padding:4px 0;border-radius:var(--os-r-field);transition:background 0.15s;">
+          <input type="checkbox" class="oc-bulk-remove-check" value="${c.id}" style="margin:0;cursor:pointer;" ${on.change('ocBulkRemoveUpdateCount')}>
           <span><strong>${escapeHtml(c.name || 'Unnamed')}</strong> <span style="color:var(--os-muted);">(${escapeHtml(c.email || 'no email')})</span></span>
         </label>
       `).join('') + `</div>`
     : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">No contributors found in this project.</div>';
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
-      <button type="button" class="modal-close-btn" onclick="closeOcBulkRemoveModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
+    <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
+      <button type="button" class="modal-close-btn" ${on.click('closeOcBulkRemoveModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
       <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-text-bad);margin-bottom:4px;">✕ Bulk Remove Contributors</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Select contributors to remove from the "${escapeHtml(proj.title)}" open call.</div>
@@ -702,7 +703,7 @@ function renderOcBulkRemoveModalContent() {
       <!-- Search Box inside Modal -->
       ${eligible.length > 0 ? `
       <div style="margin-bottom:12px;">
-        <input type="search" id="oc-bulk-remove-search" placeholder="Filter list by name or email..." oninput="ocBulkRemoveFilter(this.value)" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
+        <input type="search" id="oc-bulk-remove-search" placeholder="Filter list by name or email..." ${on.input('ocBulkRemoveFilter', now('value'))} style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
       </div>
       ` : ''}
 
@@ -712,8 +713,8 @@ function renderOcBulkRemoveModalContent() {
       </div>
       
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-        <button class="btn" onclick="closeOcBulkRemoveModal()">Cancel</button>
-        <button class="btn danger-btn" id="oc-bulk-remove-btn-submit" onclick="executeOcBulkRemove()" disabled>✕ Remove Selected</button>
+        <button class="btn" ${on.click('closeOcBulkRemoveModal')}>Cancel</button>
+        <button class="btn danger-btn" id="oc-bulk-remove-btn-submit" ${on.click('executeOcBulkRemove')} disabled>✕ Remove Selected</button>
       </div>
     </div>`;
 
@@ -964,11 +965,11 @@ function renderOpenCall() {
         <div class="oc-ledger">
           <div class="card oc-list-card">
             <div class="oc-list-toolbar">
-              <input type="search" id="oc-search" placeholder="Search contributors" value="${escapeHtml(ocSearchQuery)}" oninput="ocSearch(this.value)" aria-label="Search contributors">
-              <select id="oc-stage-filter" class="oc-stage-select" onchange="ocFilterByStage(this.value)" aria-label="Show one step">
+              <input type="search" id="oc-search" placeholder="Search contributors" value="${escapeHtml(ocSearchQuery)}" ${on.input('ocSearch', now('value'))} aria-label="Search contributors">
+              <select id="oc-stage-filter" class="oc-stage-select" ${on.change('ocFilterByStage', now('value'))} aria-label="Show one step">
                 ${OC_TAB_DEFS.map(t => `<option value="${t.key}" ${ocFilterStage === t.key ? 'selected' : ''}>${t.key ? `Next step: ${t.label}` : 'Any step'}</option>`).join('')}
               </select>
-              <select id="oc-sort-by" onchange="ocSetSort(this.value)" aria-label="Sort contributors">
+              <select id="oc-sort-by" ${on.change('ocSetSort', now('value'))} aria-label="Sort contributors">
                 <option value="dateDesc" ${ocSortBy === 'dateDesc' ? 'selected' : ''}>Newest first</option>
                 <option value="dateAsc" ${ocSortBy === 'dateAsc' ? 'selected' : ''}>Oldest first</option>
                 <option value="waitingDesc" ${ocSortBy === 'waitingDesc' ? 'selected' : ''}>Waiting longest</option>
@@ -999,10 +1000,9 @@ function renderOpenCall() {
   // Auto-trigger background scan if lastScanned is stale (Next Move #5).
   // With the server-side schedule on, findings pile up while the app is
   // closed, so scan more eagerly (10 min) to surface them in the inbox.
-  const now = Date.now();
   const scanStaleMs = sched.enabled ? 10 * 60 * 1000 : 60 * 60 * 1000;
   const lastScannedTime = lastScannedVal ? new Date(lastScannedVal).getTime() : 0;
-  if (hasBackend('gmail', sheetsUrl) && total > 0 && (now - lastScannedTime > scanStaleMs)) {
+  if (hasBackend('gmail', sheetsUrl) && total > 0 && (Date.now() - lastScannedTime > scanStaleMs)) {
     setTimeout(() => ocScanReplies({ background: true }), 1000);
   }
 
@@ -1031,14 +1031,14 @@ function ocTopbarHtml_(activeProj, { total, done, pct, sched, lastScannedVal }) 
         <div class="oc-topbar-titles">
           <div class="sec-kicker"><span class="sec-kicker-dot"></span>Open call</div>
           <div class="oc-project-picker">
-            <select id="oc-project-select" class="oc-project-select" onchange="ocSwitchProject(this.value)" aria-label="Open call project">
+            <select id="oc-project-select" class="oc-project-select" ${on.change('ocSwitchProject', now('value'))} aria-label="Open call project">
               ${projectOptions}
             </select>
             <button type="button" class="oc-icon-btn" popovertarget="oc-project-menu" aria-label="Project options" title="New, rename or delete project">⋯</button>
-            <div id="oc-project-menu" class="oc-menu" popover ontoggle="ocPlaceMenu(event)">
-              <button type="button" class="oc-menu-item" popovertarget="oc-project-menu" popovertargetaction="hide" onclick="ocCreateProject()">＋ New project</button>
-              <button type="button" class="oc-menu-item" popovertarget="oc-project-menu" popovertargetaction="hide" onclick="ocRenameProject()">✎ Rename this project</button>
-              <button type="button" class="oc-menu-item is-danger" popovertarget="oc-project-menu" popovertargetaction="hide" onclick="ocDeleteProject()">✕ Delete this project</button>
+            <div id="oc-project-menu" class="oc-menu" popover ${on.toggle('ocPlaceMenu', now('event'))}>
+              <button type="button" class="oc-menu-item" popovertarget="oc-project-menu" popovertargetaction="hide" ${on.click('ocCreateProject')}>＋ New project</button>
+              <button type="button" class="oc-menu-item" popovertarget="oc-project-menu" popovertargetaction="hide" ${on.click('ocRenameProject')}>✎ Rename this project</button>
+              <button type="button" class="oc-menu-item is-danger" popovertarget="oc-project-menu" popovertargetaction="hide" ${on.click('ocDeleteProject')}>✕ Delete this project</button>
             </div>
           </div>
           <div class="oc-topbar-meta">
@@ -1049,17 +1049,17 @@ function ocTopbarHtml_(activeProj, { total, done, pct, sched, lastScannedVal }) 
           </div>
         </div>
         <div class="oc-topbar-actions">
-          ${total || ocAddOpen ? `<button type="button" class="btn gold" onclick="ocToggleAddPanel()" aria-expanded="${ocAddOpen}">${ocAddOpen ? '✕ Close' : '＋ Add contributors'}</button>` : ''}
-          ${total ? `<button type="button" class="btn" id="oc-import-gmail-btn" onclick="openOcImportGmailModal()" title="Find artists' submission emails in Gmail and import them as contributors — capturing their submission thread so every stage email replies into it">📨 Import from Gmail</button>` : ''}
+          ${total || ocAddOpen ? `<button type="button" class="btn gold" ${on.click('ocToggleAddPanel')} aria-expanded="${ocAddOpen}">${ocAddOpen ? '✕ Close' : '＋ Add contributors'}</button>` : ''}
+          ${total ? `<button type="button" class="btn" id="oc-import-gmail-btn" ${on.click('openOcImportGmailModal')} title="Find artists' submission emails in Gmail and import them as contributors — capturing their submission thread so every stage email replies into it">📨 Import from Gmail</button>` : ''}
           ${total
-            ? `<button type="button" class="btn" id="oc-scan-btn" onclick="ocScanReplies()" title="Look through Gmail for credit-name replies, files and bounces. Findings wait for your approval.">📥 Check replies</button>`
+            ? `<button type="button" class="btn" id="oc-scan-btn" ${on.click('ocScanReplies')} title="Look through Gmail for credit-name replies, files and bounces. Findings wait for your approval.">📥 Check replies</button>`
             : '<span class="oc-topbar-hint">Add a contributor to check for replies.</span>'}
           <button type="button" class="btn" popovertarget="oc-more-menu" aria-label="More actions">More ▾</button>
-          <div id="oc-more-menu" class="oc-menu" popover ontoggle="ocPlaceMenu(event)">
-            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" onclick="openOcBulkModal()" ${total ? '' : 'disabled'}>✉ Email a stage in bulk…</button>
-            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" onclick="ocCopyEmails()" ${total ? '' : 'disabled'}>⧉ Copy every email address</button>
-            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" onclick="exportOpenCallCSV()" ${total ? '' : 'disabled'}>⬇ Download as spreadsheet (CSV)</button>
-            <button type="button" class="oc-menu-item is-danger" popovertarget="oc-more-menu" popovertargetaction="hide" onclick="openOcBulkRemoveModal()" ${total ? '' : 'disabled'}>✕ Remove several contributors…</button>
+          <div id="oc-more-menu" class="oc-menu" popover ${on.toggle('ocPlaceMenu', now('event'))}>
+            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" ${on.click('openOcBulkModal')} ${total ? '' : 'disabled'}>✉ Email a stage in bulk…</button>
+            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" ${on.click('ocCopyEmails')} ${total ? '' : 'disabled'}>⧉ Copy every email address</button>
+            <button type="button" class="oc-menu-item" popovertarget="oc-more-menu" popovertargetaction="hide" ${on.click('exportOpenCallCSV')} ${total ? '' : 'disabled'}>⬇ Download as spreadsheet (CSV)</button>
+            <button type="button" class="oc-menu-item is-danger" popovertarget="oc-more-menu" popovertargetaction="hide" ${on.click('openOcBulkRemoveModal')} ${total ? '' : 'disabled'}>✕ Remove several contributors…</button>
           </div>
         </div>
       </div>
@@ -1094,7 +1094,7 @@ function ocAddPanelHtml_() {
   const chipsHtml = _ocNewContributorPhotos.map((p, idx) => `
     <span class="oc-photo-chip">
       📷 ${escapeHtml(p)}
-      <span class="oc-photo-chip-remove" role="button" tabindex="0" onclick="removeOcPhotoChip(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removeOcPhotoChip(${idx});}" title="Remove photo" aria-label="Remove ${escapeHtml(p)}">✕</span>
+      <span class="oc-photo-chip-remove" role="button" tabindex="0" ${on.click('removeOcPhotoChip', idx)} data-keys title="Remove photo" aria-label="Remove ${escapeHtml(p)}">✕</span>
     </span>
   `).join('');
 
@@ -1105,35 +1105,35 @@ function ocAddPanelHtml_() {
           <div class="oc-panel-title">Add one artist</div>
           <label class="oc-field"><span>Name</span><input id="oc-name" type="text" placeholder="Artist name" autocomplete="off"></label>
           <label class="oc-field"><span>Email</span>
-            <input id="oc-email" placeholder="name@example.com" type="email" oninput="checkOcEmailTypo(this.value)" autocomplete="off">
+            <input id="oc-email" placeholder="name@example.com" type="email" ${on.input('checkOcEmailTypo', now('value'))} autocomplete="off">
           </label>
-          <div id="oc-add-email-correction" class="email-suggest-correction" style="display:none;" role="button" tabindex="0" onclick="applyOcEmailCorrection()"></div>
+          <div id="oc-add-email-correction" class="email-suggest-correction" style="display:none;" role="button" tabindex="0" ${on.click('applyOcEmailCorrection')}></div>
           <label class="oc-field"><span>Photo files <em>(press Enter after each)</em></span>
             <span class="oc-inline-add">
-              <input id="oc-photo" type="text" placeholder="e.g. river_at_dusk.jpg" onkeydown="handleOcPhotoKeydown(event)">
-              <button type="button" class="btn sm" onclick="addOcPhotoChip()" aria-label="Add photo">＋</button>
+              <input id="oc-photo" type="text" placeholder="e.g. river_at_dusk.jpg" ${on.keydown('handleOcPhotoKeydown', now('event'))}>
+              <button type="button" class="btn sm" ${on.click('addOcPhotoChip')} aria-label="Add photo">＋</button>
             </span>
           </label>
           <div id="oc-photo-chips" class="oc-addform-chips">${chipsHtml}</div>
-          <button type="button" class="btn gold" onclick="ocAdd()">Add contributor</button>
+          <button type="button" class="btn gold" ${on.click('ocAdd')}>Add contributor</button>
         </div>
         <div class="oc-add-col">
           <div class="oc-panel-title">Or bring in a whole list</div>
-          <div class="oc-upload-zone" role="button" tabindex="0" onclick="triggerOcCsvUpload()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerOcCsvUpload();}" ondragover="handleOcCsvDragOver(event)" ondragleave="handleOcCsvDragLeave(event)" ondrop="handleOcCsvDrop(event)">
+          <div class="oc-upload-zone" role="button" tabindex="0" ${on.click('triggerOcCsvUpload')} data-keys ${on.dragover('handleOcCsvDragOver', now('event'))} ${on.dragleave('handleOcCsvDragLeave', now('event'))} ${on.drop('handleOcCsvDrop', now('event'))}>
             <p>Drop a <strong>spreadsheet</strong> here, or click to choose one</p>
             <span>Excel or CSV · columns: Name, Email, Photo (separate several with ;), Credit name, Notes · you'll see a preview first</span>
-            <input type="file" id="oc-csv-file-input" accept=".csv,.xlsx,.xls" style="display:none;" onchange="handleOcCsvUpload(this)">
+            <input type="file" id="oc-csv-file-input" accept=".csv,.xlsx,.xls" style="display:none;" ${on.change('handleOcCsvUpload', now('this'))}>
           </div>
           ${ocImportOpen ? `
           <label class="oc-field"><span>Paste rows from a spreadsheet</span>
             <textarea id="oc-import-text" rows="4" placeholder="Jeremy Ackman, ackmanj@gmail.com, Jeremy_ackman_5.jpg, Jeremy Ackman, Selected" style="font-family:var(--os-font);"></textarea>
           </label>
           <div class="oc-inline-actions">
-            <button type="button" class="btn gold sm" onclick="ocRunImport()">Import pasted rows</button>
-            <button type="button" class="btn sm" onclick="ocToggleImport()">Cancel</button>
+            <button type="button" class="btn gold sm" ${on.click('ocRunImport')}>Import pasted rows</button>
+            <button type="button" class="btn sm" ${on.click('ocToggleImport')}>Cancel</button>
           </div>` : `
           <div class="oc-inline-actions">
-            <button type="button" class="btn sm" onclick="ocToggleImport()">⎘ Paste rows instead</button>
+            <button type="button" class="btn sm" ${on.click('ocToggleImport')}>⎘ Paste rows instead</button>
             <a class="oc-text-link" href="opencall-template.csv" download="opencall-template.csv">Download a blank template</a>
           </div>`}
           <div class="oc-add-hint">Already-listed email addresses are skipped, so importing the same list twice is safe.</div>
@@ -1162,8 +1162,8 @@ function ocInboxHtml_(inboxItems, contributorsById) {
           ${creditInput}
         </div>
         <div class="oc-queue-row-actions">
-          <button type="button" class="btn sm gold" onclick="ocApproveProposal(${jsArg(p.id)})">✓ Approve</button>
-          <button type="button" class="btn sm" onclick="ocDismissProposal(${jsArg(p.id)})">✕ Dismiss</button>
+          <button type="button" class="btn sm gold" ${on.click('ocApproveProposal', String(p.id))}>✓ Approve</button>
+          <button type="button" class="btn sm" ${on.click('ocDismissProposal', String(p.id))}>✕ Dismiss</button>
         </div>
       </div>`;
   }).join('');
@@ -1171,7 +1171,7 @@ function ocInboxHtml_(inboxItems, contributorsById) {
     <div class="card oc-queue-card oc-inbox-card">
       <div class="oc-queue-head">
         <div class="oc-panel-title">📥 Replies to confirm · ${inboxItems.length}</div>
-        <button type="button" class="btn sm gold" onclick="ocApproveAllProposals()">✓ Approve all</button>
+        <button type="button" class="btn sm gold" ${on.click('ocApproveAllProposals')}>✓ Approve all</button>
       </div>
       <div class="oc-queue-note">Gmail found these — nothing changes on a contributor until you approve it.</div>
       ${rows}
@@ -1197,8 +1197,8 @@ function ocOutboxHtml_(activeProj, outboxItems, contributorsById) {
           <div class="oc-queue-subject">${escapeHtml(subjectPreview)}</div>
         </div>
         <div class="oc-queue-row-actions">
-          <button type="button" class="btn sm gold" onclick="ocComposeStageEmail(${jsArg(c.id)},${jsArg(e.stageKey)})">✎ Review &amp; send</button>
-          <button type="button" class="btn sm" onclick="ocOutboxRemove(${jsArg(e.id)})">✕ Remove</button>
+          <button type="button" class="btn sm gold" ${on.click('ocComposeStageEmail', String(c.id), String(e.stageKey))}>✎ Review &amp; send</button>
+          <button type="button" class="btn sm" ${on.click('ocOutboxRemove', String(e.id))}>✕ Remove</button>
         </div>
       </div>`;
   }).join('');
@@ -1206,7 +1206,7 @@ function ocOutboxHtml_(activeProj, outboxItems, contributorsById) {
     <div class="card oc-queue-card oc-outbox-card">
       <div class="oc-queue-head">
         <div class="oc-panel-title">📤 Emails ready to send · ${outboxItems.length}</div>
-        <button type="button" class="btn sm gold" id="oc-outbox-sendall-btn" onclick="ocOutboxSendAll()">▶ Send all (${outboxItems.length})</button>
+        <button type="button" class="btn sm gold" id="oc-outbox-sendall-btn" ${on.click('ocOutboxSendAll')}>▶ Send all (${outboxItems.length})</button>
       </div>
       <div class="oc-queue-note">Queued automatically when a reply comes in — each uses its stage template and replies into the artist's thread. Nothing sends until you confirm.<span id="oc-outbox-status" class="oc-queue-status"></span></div>
       ${rows}
@@ -1249,9 +1249,9 @@ function renderOcList() {
           : 'Add artists one at a time, drop in a spreadsheet, or pull their submission emails straight from Gmail.'}</div>
         <div class="oc-inline-actions" style="justify-content:center;">
           ${filtered
-            ? '<button type="button" class="btn" onclick="ocClearFilters()">Clear filters</button>'
-            : `<button type="button" class="btn gold" onclick="ocToggleAddPanel(true)">＋ Add contributors</button>
-               <button type="button" class="btn" onclick="openOcImportGmailModal()">📨 Import from Gmail</button>`}
+            ? `<button type="button" class="btn" ${on.click('ocClearFilters')}>Clear filters</button>`
+            : `<button type="button" class="btn gold" ${on.click('ocToggleAddPanel', true)}>＋ Add contributors</button>
+               <button type="button" class="btn" ${on.click('openOcImportGmailModal')}>📨 Import from Gmail</button>`}
         </div>
       </div>`;
     if (panelEl) { panelEl.hidden = true; panelEl.innerHTML = ''; }
@@ -1263,10 +1263,10 @@ function renderOcList() {
   const active = list.find(c => c.id === _ocActiveId) || list[0];
   const withReply = new Set((ocActiveProject_()?.inbox || []).map(p => p.contributorId));
   const head = OC_STAGES.map((st, i) => {
-    const on = ocFilterStage === st.key;
+    const isOn = ocFilterStage === st.key;
     const def = OC_TAB_DEFS.find(t => t.key === st.key);
-    const tip = on ? 'Show everyone' : `Show only who is at this step: ${def ? def.label : st.label}`;
-    return `<th scope="col" class="oc-col-stage"><button type="button" class="oc-stage-head ${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="ocFilterByStage(${jsArg(on ? '' : st.key)})" title="${escapeHtml(tip)}"><span class="oc-stage-num">${i + 1}</span>${escapeHtml(st.label)}</button></th>`;
+    const tip = isOn ? 'Show everyone' : `Show only who is at this step: ${def ? def.label : st.label}`;
+    return `<th scope="col" class="oc-col-stage"><button type="button" class="oc-stage-head ${isOn ? 'is-on' : ''}" aria-pressed="${isOn}" ${on.click('ocFilterByStage', String(isOn ? '' : st.key))} title="${escapeHtml(tip)}"><span class="oc-stage-num">${i + 1}</span>${escapeHtml(st.label)}</button></th>`;
   }).join('');
 
   listEl.innerHTML = `
@@ -1317,9 +1317,9 @@ function ocRenderTabs_(all) {
   const counts = ocFilterCounts(all, { isSuppressed: _isCustomerSuppressed });
   tabsEl.innerHTML = OC_VIEW_DEFS.map(t => {
     const n = counts[t.key] || 0;
-    const on = ocFilterStage === t.key;
-    return `<button type="button" class="oc-view ${on ? 'is-on' : ''} ${n && t.tone ? `is-${t.tone}` : ''}" aria-pressed="${on}"
-      onclick="ocFilterByStage(${jsArg(on && t.key ? '' : t.key)})" title="${escapeHtml(t.tip)}"><span class="oc-view-label">${t.label}</span><span class="oc-view-num">${n}</span></button>`;
+    const isOn = ocFilterStage === t.key;
+    return `<button type="button" class="oc-view ${isOn ? 'is-on' : ''} ${n && t.tone ? `is-${t.tone}` : ''}" aria-pressed="${isOn}"
+      ${on.click('ocFilterByStage', String(isOn && t.key ? '' : t.key))} title="${escapeHtml(t.tip)}"><span class="oc-view-label">${t.label}</span><span class="oc-view-num">${n}</span></button>`;
   }).join('');
 }
 
@@ -1344,19 +1344,19 @@ function ocRenderListHead_(list = ocVisibleContributors_(), total = ocList().len
   const filterLabel = ocFilterLabel_(ocFilterStage);
   headEl.innerHTML = _ocSelected.size ? `
     <div class="oc-selbar" role="region" aria-label="Ticked contributors">
-      <label class="oc-check"><input type="checkbox" ${allVisibleSelected ? 'checked' : ''} onchange="ocSelectAllVisible(this.checked)" aria-label="Tick everyone shown"></label>
+      <label class="oc-check"><input type="checkbox" ${allVisibleSelected ? 'checked' : ''} ${on.change('ocSelectAllVisible', now('checked'))} aria-label="Tick everyone shown"></label>
       <strong>${_ocSelected.size} ticked</strong>
       <div class="oc-selbar-actions">
-        <button type="button" class="btn sm gold" onclick="ocEmailSelected()">✉ Email ticked</button>
-        <button type="button" class="btn sm" onclick="ocCopyEmails(true)">⧉ Copy emails</button>
-        <button type="button" class="btn sm danger-btn" onclick="ocRemoveSelected()">✕ Remove</button>
-        <button type="button" class="btn sm" onclick="ocClearSelection()">Clear</button>
+        <button type="button" class="btn sm gold" ${on.click('ocEmailSelected')}>✉ Email ticked</button>
+        <button type="button" class="btn sm" ${on.click('ocCopyEmails', true)}>⧉ Copy emails</button>
+        <button type="button" class="btn sm danger-btn" ${on.click('ocRemoveSelected')}>✕ Remove</button>
+        <button type="button" class="btn sm" ${on.click('ocClearSelection')}>Clear</button>
       </div>
     </div>` : `
     <div class="oc-list-meta">
-      <label class="oc-check"><input type="checkbox" onchange="ocSelectAllVisible(this.checked)" ${list.length ? '' : 'disabled'} aria-label="Tick everyone shown"></label>
+      <label class="oc-check"><input type="checkbox" ${on.change('ocSelectAllVisible', now('checked'))} ${list.length ? '' : 'disabled'} aria-label="Tick everyone shown"></label>
       <span>${list.length === total ? `Showing all ${total}` : `Showing ${list.length} of ${total}`}${filterLabel ? ` · ${escapeHtml(filterLabel)}` : ''}${q ? ` matching “${escapeHtml(q)}”` : ''}</span>
-      ${(ocFilterStage || q) ? '<button type="button" class="oc-text-link" onclick="ocClearFilters()">Clear filters</button>' : ''}
+      ${(ocFilterStage || q) ? `<button type="button" class="oc-text-link" ${on.click('ocClearFilters')}>Clear filters</button>` : ''}
     </div>`;
 }
 
@@ -1378,20 +1378,20 @@ function ocRowStatus_(c) {
   const waitTxt = waited !== null && waited >= 1 ? ` · ${waited} day${waited === 1 ? '' : 's'}` : '';
   const sendLabels = { selectionSent: '✉ Send selection', cmykSent: '✉ Request files', preorderSent: '✉ Send pre-order' };
 
-  if (!c.email) return { text: 'Add an email address to get started', tone: 'alert', cta: `<button type="button" class="btn sm" onclick="openOcEditModal(${jsArg(c.id)})">✎ Add email</button>` };
-  if (c.undeliverable) return { text: 'Last email bounced — check the address', tone: 'alert', cta: `<button type="button" class="btn sm" onclick="openOcEditModal(${jsArg(c.id)})">✎ Fix email</button>` };
+  if (!c.email) return { text: 'Add an email address to get started', tone: 'alert', cta: `<button type="button" class="btn sm" ${on.click('openOcEditModal', String(c.id))}>✎ Add email</button>` };
+  if (c.undeliverable) return { text: 'Last email bounced — check the address', tone: 'alert', cta: `<button type="button" class="btn sm" ${on.click('openOcEditModal', String(c.id))}>✎ Fix email</button>` };
   if (stage === 'complete') return { text: 'All stages complete', tone: 'done', cta: '' };
   if (suppressed) return { text: 'Unsubscribed — emails paused', tone: 'muted', cta: '' };
 
   const send = ocSendStageFor_(c);
   if (send) {
     const what = { selectionSent: 'Send the selection email', cmykSent: 'Credit name is in — request the files', preorderSent: 'Files are in — send the pre-order email' }[send];
-    return { text: `Your move: ${what}${waitTxt}`, tone: 'you', cta: `<button type="button" class="btn sm gold" onclick="ocComposeStageEmail(${jsArg(c.id)},${jsArg(send)})">${sendLabels[send]}</button>` };
+    return { text: `Your move: ${what}${waitTxt}`, tone: 'you', cta: `<button type="button" class="btn sm gold" ${on.click('ocComposeStageEmail', String(c.id), String(send))}>${sendLabels[send]}</button>` };
   }
   const owes = stage === 'creditReceived' ? 'their credit name' : 'their high-res files';
   const nudged = ocDaysAgoLabel_(c.lastNudgedAt);
   if (ocNudgeDue(c)) {
-    return { text: `Waiting on ${owes}${waitTxt}${nudged ? ` · reminded ${nudged}` : ''}`, tone: 'warn', cta: `<button type="button" class="btn sm" onclick="ocComposeNudge(${jsArg(c.id)})">↻ Send reminder</button>` };
+    return { text: `Waiting on ${owes}${waitTxt}${nudged ? ` · reminded ${nudged}` : ''}`, tone: 'warn', cta: `<button type="button" class="btn sm" ${on.click('ocComposeNudge', String(c.id))}>↻ Send reminder</button>` };
   }
   return { text: `Waiting on ${owes}${waitTxt}${nudged ? ` · reminded ${nudged}` : ''}`, tone: 'artist', cta: '' };
 }
@@ -1435,9 +1435,9 @@ function ocRowHtml_(c, isActive, hasReply = false) {
 
   return `
     <tr class="oc-lrow tone-${status.tone} ${isActive ? 'is-active' : ''} ${selected ? 'is-selected' : ''}" id="oc-card-${c.id}">
-      <td class="oc-col-check"><label class="oc-check"><input type="checkbox" ${selected ? 'checked' : ''} onchange="ocToggleSelect(${jsArg(c.id)}, this.checked)" aria-label="Tick ${escapeHtml(name)}"></label></td>
+      <td class="oc-col-check"><label class="oc-check"><input type="checkbox" ${selected ? 'checked' : ''} ${on.change('ocToggleSelect', String(c.id), now('checked'))} aria-label="Tick ${escapeHtml(name)}"></label></td>
       <td class="oc-col-who">
-        <button type="button" class="oc-lrow-who" id="oc-row-toggle-${c.id}" aria-pressed="${isActive}" aria-controls="oc-panel" onclick="ocSelectArtist(${jsArg(c.id)})">
+        <button type="button" class="oc-lrow-who" id="oc-row-toggle-${c.id}" aria-pressed="${isActive}" aria-controls="oc-panel" ${on.click('ocSelectArtist', String(c.id))}>
           <span class="oc-lrow-name">${escapeHtml(name)}${c.creditName && c.creditName !== c.name ? `<span class="oc-row-credit">as “${escapeHtml(c.creditName)}”</span>` : ''}</span>
           <span class="oc-lrow-note">${escapeHtml(status.text)}</span>
           <span class="oc-track" role="img" aria-label="${doneCount} of ${OC_STAGES.length} steps done">${track}</span>
@@ -1463,15 +1463,15 @@ function ocPhotosHtml_(c) {
         const isPicked = picks.includes(p);
         return `
         <span class="oc-photo-chip ${isPicked ? 'picked' : ''}">
-          <span class="oc-photo-pick ${isPicked ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${isPicked}" onclick="ocTogglePhotoPick(${jsArg(c.id)}, ${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ocTogglePhotoPick(${jsArg(c.id)}, ${idx});}" title="${isPicked ? 'Unpick this photo' : 'Pick this photo — emails will reference it'}">${isPicked ? '★' : '☆'}</span>
+          <span class="oc-photo-pick ${isPicked ? 'on' : ''}" role="button" tabindex="0" aria-pressed="${isPicked}" ${on.click('ocTogglePhotoPick', String(c.id), idx)} data-keys title="${isPicked ? 'Unpick this photo' : 'Pick this photo — emails will reference it'}">${isPicked ? '★' : '☆'}</span>
           ${escapeHtml(p)}
-          <span class="oc-photo-chip-remove" role="button" tabindex="0" onclick="ocRemovePhotoFromContributor(${jsArg(c.id)}, ${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ocRemovePhotoFromContributor(${jsArg(c.id)}, ${idx});}" title="Remove photo" aria-label="Remove ${escapeHtml(p)}">✕</span>
+          <span class="oc-photo-chip-remove" role="button" tabindex="0" ${on.click('ocRemovePhotoFromContributor', String(c.id), idx)} data-keys title="Remove photo" aria-label="Remove ${escapeHtml(p)}">✕</span>
         </span>`;
       }).join('')}
       ${photosArr.length ? '' : '<span class="oc-panel-meta">No photo files listed yet.</span>'}
       ${pickStatus}
-      <button type="button" id="oc-add-photo-btn-${c.id}" class="oc-add-photo-trigger" onclick="document.getElementById('oc-add-photo-input-${c.id}').style.display='inline-block'; this.style.display='none'; document.getElementById('oc-add-photo-input-${c.id}').focus();">＋ Add</button>
-      <input id="oc-add-photo-input-${c.id}" class="oc-add-photo-input" type="text" placeholder="photo_file.jpg (Enter)" aria-label="New photo file name" onkeydown="if(event.key==='Enter') { ocAddPhotoToContributor(${jsArg(c.id)}, this.value); } else if(event.key==='Escape') { this.style.display='none'; document.getElementById('oc-add-photo-btn-${c.id}').style.display='inline-flex'; }">
+      <button type="button" id="oc-add-photo-btn-${c.id}" class="oc-add-photo-trigger" ${on.click('ocShowPhotoField', c.id, true)}>＋ Add</button>
+      <input id="oc-add-photo-input-${c.id}" class="oc-add-photo-input" type="text" placeholder="photo_file.jpg (Enter)" aria-label="New photo file name" ${on.keydown('ocPhotoFieldKey', now('event'), String(c.id))}>
     </div>`;
 }
 
@@ -1489,19 +1489,19 @@ function ocPanelHtml_(c) {
     const sup = _isCustomerSuppressed(c.email);
     if (sup) {
       mailStatusHtml = `<span class="oc-mail-badge sup">unsubscribed</span>`;
-      mailActionsHtml = `<button type="button" class="btn sm" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(c.email))})" title="Allow emailing this contributor again">Re-subscribe</button>`;
+      mailActionsHtml = `<button type="button" class="btn sm" ${on.click('toggleCustomerSuppress', String(encodeURIComponent(c.email)))} title="Allow emailing this contributor again">Re-subscribe</button>`;
     } else {
       if (mailingListHas(c.email)) {
         mailStatusHtml = `<span class="oc-mail-badge on">✓ On newsletter list</span>`;
       } else {
         mailStatusHtml = `<span class="oc-mail-badge off">not on newsletter list</span>`;
-        mailActionsHtml = `<button type="button" class="btn sm" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(c.email))})" title="Add to newsletter list">＋ Newsletter list</button>`;
+        mailActionsHtml = `<button type="button" class="btn sm" ${on.click('addBuyerToMailingList', String(encodeURIComponent(c.email)))} title="Add to newsletter list">＋ Newsletter list</button>`;
       }
-      mailActionsHtml += ` <button type="button" class="btn sm" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(c.email))})" title="Stop all emails to this contributor">Unsubscribe</button>`;
+      mailActionsHtml += ` <button type="button" class="btn sm" ${on.click('toggleCustomerSuppress', String(encodeURIComponent(c.email)))} title="Stop all emails to this contributor">Unsubscribe</button>`;
     }
     if (c.undeliverable) {
       mailStatusHtml = `<span class="oc-mail-badge sup" title="${escapeHtml(OC_PROBLEM_LABELS.bounced.tip)}">⚠ Undeliverable</span> ` + mailStatusHtml;
-      mailActionsHtml += ` <button type="button" class="btn sm" onclick="ocClearUndeliverable(${jsArg(c.id)})" title="Clear the bounce flag (e.g. after correcting the address)">Clear bounce</button>`;
+      mailActionsHtml += ` <button type="button" class="btn sm" ${on.click('ocClearUndeliverable', String(c.id))} title="Clear the bounce flag (e.g. after correcting the address)">Clear bounce</button>`;
     }
   }
 
@@ -1514,7 +1514,7 @@ function ocPanelHtml_(c) {
   let gmailLinksHtml = '';
   if (c.email && (c.gmailThreadId || c.creditThreadId || c.filesThreadId)) {
     const links = [];
-    const link = (tid, label) => `<a href="https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(tid)}" target="_blank" rel="noopener" title="Open in Gmail">✉ ${label} ↗</a> <button type="button" class="oc-thread-preview" onclick="ocToggleInlineThread(${escapeHtml(JSON.stringify(String(c.id)))}, ${escapeHtml(JSON.stringify(String(tid)))}, ${escapeHtml(JSON.stringify(String(label)))})" title="Read the conversation here">👁 Read here</button>`;
+    const link = (tid, label) => `<a href="https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(tid)}" target="_blank" rel="noopener" title="Open in Gmail">✉ ${label} ↗</a> <button type="button" class="oc-thread-preview" ${on.click('ocToggleInlineThread', String(c.id), String(tid), String(label))} title="Read the conversation here">👁 Read here</button>`;
     // Canonical thread: the conversation every stage email replies into.
     if (c.gmailThreadId) links.push(link(c.gmailThreadId, 'Conversation'));
     if (c.creditThreadId && c.creditThreadId !== c.gmailThreadId) links.push(link(c.creditThreadId, 'Credit reply'));
@@ -1535,8 +1535,8 @@ function ocPanelHtml_(c) {
           <div class="oc-panel-found">
             <span>${OC_INBOX_LABELS[p.type] || escapeHtml(p.type)}${p.type === 'creditReceived' && p.creditName ? `: “${escapeHtml(p.creditName)}”` : ''}</span>
             <span class="oc-inline-actions">
-              <button type="button" class="btn sm gold" onclick="ocApproveProposal(${jsArg(p.id)})">✓ Approve</button>
-              <button type="button" class="btn sm" onclick="ocDismissProposal(${jsArg(p.id)})">Dismiss</button>
+              <button type="button" class="btn sm gold" ${on.click('ocApproveProposal', String(p.id))}>✓ Approve</button>
+              <button type="button" class="btn sm" ${on.click('ocDismissProposal', String(p.id))}>Dismiss</button>
             </span>
           </div>`).join('')}
       </div>`;
@@ -1565,7 +1565,7 @@ function ocPanelHtml_(c) {
   const steps = OC_STAGES.map((st, i) => {
     const done = states[i] === 'done';
     return `
-      <li><button type="button" class="oc-ladder-step is-${states[i]}" onclick="ocToggle(${jsArg(c.id)},${jsArg(st.key)})" aria-pressed="${done}" title="${done ? 'Mark “' + st.label + '” as not done' : 'Mark “' + st.label + '” as done'}">
+      <li><button type="button" class="oc-ladder-step is-${states[i]}" ${on.click('ocToggle', String(c.id), String(st.key))} aria-pressed="${done}" title="${done ? 'Mark “' + st.label + '” as not done' : 'Mark “' + st.label + '” as done'}">
         <span class="oc-ladder-dot" aria-hidden="true">${done ? '✓' : i + 1}</span>
         <span class="oc-ladder-label">${escapeHtml(st.label)}</span>
         <span class="oc-ladder-state">${stateWord[states[i]]}</span>
@@ -1588,7 +1588,7 @@ function ocPanelHtml_(c) {
         ${c.creditName ? `<div class="oc-credit-line">Credited as <strong>${escapeHtml(c.creditName)}</strong></div>` : ''}
         <div class="oc-email-row">${emailCell} ${mailStatusHtml}</div>
       </div>
-      <button type="button" class="btn sm" onclick="openOcEditModal(${jsArg(c.id)})" title="Edit contributor details">✎ Edit</button>
+      <button type="button" class="btn sm" ${on.click('openOcEditModal', String(c.id))} title="Edit contributor details">✎ Edit</button>
     </div>
     ${callout}
     <div class="oc-panel-sec">
@@ -1609,12 +1609,12 @@ function ocPanelHtml_(c) {
     </div>
     ${ocQuickReplyHtml_(c, proj)}
     <div class="oc-panel-foot">
-      ${canNudge ? `<button type="button" class="btn sm" onclick="ocComposeNudge(${jsArg(c.id)})" title="Send a friendly reminder, replying into their conversation">↻ Send a reminder now</button>` : ''}
-      <button type="button" class="btn sm" id="oc-scan-single-${c.id}" onclick="ocScanRepliesSingle(${jsArg(c.id)})" title="Check Gmail for replies from this artist only">📥 Check replies</button>
+      ${canNudge ? `<button type="button" class="btn sm" ${on.click('ocComposeNudge', String(c.id))} title="Send a friendly reminder, replying into their conversation">↻ Send a reminder now</button>` : ''}
+      <button type="button" class="btn sm" id="oc-scan-single-${c.id}" ${on.click('ocScanRepliesSingle', String(c.id))} title="Check Gmail for replies from this artist only">📥 Check replies</button>
       ${mailActionsHtml}
-      <button type="button" class="btn sm danger-btn" onclick="ocDelete(${jsArg(c.id)})" title="Remove contributor">✕ Remove</button>
+      <button type="button" class="btn sm danger-btn" ${on.click('ocDelete', String(c.id))} title="Remove contributor">✕ Remove</button>
     </div>
-    <button type="button" class="oc-text-link oc-panel-back" onclick="ocBackToRow(${jsArg(c.id)})">↑ Back to the list</button>`;
+    <button type="button" class="oc-text-link oc-panel-back" ${on.click('ocBackToRow', String(c.id))}>↑ Back to the list</button>`;
 }
 
 // ── Panel: the next email, the latest emails, and a quick reply ────────────
@@ -1681,12 +1681,12 @@ function ocLatestEmailsHtml_(c, cached, note = '') {
           <div class="oc-latest-meta"><strong>${escapeHtml(who)}</strong><span>${escapeHtml(fmtDateTime(msg.date))}</span></div>
           <div class="oc-latest-body">${escapeHtml(short || '(no text)')}</div>
           ${(msg.attachments || []).length ? `<div class="oc-latest-files">${msg.attachments.map(att => `
-            <button type="button" class="btn sm" onclick="downloadOcAttachment(${escapeHtml(JSON.stringify(String(msg.id)))}, ${escapeHtml(JSON.stringify(String(att.name)))}, this)" title="Download this attachment">📎 ${escapeHtml(att.name)} · ${Math.max(1, Math.round((att.size || 0) / 1024))} KB</button>`).join('')}</div>` : ''}
+            <button type="button" class="btn sm" ${on.click('downloadOcAttachment', String(msg.id), String(att.name), now('this'))} title="Download this attachment">📎 ${escapeHtml(att.name)} · ${Math.max(1, Math.round((att.size || 0) / 1024))} KB</button>`).join('')}</div>` : ''}
         </article>`;
     }).join('')}
     <div class="oc-latest-foot">
       <span class="oc-panel-meta">${cached.messages.length > 2 ? `Latest 2 of ${cached.messages.length} emails` : 'Whole conversation'} · checked ${escapeHtml(ocAgo_(new Date(cached.at).toISOString()))}</span>
-      <button type="button" class="oc-text-link" onclick="ocRefreshLatestEmails(${jsArg(c.id)})">↻ Refresh</button>
+      <button type="button" class="oc-text-link" ${on.click('ocRefreshLatestEmails', String(c.id))}>↻ Refresh</button>
     </div>`;
 }
 
@@ -1756,11 +1756,11 @@ function ocQuickReplyHtml_(c, proj) {
     <div class="oc-panel-sec oc-reply">
       <label class="oc-panel-label" for="oc-reply-${c.id}">Write to ${escapeHtml(first)}</label>
       ${thread ? '' : `<input id="oc-reply-subject-${c.id}" type="text" class="oc-reply-subject" placeholder="Subject" value="${escapeHtml(proj?.title || 'Open call')}" aria-label="Subject">`}
-      <textarea id="oc-reply-${c.id}" class="oc-reply-box" rows="3" placeholder="A quick note — e.g. “Got your files, thank you!”" oninput="ocReplyDraft(${jsArg(c.id)}, this.value)">${escapeHtml(draft)}</textarea>
+      <textarea id="oc-reply-${c.id}" class="oc-reply-box" rows="3" placeholder="A quick note — e.g. “Got your files, thank you!”" ${on.input('ocReplyDraft', String(c.id), now('value'))}>${escapeHtml(draft)}</textarea>
       ${c.undeliverable ? '<div class="oc-next-warn">⚠ Their last email bounced — fix the address with ✎ Edit or this may bounce too.</div>' : ''}
       <div class="oc-reply-foot">
         <span class="oc-panel-meta">${thread ? 'Replies into your conversation with them.' : 'Starts a new email; later step emails will reply into it.'}</span>
-        <button type="button" class="btn sm gold" id="oc-reply-send-${c.id}" onclick="ocSendQuickReply(${jsArg(c.id)})">✉ Send</button>
+        <button type="button" class="btn sm gold" id="oc-reply-send-${c.id}" ${on.click('ocSendQuickReply', String(c.id))}>✉ Send</button>
       </div>
     </div>`;
 }
@@ -1928,12 +1928,12 @@ function ocTemplatesEditorHtml_(activeProj) {
   const subjectVal = draft ? draft.subject : saved.subject;
   const initialHtml = draft ? draft.html : deserializeHtmlToEditor(ocTemplateBodyHtml_(saved.body));
   const tmplOpen = ocUiOpen_('tmpl', false);
-  const tabBtn = (t) => `<button type="button" class="oc-tmpl-tab ${activeTmplTab === t.key ? 'is-on' : ''}" aria-pressed="${activeTmplTab === t.key}" onclick="ocSetTmplTab(${jsArg(t.key)})">${t.label}${_ocTmplDrafts[t.key] ? ' •' : ''}</button>`;
-  const swatches = (type, colors) => colors.map(col => `<div class="oc-color-swatch" style="background:${col};${col === '#ffffff' ? 'border:1px solid #ccc;' : col === 'transparent' ? 'border:1px dashed #ccc;' : ''}" onmousedown="event.preventDefault()" onclick="ocApplyColor(${jsArg(type)}, ${jsArg(col)})"></div>`).join('');
+  const tabBtn = (t) => `<button type="button" class="oc-tmpl-tab ${activeTmplTab === t.key ? 'is-on' : ''}" aria-pressed="${activeTmplTab === t.key}" ${on.click('ocSetTmplTab', String(t.key))}>${t.label}${_ocTmplDrafts[t.key] ? ' •' : ''}</button>`;
+  const swatches = (type, colors) => colors.map(col => `<div class="oc-color-swatch" style="background:${col};${col === '#ffffff' ? 'border:1px solid #ccc;' : col === 'transparent' ? 'border:1px dashed #ccc;' : ''}" ${on.mousedown('$prevent')} ${on.click('ocApplyColor', String(type), String(col))}></div>`).join('');
 
   return `
     <div class="card oc-collapse-card oc-settings-card ${tmplOpen ? 'open' : ''}">
-      <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="${tmplOpen}" onclick="ocToggleSection('tmpl')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ocToggleSection('tmpl');}">
+      <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="${tmplOpen}" ${on.click('ocToggleSection', 'tmpl')} data-keys>
         <div>
           <div class="oc-panel-title">✉ Email templates</div>
           <div class="oc-settings-sub">The wording for each stage email and reminder. Names, photos and dates fill in per artist.</div>
@@ -1945,39 +1945,39 @@ function ocTemplatesEditorHtml_(activeProj) {
       <div class="oc-tmpl-grid">
         <div class="oc-tmpl-editor">
           <label class="oc-field"><span>Subject line</span>
-            <input id="oc-tmpl-subject" type="text" value="${escapeHtml(subjectVal)}" oninput="ocMarkTmplDirty(); ocUpdateTmplPreview()" placeholder="Subject line">
+            <input id="oc-tmpl-subject" type="text" value="${escapeHtml(subjectVal)}" ${on.input(['ocMarkTmplDirty'], ['ocUpdateTmplPreview'])} placeholder="Subject line">
           </label>
           <div class="oc-field"><span>Email body</span>
             <div class="oc-editor-container">
-              <div id="oc-tmpl-body" class="oc-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email body" oninput="ocMarkTmplDirty(); ocUpdateTmplPreview()">${initialHtml}</div>
+              <div id="oc-tmpl-body" class="oc-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email body" ${on.input(['ocMarkTmplDirty'], ['ocUpdateTmplPreview'])}>${initialHtml}</div>
               <div class="oc-editor-toolbar">
                 <div class="oc-toolbar-group">
-                  <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
-                  <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('italic')" title="Italic (Ctrl+I)"><i>I</i></button>
-                  <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('underline')" title="Underline (Ctrl+U)"><u>U</u></button>
+                  <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'bold')} title="Bold (Ctrl+B)"><b>B</b></button>
+                  <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'italic')} title="Italic (Ctrl+I)"><i>I</i></button>
+                  <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'underline')} title="Underline (Ctrl+U)"><u>U</u></button>
                   <div class="oc-dropdown-container">
-                    <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="ocToggleColorPalette('fore')" title="Text colour"><span class="oc-color-a">A</span></button>
+                    <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('ocToggleColorPalette', 'fore')} title="Text colour"><span class="oc-color-a">A</span></button>
                     <div id="oc-forecolor-palette" class="oc-color-palette">${swatches('fore', ['#0e0c0a', '#E8402A', '#e52e2e', '#1e40af', '#047857', '#78350f', '#6b21a8', '#4b5563', '#9ca3af', '#ffffff'])}</div>
                   </div>
                   <div class="oc-dropdown-container">
-                    <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="ocToggleColorPalette('back')" title="Highlight colour"><span class="oc-color-h">H</span></button>
+                    <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('ocToggleColorPalette', 'back')} title="Highlight colour"><span class="oc-color-h">H</span></button>
                     <div id="oc-backcolor-palette" class="oc-color-palette">${swatches('back', ['#fef08a', '#bdf5bd', '#bfdbfe', '#fbcfe8', '#fed7aa', '#ddd6fe', '#E8402A', '#e52e2e', '#e5ddd0', 'transparent'])}</div>
                   </div>
-                  <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('link')" title="Insert link">🔗</button>
-                  <button type="button" class="oc-toolbar-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('clear')" title="Clear formatting">Tx</button>
+                  <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'link')} title="Insert link">🔗</button>
+                  <button type="button" class="oc-toolbar-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'clear')} title="Clear formatting">Tx</button>
                 </div>
                 <div class="oc-toolbar-group" style="gap:5px;" aria-label="Insert a detail that fills in per artist">
-                  <button type="button" class="oc-token-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('name')" title="The artist's name">name</button>
-                  <button type="button" class="oc-token-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('photo')" title="The chosen photo file(s)">photo</button>
-                  <button type="button" class="oc-token-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('creditName')" title="The name for the credit index">creditName</button>
-                  <button type="button" class="oc-token-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('project')" title="This project's title">project</button>
-                  <button type="button" class="oc-token-btn" onmousedown="event.preventDefault()" onclick="insertFormattingTag('date')" title="A deadline you type when sending">date</button>
+                  <button type="button" class="oc-token-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'name')} title="The artist's name">name</button>
+                  <button type="button" class="oc-token-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'photo')} title="The chosen photo file(s)">photo</button>
+                  <button type="button" class="oc-token-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'creditName')} title="The name for the credit index">creditName</button>
+                  <button type="button" class="oc-token-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'project')} title="This project's title">project</button>
+                  <button type="button" class="oc-token-btn" ${on.mousedown('$prevent')} ${on.click('insertFormattingTag', 'date')} title="A deadline you type when sending">date</button>
                 </div>
               </div>
             </div>
           </div>
           <div class="oc-inline-actions">
-            <button type="button" class="btn gold" onclick="ocSaveTemplates()">Save template</button>
+            <button type="button" class="btn gold" ${on.click('ocSaveTemplates')}>Save template</button>
             <span id="oc-tmpl-unsaved" class="oc-unsaved" ${draft ? '' : 'hidden'}>● Unsaved changes</span>
           </div>
         </div>
@@ -2005,7 +2005,7 @@ function ocAutomationHtml_(sched, lastScannedVal) {
 
   return `
     <div class="card oc-collapse-card oc-settings-card ${open ? 'open' : ''}">
-      <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="${open}" onclick="ocToggleSection('sender')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ocToggleSection('sender');}">
+      <div class="oc-collapse-head" role="button" tabindex="0" aria-expanded="${open}" ${on.click('ocToggleSection', 'sender')} data-keys>
         <div>
           <div class="oc-panel-title">⚙ Sending &amp; reply checking</div>
           <div class="oc-settings-sub">${escapeHtml(summary)}</div>
@@ -2016,7 +2016,7 @@ function ocAutomationHtml_(sched, lastScannedVal) {
         <fieldset class="oc-fieldset">
           <legend>Checking for replies</legend>
           <label class="oc-field"><span>Look back</span>
-            <select id="oc-scan-days" onchange="localStorage.setItem('lm-oc-scan-days', this.value)">
+            <select id="oc-scan-days" ${on.change('ocRemember', 'lm-oc-scan-days', now('value'))}>
               <option value="30" ${scanDays === '30' ? 'selected' : ''}>Last 30 days</option>
               <option value="60" ${scanDays === '60' ? 'selected' : ''}>Last 60 days</option>
               <option value="120" ${scanDays === '120' ? 'selected' : ''}>Last 120 days</option>
@@ -2024,36 +2024,36 @@ function ocAutomationHtml_(sched, lastScannedVal) {
           </label>
           <label class="oc-field" title="Runs the Gmail reply check on Google's servers on a timer — findings wait in “Replies to confirm”, and the digest emails you a summary. Works even when this app is closed.">
             <span>Check automatically (even with the app closed)</span>
-            <select id="oc-sched-interval" onchange="ocSetServerSchedule()" ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'}>
+            <select id="oc-sched-interval" ${on.change('ocSetServerSchedule')} ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'}>
               <option value="0" ${!sched.enabled ? 'selected' : ''}>Off</option>
               <option value="30" ${sched.enabled && sched.minutes === 30 ? 'selected' : ''}>Every 30 minutes</option>
               <option value="60" ${sched.enabled && sched.minutes === 60 ? 'selected' : ''}>Every hour</option>
             </select>
           </label>
-          <label class="oc-check-line"><input type="checkbox" id="oc-sched-digest" ${sched.digest ? 'checked' : ''} ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'} onchange="ocSetServerSchedule()"> Email me a summary when something is found <span id="oc-sched-status" class="oc-sched-status">${sched.enabled ? '● on' : ''}</span></label>
+          <label class="oc-check-line"><input type="checkbox" id="oc-sched-digest" ${sched.digest ? 'checked' : ''} ${hasBackend('gmail', sheetsUrl) ? '' : 'disabled'} ${on.change('ocSetServerSchedule')}> Email me a summary when something is found <span id="oc-sched-status" class="oc-sched-status">${sched.enabled ? '● on' : ''}</span></label>
           ${lastScannedVal ? `<div class="oc-last-scanned">Last checked: ${fmtDateTime(lastScannedVal)}</div>` : ''}
         </fieldset>
         <fieldset class="oc-fieldset">
           <legend>Who emails come from</legend>
           <label class="oc-field"><span>Send as</span>
-            <input id="oc-from-alias" type="text" list="oc-alias-options" placeholder="default: your Gmail" value="${escapeHtml(ocFromAlias)}" oninput="ocSaveSenderConfig()">
+            <input id="oc-from-alias" type="text" list="oc-alias-options" placeholder="default: your Gmail" value="${escapeHtml(ocFromAlias)}" ${on.input('ocSaveSenderConfig')}>
             <datalist id="oc-alias-options">${ocAliasCache.map(a => `<option value="${escapeHtml(a)}"></option>`).join('')}</datalist>
           </label>
           <label class="oc-field"><span>Display name (optional)</span>
-            <input id="oc-from-name" type="text" placeholder="e.g. Lyricalmyrical Books" value="${escapeHtml(ocFromName)}" oninput="ocSaveSenderConfig()">
+            <input id="oc-from-name" type="text" placeholder="e.g. Lyricalmyrical Books" value="${escapeHtml(ocFromName)}" ${on.input('ocSaveSenderConfig')}>
           </label>
-          <button type="button" class="btn sm" onclick="ocLoadSenderAliases()" ${hasBackend('mail', sheetsUrl) ? '' : 'disabled'}>↻ Load my Gmail aliases</button>
+          <button type="button" class="btn sm" ${on.click('ocLoadSenderAliases')} ${hasBackend('mail', sheetsUrl) ? '' : 'disabled'}>↻ Load my Gmail aliases</button>
           <div class="oc-add-hint">Must be a verified Gmail “Send mail as” address (Gmail → Settings → Accounts). Sending from your own domain means fewer emails bounce or land in spam, and replies still thread. Leave blank to send from your Gmail.</div>
         </fieldset>
         <fieldset class="oc-fieldset">
           <legend>Developer sending (local only)</legend>
-          <label class="oc-check-line"><input type="checkbox" id="oc-use-resend" onchange="ocToggleResend(this.checked)" ${useResend ? 'checked' : ''}> Send through Resend on this computer</label>
+          <label class="oc-check-line"><input type="checkbox" id="oc-use-resend" ${on.change('ocToggleResend', now('checked'))} ${useResend ? 'checked' : ''}> Send through Resend on this computer</label>
           <div id="oc-resend-fields" style="display:${useResend ? 'flex' : 'none'};flex-direction:column;gap:8px;">
             <label class="oc-field"><span>Resend API key</span>
-              <input id="oc-resend-key" type="password" placeholder="re_..." value="${escapeHtml(storageRead('lm-resend-api-key') || '')}" oninput="ocSaveResendConfig()">
+              <input id="oc-resend-key" type="password" placeholder="re_..." value="${escapeHtml(storageRead('lm-resend-api-key') || '')}" ${on.input('ocSaveResendConfig')}>
             </label>
             <label class="oc-field"><span>Sender email (verified)</span>
-              <input id="oc-resend-from" type="email" placeholder="e.g. hello@yourdomain.com" value="${escapeHtml(storageRead('lm-resend-from') || '')}" oninput="ocSaveResendConfig()">
+              <input id="oc-resend-from" type="email" placeholder="e.g. hello@yourdomain.com" value="${escapeHtml(storageRead('lm-resend-from') || '')}" ${on.input('ocSaveResendConfig')}>
             </label>
           </div>
           <div class="oc-add-hint">Only for testing on a developer machine. On the live site, sending goes through your connected Google account.</div>
@@ -2212,7 +2212,7 @@ async function ocRefreshScheduleStatus_() {
 
 async function ocLoadSenderAliases() {
   if (!hasBackend('mail', sheetsUrl)) { showToast('Connect your Google Sheet or Cloud mail first', 'warn'); return; }
-  const btn = $('oc-from-alias') ? document.querySelector('button[onclick="ocLoadSenderAliases()"]') : null;
+  const btn = $('oc-from-alias') ? document.querySelector('[data-action*="ocLoadSenderAliases"]') : null;
   const prev = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Loading…'; }
   try {
@@ -2268,9 +2268,35 @@ function renderOcPhotoChips() {
   container.innerHTML = _ocNewContributorPhotos.map((p, idx) => `
     <span class="oc-photo-chip">
       📷 ${escapeHtml(p)}
-      <span class="oc-photo-chip-remove" onclick="removeOcPhotoChip(${idx})" title="Remove photo">✕</span>
+      <span class="oc-photo-chip-remove" ${on.click('removeOcPhotoChip', idx)} title="Remove photo">✕</span>
     </span>
   `).join('');
+}
+
+/** The field for a new photo's file name, in place of its Add button (or back). */
+function ocShowPhotoField(cId, show) {
+  const field = $(`oc-add-photo-input-${cId}`);
+  field.style.display = show ? 'inline-block' : 'none';
+  $(`oc-add-photo-btn-${cId}`).style.display = show ? 'none' : 'inline-flex';
+  if (show) field.focus();
+}
+
+function ocPhotoFieldKey(event, cId) {
+  if (event.key === 'Enter') ocAddPhotoToContributor(cId, event.target.value);
+  else if (event.key === 'Escape') ocShowPhotoField(cId, false);
+}
+
+function ocShowThreadField(show) {
+  $('oc-preview-thread-input-container').style.display = show ? 'block' : 'none';
+}
+
+/** Keeps a small setting on this device. */
+function ocRemember(key, value) {
+  localStorage.setItem(key, value);
+}
+
+function ocHideInlineThread(cId) {
+  $(`oc-inline-thread-${cId}`).style.display = 'none';
 }
 
 async function ocAddPhotoToContributor(cId, photoName) {
@@ -3098,7 +3124,7 @@ function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
     <div class="card" style="max-width:650px;width:90%;margin:0 auto;display:flex;flex-direction:column;box-shadow:var(--os-menu-shadow);border:1px solid var(--os-hair);">
       <div class="row-between" style="border-bottom:1px solid var(--os-hair);padding:14px 20px;background:var(--os-inset);">
         <div style="font-family:var(--os-font);font-size:16px;font-weight:700;color:var(--os-ink);">✉ Review Email to ${escapeHtml(c.name)}</div>
-        <button type="button" class="btn sm" onclick="closeOcEmailPreviewModal()" style="padding:4px 8px;font-size:12px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
+        <button type="button" class="btn sm" ${on.click('closeOcEmailPreviewModal')} style="padding:4px 8px;font-size:12px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       </div>
       
       <div style="padding:20px;display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow-y:auto;">
@@ -3114,7 +3140,7 @@ function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
 
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;text-align:left;border-top:1px solid var(--os-hair);padding-top:12px;">
           <div style="display:flex;align-items:center;gap:8px;">
-            <input type="checkbox" id="oc-preview-reply-thread" ${availableThreadId ? 'checked' : ''} onchange="document.getElementById('oc-preview-thread-input-container').style.display = this.checked ? 'block' : 'none'" style="cursor:pointer;margin:0;">
+            <input type="checkbox" id="oc-preview-reply-thread" ${availableThreadId ? 'checked' : ''} ${on.change('ocShowThreadField', now('checked'))} style="cursor:pointer;margin:0;">
             <label for="oc-preview-reply-thread" style="font-size:13px;color:var(--os-second);cursor:pointer;user-select:none;font-weight:600;">
               Reply to an email thread instead of starting a new email
             </label>
@@ -3129,9 +3155,9 @@ function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
       </div>
       
       <div class="row-between" style="border-top:1px solid var(--os-hair);padding:14px 20px;background:var(--os-inset);justify-content:flex-end;gap:8px;">
-        <button class="btn" onclick="closeOcEmailPreviewModal()">Cancel</button>
-        <button class="btn" onclick="ocPreviewModalEditInWizard(${jsArg(cId)}, ${jsArg(stageKey)})">Edit in Wizard</button>
-        <button id="oc-preview-send-btn" class="btn gold" onclick="ocPreviewModalSend(${jsArg(cId)}, ${jsArg(stageKey)})" style="font-weight:700;">Send Email</button>
+        <button class="btn" ${on.click('closeOcEmailPreviewModal')}>Cancel</button>
+        <button class="btn" ${on.click('ocPreviewModalEditInWizard', String(cId), String(stageKey))}>Edit in Wizard</button>
+        <button id="oc-preview-send-btn" class="btn gold" ${on.click('ocPreviewModalSend', String(cId), String(stageKey))} style="font-weight:700;">Send Email</button>
       </div>
     </div>
   `;
@@ -3364,8 +3390,8 @@ function renderOcImportGmailModal() {
 
   const resultsHtml = _ocSubmissionResults.length > 0
     ? `<div style="display:flex;gap:6px;margin:10px 0 6px;">
-         <button type="button" class="btn sm" onclick="ocImportGmailSelectAll(true)">Select All</button>
-         <button type="button" class="btn sm" onclick="ocImportGmailSelectAll(false)">Deselect All</button>
+         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', true)}>Select All</button>
+         <button type="button" class="btn sm" ${on.click('ocImportGmailSelectAll', false)}>Deselect All</button>
          <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;">${_ocSubmissionResults.length} found</span>
        </div>` +
     _ocSubmissionResults.map((s, idx) => {
@@ -3383,8 +3409,8 @@ function renderOcImportGmailModal() {
     : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">Run a search to find submission emails. New contributors are matched by sender; anyone already in this project is skipped.</div>';
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:620px;max-height:90vh;overflow-y:auto;padding:24px;position:relative;" onclick="event.stopPropagation()">
-      <button type="button" class="modal-close-btn" onclick="closeOcImportGmailModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
+    <div class="card" style="width:94%;max-width:620px;max-height:90vh;overflow-y:auto;padding:24px;position:relative;" ${on.click('$stop')}>
+      <button type="button" class="modal-close-btn" ${on.click('closeOcImportGmailModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">📨 Import Submissions from Gmail</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:16px;">Find the artists' original submission emails and add them as contributors — each one's thread is captured so every stage email replies into it.</div>
 
@@ -3397,14 +3423,14 @@ function renderOcImportGmailModal() {
           <option value="120" ${lastDays === '120' ? 'selected' : ''}>Last 120 days</option>
           <option value="365" ${lastDays === '365' ? 'selected' : ''}>Last 12 months</option>
         </select>
-        <button class="btn sm gold" id="oc-sub-search-btn" onclick="ocImportGmailSearch()">🔍 Search Gmail</button>
+        <button class="btn sm gold" id="oc-sub-search-btn" ${on.click('ocImportGmailSearch')}>🔍 Search Gmail</button>
       </div>
 
       <div id="oc-sub-results" style="margin-top:12px;max-height:38vh;overflow-y:auto;">${resultsHtml}</div>
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;border-top:1px solid var(--os-hair);padding-top:14px;">
-        <button class="btn" onclick="closeOcImportGmailModal()">Close</button>
-        <button class="btn gold" id="oc-sub-import-btn" onclick="ocImportGmailConfirm()" ${_ocSubmissionResults.length ? '' : 'disabled'}>Import Selected</button>
+        <button class="btn" ${on.click('closeOcImportGmailModal')}>Close</button>
+        <button class="btn gold" id="oc-sub-import-btn" ${on.click('ocImportGmailConfirm')} ${_ocSubmissionResults.length ? '' : 'disabled'}>Import Selected</button>
       </div>
     </div>`;
 }
@@ -3578,7 +3604,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
           ${msg.attachments && msg.attachments.length > 0 ? `
             <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
               ${msg.attachments.map(att => `
-                <button type="button" class="pill gray" style="font-size:12.5px;padding:2px 6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--os-second);cursor:pointer;display:inline-flex;align-items:center;gap:4px;" onclick="downloadOcAttachment(${escapeHtml(JSON.stringify(String(msg.id)))}, ${escapeHtml(JSON.stringify(String(att.name)))}, this)" title="Click to download attachment">
+                <button type="button" class="pill gray" style="font-size:12.5px;padding:2px 6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--os-second);cursor:pointer;display:inline-flex;align-items:center;gap:4px;" ${on.click('downloadOcAttachment', String(msg.id), String(att.name), now('this'))} title="Click to download attachment">
                   📎 ${escapeHtml(att.name)} (${Math.round(att.size / 1024)} KB)
                 </button>
               `).join('')}
@@ -3590,7 +3616,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
     container.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--os-hair);padding-bottom:6px;margin-bottom:10px;">
         <strong style="color:var(--os-ink-hover);font-size:12.5px;">✉ ${title} Preview</strong>
-        <button class="btn sm" onclick="document.getElementById('oc-inline-thread-${cId}').style.display='none'" style="padding:0 8px;height:20px;font-size:12.5px;margin:0;">Hide</button>
+        <button class="btn sm" ${on.click('ocHideInlineThread', String(cId))} style="padding:0 8px;height:20px;font-size:12.5px;margin:0;">Hide</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         ${msgsHtml}
@@ -3636,8 +3662,8 @@ function renderOcEditModalContent(cId) {
   if (!c) return;
 
   modal.innerHTML = `
-    <div class="card" style="width:94%;max-width:500px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" onclick="event.stopPropagation()">
-      <button type="button" class="modal-close-btn" onclick="closeOcEditModal()" style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
+    <div class="card" style="width:94%;max-width:500px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
+      <button type="button" class="modal-close-btn" ${on.click('closeOcEditModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
       <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✎ Edit Contributor</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Update artist details and internal notes.</div>
@@ -3675,8 +3701,8 @@ function renderOcEditModalContent(cId) {
       </div>
       
       <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button class="btn" onclick="closeOcEditModal()">Cancel</button>
-        <button class="btn gold" onclick="saveOcContributor(${jsArg(c.id)})">Save Changes</button>
+        <button class="btn" ${on.click('closeOcEditModal')}>Cancel</button>
+        <button class="btn gold" ${on.click('saveOcContributor', String(c.id))}>Save Changes</button>
       </div>
     </div>`;
 }
@@ -4026,6 +4052,11 @@ export {
   removeOcPhotoChip,
   renderOcPhotoChips,
   ocAddPhotoToContributor,
+  ocShowPhotoField,
+  ocPhotoFieldKey,
+  ocShowThreadField,
+  ocHideInlineThread,
+  ocRemember,
   ocRemovePhotoFromContributor,
   ocAdd,
   ocToggleImport,

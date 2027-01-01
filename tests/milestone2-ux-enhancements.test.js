@@ -22,7 +22,7 @@ describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
       expect(mlFn[1]).toMatch(/<div class="empty-state sys-empty"/);
       expect(mlFn[1]).toMatch(/✉️/);
       expect(mlFn[1]).toMatch(/Your newsletter list is empty/);
-      expect(mlFn[1]).toMatch(/addAllBuyersToMailingList\(\)/);
+      expect(mlFn[1]).toContain("on.click('addAllBuyersToMailingList')");
       expect(mlFn[1]).toMatch(/Add all buyers/);
     });
   });

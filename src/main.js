@@ -27,7 +27,7 @@ import { heldSaleShare, tierEffectiveCap } from './lib/earnings.js';
 import { planArtistSettlement, applyArtistSettlement, planSettlementForPayment, expensesInSettleUp, pricedExpensesTag, pricedExpensesFromTag } from './lib/artist-settlement.js';
 import { restoreRecords } from './lib/storage-mode.js';
 import { calculateBreakEven, breakEvenTierMove, applyBreakEvenTierMove, readProductionCostInput } from './lib/breakeven.js';
-import { escapeHtml, safeHttpUrl, jsArg } from './lib/html.js';
+import { escapeHtml, safeHttpUrl } from './lib/html.js';
 import { planSheetsConnectionSync } from './lib/sheets-url.js';
 import { legacyCopy } from './lib/clipboard.js';
 import { needsSettleUp, settleByHandMenu } from './lib/settle-up-view.js';
@@ -77,7 +77,7 @@ import {
 } from './lib/modal.js';
 import { installBackClose } from './lib/back-close.js';
 import { copiesOnHand, salesForDay, unsentSalesForDay } from './lib/today-summary.js';
-import { dismissAppAlert, markAppAlertReviewed, pushAppAlert } from './lib/app-alert.js';
+import { dismissAppAlert, markAppAlertReviewed, openWebPage, pushAppAlert } from './lib/app-alert.js';
 import {
   initDeviceNotify,
   notifyDevice,
@@ -316,7 +316,7 @@ import {
   announceBookChanged, announceBookSaved, onBookEvent,
 } from './core/store.js';
 import { lazyFeature } from './lib/lazy-feature.js';
-import { allowOnPage, calls, exposeToPage, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
+import { allowOnPage, callList, calls, exposeToPage, now, on, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
 import { parseMarkdownToHtml } from './lib/markdown.js';
 import { readableSubmissions } from './lib/submissions.js';
@@ -820,6 +820,7 @@ import {
   postToSheets,
   pushAllToSheets,
   renderSheetsLog,
+  turnSheetsLogPage,
   retryDelayMs,
   queueSheetsRename,
   scheduleMoneyOutSheetSync,
@@ -1812,8 +1813,8 @@ function renderProdCostCalcList() {
       : '';
 
     return `
-      <div class="tcc-expense-row ${isSelected ? 'selected' : ''}" onclick="toggleProdCostCalcExpense(${jsArg(exp.id)})">
-        <input type="checkbox" class="tcc-row-checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); toggleProdCostCalcExpense(${jsArg(exp.id)})" aria-label="Select ${escapeHtml(exp.desc)}">
+      <div class="tcc-expense-row ${isSelected ? 'selected' : ''}" ${on.click('toggleProdCostCalcExpense', String(exp.id))}>
+        <input type="checkbox" class="tcc-row-checkbox" ${isSelected ? 'checked' : ''} ${on.click(['$stop'], ['toggleProdCostCalcExpense', String(exp.id)])} aria-label="Select ${escapeHtml(exp.desc)}">
         <div class="tcc-row-meta">
           <div class="tcc-row-desc">${escapeHtml(exp.desc)}</div>
           <div class="tcc-row-badges">
@@ -2461,8 +2462,8 @@ function catalogCardHtml(b) {
            </div>
          </div>
          <div class="catalog-actions">
-           <button class="btn sm" onclick="openEditBookModal(${jsArg(b.id)})">Edit</button>
-           <button class="btn sm danger-btn" onclick="deleteBook(${jsArg(b.id)})">Remove</button>
+           <button class="btn sm" ${on.click('openEditBookModal', String(b.id))}>Edit</button>
+           <button class="btn sm danger-btn" ${on.click('deleteBook', String(b.id))}>Remove</button>
          </div>
       </div>`;
 }
@@ -2483,7 +2484,7 @@ function renderCatalogList() {
         <div class="e-icon" aria-hidden="true">📚</div>
         <strong style="color:var(--os-ink); font-size:14px;">No books yet</strong>
         <p>Add your first title to start counting stock and sales.</p>
-        <button class="btn gold lg" onclick="openAddBookModal()">+ Add your first book</button>
+        <button class="btn gold lg" ${on.click('openAddBookModal')}>+ Add your first book</button>
       </div>`;
   } else {
     container.innerHTML = regularBooks.map(catalogCardHtml).join('');
@@ -2496,7 +2497,7 @@ function renderCatalogList() {
           <div class="e-icon" aria-hidden="true">🧪</div>
           <strong style="color:var(--os-ink);font-size:13px;">No test books</strong>
           <p>Put “test” in a book’s title to keep it here.</p>
-          <button type="button" class="btn sm" onclick="openAddBookModal()">+ Add a test book</button>
+          <button type="button" class="btn sm" ${on.click('openAddBookModal')}>+ Add a test book</button>
         </div>`;
     } else {
       testContainer.innerHTML = testBooks.map(catalogCardHtml).join('');
@@ -3658,7 +3659,7 @@ function renderThemeControls() {
     if (!group.children.length) {
       group.innerHTML = THEME_PREFERENCES.map((pref) => `
         <button type="button" class="theme-seg-opt" role="radio"
-                data-theme-opt="${pref}" onclick="setThemePreference('${pref}')"
+                data-theme-opt="${pref}" ${on.click('setThemePreference', pref)}
                 title="${THEME_SUB_COPY[pref]}">
           <span class="tso-ico" aria-hidden="true">${THEME_OPTION_ICONS[pref]}</span
           ><span class="tso-txt">${THEME_LABELS[pref]}</span>
@@ -5549,8 +5550,8 @@ function renderTodayLedger() {
   // One book owing: straight to its stores. Several: the all-books view, which
   // lists every store that owes.
   const owedGo = owingBooks.length === 1
-    ? `switchBook(${JSON.stringify(String(owingBooks[0]))});switchTab('consignment')`
-    : owingBooks.length ? "switchBook('all')" : "switchTab('consignment')";
+    ? [['switchBook', String(owingBooks[0])], ['switchTab', 'consignment']]
+    : owingBooks.length ? ['switchBook', 'all'] : ['switchTab', 'consignment'];
   const unsent = unsentSalesForDay(todayUnsentBooks(books), today()).sales;
   const soldSub = unsent
     ? `${unsent} ${unsent === 1 ? 'sale' : 'sales'} waiting to upload`
@@ -5561,7 +5562,7 @@ function renderTodayLedger() {
     { label: 'On hand', value: String(stock), sub: `Across ${titles} ${titles === 1 ? 'title' : 'titles'}`, tab: 'dashboard' },
     { label: 'Stores owe', value: owed || '—', sub: storesOwing ? `From ${storesOwing} ${storesOwing === 1 ? 'store' : 'stores'}` : 'Nothing owed', go: owedGo, tone: owed ? 'owed' : '' },
   ];
-  el.innerHTML = figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" onclick="${f.go ? escapeHtml(f.go) : `switchTab('${f.tab}')`}">
+  el.innerHTML = figs.map((f) => `<button type="button" class="ledger-fig${f.tone ? ` is-${f.tone}` : ''}" ${on.click(...callList(f.go || ['switchTab', f.tab]))}>
     <span class="ledger-label">${f.label}</span><span class="ledger-value tnum">${escapeHtml(f.value)}</span><span class="ledger-sub">${escapeHtml(f.sub)}</span></button>`).join('');
   renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks, totalsText: fairTotalsText });
 }
@@ -6189,7 +6190,7 @@ function catalogueEmptyHtml() {
       <strong>No books in your catalogue yet</strong>
       <span>Every title you add gets its own stock count, sales history and consignment ledger, and they all roll up onto this screen.</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="switchTab('sheets')">\u2699 Open settings to add a book</button>
+        <button class="btn gold lg" ${on.click('switchTab', 'sheets')}>\u2699 Open settings to add a book</button>
       </div>
     </div>`;
 }
@@ -6323,7 +6324,7 @@ function renderAllBooksStrips(allBooksVisible) {
         <div class="bsk"><dt>Spent on it</dt><dd>${expTotal > 0 ? fmtWhole(expTotal, book.currency) : '—'}</dd></div>
       </dl>
       <div class="book-strip-actions">
-        <button class="btn sm manage-btn" onclick="switchBook(${jsArg(book.id)})">
+        <button class="btn sm manage-btn" ${on.click('switchBook', String(book.id))}>
           <span>Open</span>        </button>
       </div>
     </div>`;
@@ -6516,15 +6517,20 @@ function toggleAllConGroups() {
 // Renders #all-con-body from window._allConBooks, honoring the flat/grouped
 // toggle (window._allConGrouped), active filters, and per-book collapse state
 // (window._allConCollapsed) without recomputing the underlying totals.
+function openBookConsignment(bookId) {
+  switchBook(bookId);
+  setTimeout(() => switchTab('consignment'), 50);
+}
+
 function conAccountRowHtml(bookId, bookTitle, r, nested, bookAccent) {
-  const jump = `switchBook('${bookId}'); setTimeout(()=>switchTab('consignment'), 50);`;
+  const jump = `${on.click('openBookConsignment', bookId)} data-keys`;
   const titleCell = nested
     ? `<td class="con-nested-spacer" aria-hidden="true"></td>`
-    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}"><span class="con-group-dot" style="background:${bookAccent || 'var(--os-ink-hover)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
+    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" ${jump}><span class="con-group-dot" style="background:${bookAccent || 'var(--os-ink-hover)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
 
   const storeCell = nested
-    ? `<td class="con-nested-store-cell"><div class="con-tree-guide" aria-hidden="true"></div><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}">${escapeHtml(r.store)}</span></td>`
-    : `<td><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}">${escapeHtml(r.store)}</span></td>`;
+    ? `<td class="con-nested-store-cell"><div class="con-tree-guide" aria-hidden="true"></div><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" ${jump}>${escapeHtml(r.store)}</span></td>`
+    : `<td><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" ${jump}>${escapeHtml(r.store)}</span></td>`;
 
   const outstandingDisplay = r.outstanding > 0
     ? `<span class="con-outstanding-badge tnum">${r.outstanding}</span>`
@@ -6537,7 +6543,7 @@ function conAccountRowHtml(bookId, bookTitle, r, nested, bookAccent) {
     + `<td class="r tnum">${r.sold}</td>`
     + `<td class="r tnum">${r.returned ?? 0}</td>`
     + `<td class="r outstanding-cell tnum">${outstandingDisplay}</td>`
-    + `<td class="col-sellthrough"><div class="con-sellthrough-wrap"><div class="con-row-progress con-row-progress-link" role="button" tabindex="0" title="${r.pct}% sold-through (${r.sold} of ${r.sent}) — view ${escapeHtml(bookTitle)} consignment" onclick="${jump}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${jump}}"><div class="con-row-progress-bar" style="width:${r.pct}%;"></div></div><span class="con-row-pct tnum">${r.pct}%</span></div></td>`
+    + `<td class="col-sellthrough"><div class="con-sellthrough-wrap"><div class="con-row-progress con-row-progress-link" role="button" tabindex="0" title="${r.pct}% sold-through (${r.sold} of ${r.sent}) — view ${escapeHtml(bookTitle)} consignment" ${jump}><div class="con-row-progress-bar" style="width:${r.pct}%;"></div></div><span class="con-row-pct tnum">${r.pct}%</span></div></td>`
     + `<td>${r.isActive ? '<span class="pill amber">● Active</span>' : '<span class="pill gray">✓ Settled</span>'}</td>`
     + `</tr>`;
 }
@@ -6570,6 +6576,7 @@ function renderConsignmentTable() {
     expandToggle.style.display = window._allConGrouped ? 'inline-flex' : 'none';
   }
 
+  const noMatch = `<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" ${on.click('clearConSearchAndFilter')}>Reset filters</button></div></td></tr>`;
   if (!window._allConGrouped) {
     const flat = [];
     conBooks.forEach(b => {
@@ -6580,7 +6587,7 @@ function renderConsignmentTable() {
       });
     });
     if (!flat.length) {
-      body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
+      body.innerHTML = noMatch;
       return;
     }
     flat.sort((a, b) => (b.r.isActive - a.r.isActive));
@@ -6606,7 +6613,7 @@ function renderConsignmentTable() {
   });
 
   if (!matchingBooks.length) {
-    body.innerHTML = '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" onclick="clearConSearchAndFilter()">Reset filters</button></div></td></tr>';
+    body.innerHTML = noMatch;
     return;
   }
 
@@ -6628,13 +6635,13 @@ function renderConsignmentTable() {
       ? `<span class="con-outstanding-badge tnum">${b.totals.outstanding}</span>`
       : `<span class="con-zero-muted tnum">0</span>`;
 
-    const headerRow = `<tr class="con-group-row ${b.totals.active ? 'is-active' : 'is-settled'}" onclick="toggleConGroup(${jsArg(b.id)})" role="button" tabindex="0" aria-expanded="${!isCollapsed}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleConGroup(${jsArg(b.id)});}">`
+    const headerRow = `<tr class="con-group-row ${b.totals.active ? 'is-active' : 'is-settled'}" ${on.click('toggleConGroup', String(b.id))} data-keys role="button" tabindex="0" aria-expanded="${!isCollapsed}">`
       + `<td colspan="2" class="con-group-lead-cell">`
       + `<div class="con-group-lead-wrap">`
       + `<span class="con-group-chevron${isCollapsed ? '' : ' open'}" aria-hidden="true">▸</span>`
       + `<span class="con-group-dot" style="background:${b.accent};" aria-hidden="true"></span>`
       + `<strong class="con-group-title">${escapeHtml(b.title)}</strong>`
-      + `<button type="button" class="con-group-jump-btn" title="Open ${escapeHtml(b.title)} consignment ledger" onclick="event.stopPropagation();switchBook(${jsArg(b.id)});setTimeout(()=>switchTab('consignment'),50);" aria-label="Open ${escapeHtml(b.title)} consignment">Manage</button>`
+      + `<button type="button" class="con-group-jump-btn" title="Open ${escapeHtml(b.title)} consignment ledger" ${on.click(['$stop'], ['openBookConsignment', String(b.id)])} aria-label="Open ${escapeHtml(b.title)} consignment">Manage</button>`
       + `</div>`
       + `</td>`
       + `<td class="r col-sent tnum">${b.totals.sent}</td>`
@@ -6813,7 +6820,7 @@ function renderChannelAnalytics() {
     toggle = `<div class="ch-cur-toggle" role="tablist" aria-label="Currency selection">` + curKeys.map(c => {
       const tot = sumMoney(byCur[c].books || [], b => b.total);
       const isAct = c === cur;
-      return `<button type="button" role="tab" aria-selected="${isAct}" class="ch-cur-btn${isAct ? ' active' : ''}" onclick="selectAllChCurrency(${escapeHtml(JSON.stringify(c))})">
+      return `<button type="button" role="tab" aria-selected="${isAct}" class="ch-cur-btn${isAct ? ' active' : ''}" ${on.click('selectAllChCurrency', c)}>
         <span class="ch-cur-code">${escapeHtml(c)}</span>
         <span class="ch-cur-amt">${fmt(tot, c)}</span>
       </button>`;
@@ -6901,13 +6908,11 @@ function renderChannelAnalytics() {
     const legend = b.channels.map(c => {
       // Rows with real transactions drill into that book + channel's order history.
       const clickable = c.txns > 0;
-      const jsChan = (c.chan || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       // A clickable row that is not a <button> needs role/tabindex/keydown, or
       // the :focus-visible ring styled for it can never be reached — see the
       // pre-flight list in .agents/UX_PATTERNS.md and .con-row-progress-link.
-      const jump = escapeHtml(`drillToChannel('${b.id}','${jsChan}')`);
       const tap = clickable
-        ? ` class="ch-leg-row ch-leg-tap" role="button" tabindex="0" title="View ${escapeHtml(chanLabel(c.chan))} orders" onclick="${jump}" onkeydown="if(event.key===&#39;Enter&#39;||event.key===&#39; &#39;){event.preventDefault();${jump}}"`
+        ? ` class="ch-leg-row ch-leg-tap" role="button" tabindex="0" title="View ${escapeHtml(chanLabel(c.chan))} orders" ${on.click('drillToChannel', String(b.id), c.chan || '')} data-keys`
         : ` class="ch-leg-row"`;
       return `<div${tap}>
         <span class="ch-dot" style="background:${escapeHtml(channelColor(c.chan))}"></span>
@@ -7301,9 +7306,7 @@ function markOrderSentFromTodo(bookId, num) {
     title: `${num} marked as sent`,
     detail: `${row.shipName || 'The customer'}’s order won’t be flagged as waiting any more.`,
     actionLabel: 'Undo',
-    // JSON keeps the order number a safe string in the code; the alert card
-    // escapes the whole action for the page attribute.
-    action: `undoMarkOrderSent(${JSON.stringify(bookId)}, ${JSON.stringify(num)})`,
+    action: ['undoMarkOrderSent', bookId, num],
     log: false,
   });
 }
@@ -7446,7 +7449,7 @@ function reviewCardHtml(review) {
         <div class="notif-source">Review inbox</div>
         <div class="notif-title">${escapeHtml(review.headline)}</div>
         <div class="notif-detail">${escapeHtml(review.detail)} Nothing goes into your books until you press a button.</div>
-        <div class="notif-meta"><button type="button" class="btn gold sm" onclick="openReviewInbox()">Start reviewing</button></div>
+        <div class="notif-meta"><button type="button" class="btn gold sm" ${on.click('openReviewInbox')}>Start reviewing</button></div>
       </div>
     </div>`;
 }
@@ -7504,7 +7507,7 @@ function logNewlyUrgentSignals(result) {
     detail: sig.detail,
     tone: sig.status === 'blocked' ? 'failed' : 'pending',
     actionLabel: 'Open to-do',
-    action: "switchTab('todo')",
+    action: ['switchTab', 'todo'],
   }));
   renderNotificationBell();
   renderRailLatestNotifications();
@@ -7680,7 +7683,7 @@ function reviewTaskForNotification(item, review) {
   const isReceipt = item.kind === 'receipt-sweep' || item.kind === 'todo:orders-receipts';
   const n = isReceipt ? review.receipts : review.labels;
   const noun = isReceipt ? 'receipt' : 'label';
-  return { done: false, label: `Review ${n} ${noun}${n === 1 ? '' : 's'}`, action: `openReviewInbox({filter:'${noun}'})` };
+  return { done: false, label: `Review ${n} ${noun}${n === 1 ? '' : 's'}`, action: ['openReviewInbox', { filter: noun }] };
 }
 
 /**
@@ -7708,15 +7711,13 @@ function notificationLogItemHtml(item, review = { receipts: 0, labels: 0 }, sign
   const tone = item.tone === 'pending' || item.tone === 'warn' ? 'amber' : item.tone === 'failed' ? 'red' : 'blue';
   const when = webScanRelativeTime(new Date(item.at).toISOString()) || new Date(item.at).toLocaleString();
   let task = reviewTaskForNotification(item, review);
-  // The action is written by the app itself (an alert's own handler), never by
-  // anything a publisher typed; it closes the panel before it runs.
-  let action = item.action && item.actionLabel
-    ? `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(item.action)}">${escapeHtml(item.actionLabel)}</button>`
-    : '';
+  // It closes the panel before it does what the message is about.
+  const button = (what, label) => `<button type="button" class="notif-action" ${on.click(['reviewNotification', item.kind], ['closeM', 'notifications'], ...callList(what))}>${escapeHtml(label)}</button>`;
+  let action = item.action && item.actionLabel ? button(item.action, item.actionLabel) : '';
   if (task) {
     action = task.done
       ? '<span class="notif-done"><span aria-hidden="true">✓</span> All reviewed. Nothing left to do here.</span>'
-      : `<button type="button" class="notif-action" onclick="reviewNotification('${escapeHtml(item.kind)}');closeM('notifications');${escapeHtml(task.action)}">${escapeHtml(task.label)}</button>`;
+      : button(task.action, task.label);
   } else {
     const todo = todoActionForNotification(item, signals);
     if (todo) {
@@ -7728,7 +7729,7 @@ function notificationLogItemHtml(item, review = { receipts: 0, labels: 0 }, sign
   }
   return `<div class="notif-item tone-${task?.done ? 'blue' : tone}${item.read || task?.done ? '' : ' is-unread'}${task?.done ? ' is-done' : ''}">
       <span class="notif-ico" aria-hidden="true">${escapeHtml(item.icon || '🔔')}</span>
-      <button type="button" class="notif-clear" data-uid="${escapeHtml(item.uid)}" onclick="dismissNotification(this.dataset.uid)" title="Clear this notification" aria-label="Clear: ${escapeHtml(item.title)}">✕</button>
+      <button type="button" class="notif-clear" data-uid="${escapeHtml(item.uid)}" ${on.click('dismissNotification', now('data.uid'))} title="Clear this notification" aria-label="Clear: ${escapeHtml(item.title)}">✕</button>
       <div class="notif-body">
         <div class="notif-source">From ${escapeHtml(notificationSource(item))}</div>
         <div class="notif-title">${item.read ? '' : '<span class="notif-new-dot" aria-label="New"></span>'}${escapeHtml(item.title)}</div>
@@ -7929,7 +7930,7 @@ function renderTodoTab() {
 
   const hiddenNote = result.hiddenCount
     ? `<p class="todo-hidden">${result.hiddenCount} ${result.hiddenCount === 1 ? 'item is' : 'items are'} dismissed.
-         <button type="button" class="btn ghost sm" onclick="restoreDismissedTodoSignals()">Show them again</button></p>`
+         <button type="button" class="btn ghost sm" ${on.click('restoreDismissedTodoSignals')}>Show them again</button></p>`
     : '';
 
   if (!result.total) {
@@ -8277,7 +8278,7 @@ function histNoSearchMatchHtml(described) {
       <strong>No orders match your search</strong>
       <span>${escapeHtml(described.detail)}</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="clearHistSearch()">✕ Clear search</button>
+        <button class="btn gold lg" ${on.click('clearHistSearch')}>✕ Clear search</button>
       </div>
     </div>`;
 }
@@ -8312,7 +8313,7 @@ function renderConsignHistRow(e, after) {
   }
   const voided = e.voided ? ' voided' : '';
   const voidPill = e.voided ? '<span class="void-badge">Void</span>' : '';
-  const manageBtn = `<button class="edit-btn" onclick="switchTab('consignment')" title="Manage in the Consignment tab" aria-label="Manage in Consignment">→</button>`;
+  const manageBtn = `<button class="edit-btn" ${on.click('switchTab', 'consignment')} title="Manage in the Consignment tab" aria-label="Manage in Consignment">→</button>`;
   return `<tr class="hist-row hist-consign ${kind}${voided}"><td class="mono mono-num" style="color:var(--os-muted);">${label}</td><td>${badge}</td><td class="r mono-num" data-phone-qty="${escapeHtml(phoneQty)}" data-phone-sub="${phoneSub}">${e.voided ? '' : qtyCell}</td><td class="r mono-num"><span style="color:var(--os-muted);font-size:12.5px;/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num"><span style="color:var(--os-muted);font-size:12.5px;/* faint-ok: em-dash placeholder */">—</span></td><td class="r mono-num">${after}</td><td style="font-size:13px;color:var(--os-muted);">${escapeHtml(e.notes) || '—'}</td><td style="font-size:13px;color:var(--os-muted);"><span class="chip-status gray">Consignment</span></td><td style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)} ${voidPill}</td><td>${manageBtn}</td></tr>`;
 }
 
@@ -8338,7 +8339,7 @@ function histEmptyStateHtml(chanFilter, totalCount) {
       <strong>No ${label} orders for this book</strong>
       <span>${copy}</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="clearHistChanFilter()">✕ Show all orders</button>
+        <button class="btn gold lg" ${on.click('clearHistChanFilter')}>✕ Show all orders</button>
       </div>
     </div>`;
   }
@@ -8346,15 +8347,15 @@ function histEmptyStateHtml(chanFilter, totalCount) {
   // for authors), so offering it here would dead-end an author on a control
   // they cannot see.
   const importBtn = window.IS_PUBLISHER
-    ? `<button class="btn lg" onclick="document.getElementById('import-file-input').click()">⬆ Import from spreadsheet</button>`
+    ? `<button class="btn lg" ${on.click('$press', 'import-file-input')}>⬆ Import from spreadsheet</button>`
     : '';
   return `<div class="empty-state sys-empty">
     <div class="e-icon" aria-hidden="true">📖</div>
     <strong>No orders recorded for this book yet</strong>
     <span>Every copy you sell, send to a store or give away is listed here, with the stock count it left behind.</span>
     <div class="sys-empty-actions">
-      <button class="btn gold lg" onclick="switchTab('manual')">✎ Record a sale</button>
-      <button class="btn lg" onclick="switchTab('pos')">💳 Open checkout</button>
+      <button class="btn gold lg" ${on.click('switchTab', 'manual')}>✎ Record a sale</button>
+      <button class="btn lg" ${on.click('switchTab', 'pos')}>💳 Open checkout</button>
       ${importBtn}
     </div>
   </div>`;
@@ -8370,7 +8371,7 @@ function renderHistFilterBar(chanFilter, matchCount) {
   if (!filterBar) return;
   if (chanFilter !== null) {
     filterBar.style.display = '';
-    filterBar.innerHTML = `<div class="hist-filter-chip"><span class="ch-dot" style="background:${channelColor(chanFilter)}"></span>Showing <strong>${escapeHtml(chanLabel(chanFilter))}</strong> orders · ${matchCount} found<button onclick="clearHistChanFilter()" title="Clear filter" aria-label="Clear filter">✕ Clear</button></div>`;
+    filterBar.innerHTML = `<div class="hist-filter-chip"><span class="ch-dot" style="background:${channelColor(chanFilter)}"></span>Showing <strong>${escapeHtml(chanLabel(chanFilter))}</strong> orders · ${matchCount} found<button ${on.click('clearHistChanFilter')} title="Clear filter" aria-label="Clear filter">✕ Clear</button></div>`;
   } else {
     filterBar.style.display = 'none';
     filterBar.innerHTML = '';
@@ -8405,7 +8406,7 @@ function renderHistReconciliationPanel(s, book, chanFilter, inScope, bookCode) {
     const curWarn = mm.mismatched
       ? `<div class="hist-currency-warn">
            <span><strong>${mm.mismatched} ${escapeHtml(mmNoun)}${mm.mismatched === 1 ? '' : 's'}</strong> ${mm.mismatched === 1 ? 'was' : 'were'} recorded in ${escapeHtml(mm.code)}, but this book is now priced in ${escapeHtml(bookCode)} — so those figures are being shown and summed as ${escapeHtml(bookCode)} without ever being converted.</span>
-           <button class="btn sm" onclick="restateBookCurrency()">Restate into ${escapeHtml(bookCode)}</button>
+           <button class="btn sm" ${on.click('restateBookCurrency')}>Restate into ${escapeHtml(bookCode)}</button>
          </div>`
       : '';
 
@@ -8582,13 +8583,13 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   const h = row.h, i = row.i;
   if (h.pendingAuth) {
     const actionCell = window.IS_PUBLISHER
-      ? `<div class="approval-actions"><button class="appr-btn approve" onclick="approveSubmission('sales', ${jsArg(h._subKey)})" aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" onclick="rejectSubmission('sales', ${jsArg(h._subKey)})" title="Reject submission" aria-label="Reject submission">✕</button></div>`
+      ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'sales', String(h._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'sales', String(h._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
       : `<span class="chip-status amber">Awaiting Publisher</span>`;
     return `<tr class="hist-row is-awaiting"><td class="mono mono-num">${escapeHtml(h.num)}</td><td>${formatChannelBadge(h.chan)} <span class="chip-status amber">Submitted</span></td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">-${h.qty}</td><td class="r mono-num">${fmt(h.price, cur)}</td><td class="r mono-num money-cell">${fmt(h.qty * h.price, cur)}</td><td class="r mono-num">?</td><td style="font-size:13px;color:var(--os-muted);">${escapeHtml(h.notes) || '—'}</td><td style="font-size:13px;color:var(--os-muted);"><span class="chip-status gray">Artist</span></td><td style="font-size:13px;color:var(--os-muted);">${fmtD(h.date)}</td><td>${actionCell}</td></tr>`;
   }
   const voided = h.voided ? ' voided' : '';
   const voidPill = h.voided ? '<span class="void-badge">Void</span>' : '';
-  const editBtn = `<button class="edit-btn" onclick="openEditHist(${i})" title="Edit entry" aria-label="Edit entry">✎</button>`;
+  const editBtn = `<button class="edit-btn" ${on.click('openEditHist', i)} title="Edit entry" aria-label="Edit entry">✎</button>`;
   const isGrat = h.gratuity || h.chan === 'Gratuity';
   const isPending = h.artistPending;
 
@@ -8609,10 +8610,10 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   const isWebsite = (h.chan === 'Website' || h.chan === 'Big Cartel') && !isGrat && !h.voided;
   const labelBtn = isWebsite
     ? (h.shipped
-      ? `<button class="btn-hist-action shipped" onclick="openLabelModal(${i})" title="Shipped${h.shippedDate ? ' on ' + fmtD(h.shippedDate) : ''}">✓ Shipped</button>`
+      ? `<button class="btn-hist-action shipped" ${on.click('openLabelModal', i)} title="Shipped${h.shippedDate ? ' on ' + fmtD(h.shippedDate) : ''}">✓ Shipped</button>`
       : isWebsiteFulfilled(h)
-        ? `<button class="btn-hist-action ship" onclick="openLabelModal(${i})" title="Packed on your website. Open this only if you are sending this one from here.">🌐 On website</button>`
-        : `<button class="btn-hist-action ship" onclick="openLabelModal(${i})" title="Print shipping label">📦 Ship</button>`)
+        ? `<button class="btn-hist-action ship" ${on.click('openLabelModal', i)} title="Packed on your website. Open this only if you are sending this one from here.">🌐 On website</button>`
+        : `<button class="btn-hist-action ship" ${on.click('openLabelModal', i)} title="Print shipping label">📦 Ship</button>`)
     : '';
 
   const feeInfo = h.payment?.feeCurrency && Number(h.payment.fee) > 0 && !h.voided && window.IS_PUBLISHER && !isAuthor()
@@ -8717,7 +8718,7 @@ export function renderHist() {
   const shownRows = combined.slice(0, _histLimit);
   const moreCount = combined.length - shownRows.length;
   const moreRow = moreCount > 0
-    ? `<tr class="hist-more-row"><td colspan="10" style="text-align:center;padding:.9rem;"><button class="btn sm" onclick="showMoreHist()">Show ${Math.min(HIST_PAGE, moreCount)} more</button> <button class="btn sm" onclick="showAllHist()">Show all ${combined.length}</button> <span style="color:var(--os-muted);font-size:13px;margin-left:8px;">showing ${shownRows.length} of ${combined.length}</span></td></tr>`
+    ? `<tr class="hist-more-row"><td colspan="10" style="text-align:center;padding:.9rem;"><button class="btn sm" ${on.click('showMoreHist')}>Show ${Math.min(HIST_PAGE, moreCount)} more</button> <button class="btn sm" ${on.click('showAllHist')}>Show all ${combined.length}</button> <span style="color:var(--os-muted);font-size:13px;margin-left:8px;">showing ${shownRows.length} of ${combined.length}</span></td></tr>`
     : '';
 
   $('hist-body').innerHTML = combined.length
@@ -10055,7 +10056,7 @@ export function notifyAuthorPaid(r, payment) {
     detail,
     tone: 'green',
     actionLabel: 'Open book',
-    action: `switchBook(${JSON.stringify(r.bookId)}); switchTab('dashboard')`,
+    action: [['switchBook', r.bookId], ['switchTab', 'dashboard']],
   });
   notifyDevice({
     kind: 'payments',
@@ -10714,13 +10715,13 @@ export function renderArtistTransfers() {
       <div class="pending-card-actions">
         ${t.status === 'pending'
       ? (t._subKey
-        ? `<button class="btn gold" onclick="approvePendingTransferSale(${escapeHtml(JSON.stringify(t._subKey))})" title="Add this sale to your records. Once approved, the author can pay you for it.">✓ Approve sale</button>`
+        ? `<button class="btn gold" ${on.click('approvePendingTransferSale', t._subKey)} title="Add this sale to your records. Once approved, the author can pay you for it.">✓ Approve sale</button>`
         : `<button class="btn sm outline" disabled>Approve sale first</button>`)
       : `${netMode
           ? '<span class="pill gray" title="The author pays one net amount for everything — see Settle up">In Settle up</span>'
           : transferPayUrl(t)
           ? `<span class="pill green" title="The author's Send button opens Stripe with this amount filled in">Stripe link ready</span>`
-          : (getReconStripeKey() && transferAmount(t) > 0 ? `<button class="btn sm outline" onclick="mintArtistTransferPayLink(${t.id})" title="Make a Stripe link for exactly this amount, so the author doesn't have to type it">Make Stripe link</button>` : '')}
+          : (getReconStripeKey() && transferAmount(t) > 0 ? `<button class="btn sm outline" ${on.click('mintArtistTransferPayLink', t.id)} title="Make a Stripe link for exactly this amount, so the author doesn't have to type it">Make Stripe link</button>` : '')}
              ${settleByHandMenu(t, cur)}`}
       </div>
     </div>`).join('');
@@ -10765,8 +10766,8 @@ export function renderPendingExpenses() {
   const payHtml = fullLink
     ? `<a href="${escapeHtml(fullLink)}" target="_blank" rel="noopener" class="btn sm" style="text-decoration:none;background:var(--os-mint);color:var(--os-text-good);border-color:rgba(42,99,72,.2);">↗ Payment link</a>`
     : isAuthor()
-      ? `<button type="button" class="btn sm gold" onclick="goToPayLinkSetup()" title="Add the link your publisher pays you back through">Set up your payment link</button>`
-      : `<button type="button" class="btn sm outline" onclick="askAuthorForPayLink()" title="Send the author simple steps to add the link you'll pay them back through">✉ Ask author to add payment link</button>`;
+      ? `<button type="button" class="btn sm gold" ${on.click('goToPayLinkSetup')} title="Add the link your publisher pays you back through">Set up your payment link</button>`
+      : `<button type="button" class="btn sm outline" ${on.click('askAuthorForPayLink')} title="Send the author simple steps to add the link you'll pay them back through">✉ Ask author to add payment link</button>`;
   const open = _allPendingFor === activeBook;
   const foldable = pending.length > PENDING_PREVIEW + 2; // never a tap for one or two more
   const more = foldable ? `<button type="button" class="btn sm" style="place-self:center;margin-block:var(--space-2) var(--space-4);" data-action="pending.all" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${pending.length}`}</button>` : '';
@@ -10782,7 +10783,7 @@ export function renderPendingExpenses() {
       </div>
       <div class="pending-card-actions">
         ${settle.ids.has(String(e.id)) ? settleHtml + (settle.publisherPays ? payHtml : '') : payHtml}
-        <button class="btn gold" onclick="markExpenseReceived(${e.id})">✓ Mark received</button>
+        <button class="btn gold" ${on.click('markExpenseReceived', e.id)}>✓ Mark received</button>
       </div>
     </div>`).join('') + more;
 }
@@ -13728,7 +13729,7 @@ function exposePageFunctions() {
     switchTab, updateHeader, updateAllOverview, renderCustomersStat, channelColor,
     renderChannelAnalytics, selectAllChCurrency, setChChannelFilter, clearChChannelFilter, setChBookSort, setChBookSearch, renderOverviewRail, renderTodoTab, updateContextBanners,
     restoreDismissedTodoSignals, toggleSidebarAlerts,
-    toggleConGroup, toggleConGrouping, toggleAllConGroups, setConStatusFilter, onConSearchInput, clearConSearch, clearConSearchAndFilter, renderConsignmentTable,
+    openWebPage, openBookConsignment, toggleConGroup, toggleConGrouping, toggleAllConGroups, setConStatusFilter, onConSearchInput, clearConSearch, clearConSearchAndFilter, renderConsignmentTable,
     heldGrossOf, recognizedRevenueOf,
     updateDash, getProfitTiersHtml, getRevenueProgressHtml, getOwedCardDetails,
     getArtistHeldHtml, getPayoutHistoryHtml, renderProfitSharingBreakdown, toggleArtistPayoutForm,
@@ -13785,7 +13786,7 @@ function exposePageFunctions() {
     retryDelayMs, postToSheets, notifyPublisherSubmission, sendTestNotification,
     emailArtistForPayment, _processQueue, sheetPayloadWithBookAccent, syncToSheets,
     syncBatchToSheets, fetchSheetsCapabilities, orderRowPayload, shippingPurchaseRowPayload,
-    pushAllToSheets, updateBulkProgress, addSheetsLog, renderSheetsLog, loadGasCode, copyGasCode,
+    pushAllToSheets, updateBulkProgress, addSheetsLog, renderSheetsLog, turnSheetsLogPage, loadGasCode, copyGasCode,
     verifyUrl, backupFileName, openBackupHandleDb, saveBackupFolderHandle, loadBackupFolderHandle,
     updateBackupFolderDisplay, writeBackupToChosenFolder, chooseBackupFolder,
     openReceiptCacheDb, readCachedReceipt,
@@ -13871,6 +13872,9 @@ allowOnPage([
   'switchBigCartelSubTab', 'testBigCartelConnection', 'toggleAnalyticsHeight', 'toggleBigCartelAutoRecord', 'toggleBigCartelGapPanel',
   'toggleBigCartelOrderNotify', 'toggleGratuityExpense', 'triggerPwaUpdate', 'tryGoogleLogin', 'updateGratuityExpenseHint',
   'updateGratuitySourceHint',
+  'approvePendingTransferSale', 'approveSubmission', 'askAuthorForPayLink', 'clearHistChanFilter', 'dismissAppAlert', 'dismissNotification',
+  'drillToChannel', 'goToPayLinkSetup', 'markAppAlertReviewed', 'mintArtistTransferPayLink', 'recheckIntegration', 'rejectSubmission',
+  'reviewNotification', 'undoMarkOrderSent',
 ]);
 
 // Bind to window to allow HTML onclick access

@@ -43,10 +43,31 @@ function store() {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch (_) { return null; }
 }
 
+/**
+ * What a message's button does is a list of calls (see callList in
+ * lib/actions.js). Messages saved before January 2027 hold it as the text of
+ * the calls, `switchBook("b1"); switchTab('todo')`; they still have to work.
+ */
+export function savedCalls(action) {
+  if (typeof action !== 'string') return action || '';
+  const list = [];
+  for (const [, name, inside] of action.matchAll(/([\w$.]+)\(((?:'[^']*'|"(?:[^"\\]|\\.)*"|[^'")])*)\)/g)) {
+    const values = [...inside.matchAll(/\{(\w+):'([^']*)'\}|'([^']*)'|("(?:[^"\\]|\\.)*")|event|null|-?\d+(?:\.\d+)?/g)]
+      .map(([text, key, value, plain, quoted]) => {
+        if (key) return { [key]: value };
+        if (plain !== undefined) return plain;
+        if (text === 'event') { list.push(['$stop']); return null; }
+        return JSON.parse(quoted || text);
+      });
+    list.push(name === 'window.open' ? ['openWebPage', values[0]] : [name, ...values]);
+  }
+  return list.length ? list : '';
+}
+
 export function readNotificationLog() {
   try {
     const raw = JSON.parse(store()?.getItem(LOG_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter(item => item && item.title) : [];
+    return Array.isArray(raw) ? raw.filter(item => item && item.title).map(item => ({ ...item, action: savedCalls(item.action) })) : [];
   } catch (_) { return []; }
 }
 

@@ -3,6 +3,8 @@
 
 const ATTRIBUTE = /data-(?:action|on-[a-z]+)=(["'])(\[[\s\S]*?)\1/g;
 const HELPER = /(?<![\w.$])(?:on\.[a-z]+|calls)\(/g;
+// What an alert's button does: `action: ['openBankCheck']`, or a list of those (callList in src/lib/actions.js).
+const ALERT = /\baction: (?:[^\n'"`]*\n?\s*\?\s*)?(?=\[)/g;
 const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** The text between a bracket at `start` and the one that closes it, leaving out what is in quotes when counting. */
@@ -33,13 +35,20 @@ export function namesInTemplates(source) {
   const names = [];
   for (const m of source.matchAll(HELPER)) {
     const args = inside(source, m.index + m[0].length - 1).trim();
-    if (args[0] !== '[') names.push(/^'([\w$]+)'/.exec(args)?.[1]);
+    const either = /^[^,'"]*\?\s*'([\w$]+)'\s*:\s*'([\w$]+)'/.exec(args);
+    if (either) names.push(either[1], either[2]);
+    else if (args[0] !== '[') names.push(/^'([\w$]+)'/.exec(args)?.[1]);
     else for (let at = 0; args[at] === '[';) {
       const one = inside(args, at);
       names.push(/^\s*'([\w$]+)'/.exec(one)?.[1]);
       at += one.length + 2;
       at += /^[\s,]*/.exec(args.slice(at))[0].length;
     }
+  }
+  for (const m of source.matchAll(ALERT)) {
+    const list = inside(source, m.index + m[0].length);
+    if (list[0] === '[') for (const one of list.matchAll(/\[\s*'([\w$]+)'/g)) names.push(one[1]);
+    else names.push(/^\s*'([\w$]+)'/.exec(list)?.[1]);
   }
   return names.filter(Boolean);
 }

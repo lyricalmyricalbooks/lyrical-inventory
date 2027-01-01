@@ -10,6 +10,7 @@ import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt } from '../lib/money.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { now, on } from '../lib/actions.js';
 
 let WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
 let pmSelectedBookId = '';
@@ -231,7 +232,7 @@ function renderPaymentConfig() {
             <span class="pm-toggle-desc">${m.desc}</span>
           </div>
           <span class="pm-switch">
-            <input type="checkbox" class="pm-global-checkbox" value="${m.id}" ${checked} onchange="window.updateGlobalPaymentMethod('${m.id}', this.checked)">
+            <input type="checkbox" class="pm-global-checkbox" value="${m.id}" ${checked} ${on.change('updateGlobalPaymentMethod', String(m.id), now('checked'))}>
             <span class="pm-track"></span>
           </span>
         </label>

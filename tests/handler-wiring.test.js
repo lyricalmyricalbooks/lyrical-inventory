@@ -12,8 +12,7 @@ const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
 
 // Feature modules are part of the app's source for this test's purposes: a
 // handler exposed on window may now be *defined* in src/features/ and imported
-// into main.js, and those modules render their own HTML strings containing
-// on*= handlers. Read from disk rather than listed, so a new feature module is
+// into main.js, and those modules draw their own buttons. Read from disk rather than listed, so a new feature module is
 // covered the moment it exists.
 const featureSources = FEATURE_PATHS.map(f => fs.readFileSync(f, 'utf8'));
 // src/lib counts too, for the same reason: a handler may now be *defined* in a
@@ -32,86 +31,14 @@ const union = (fn) => appSources.reduce((acc, src) => {
 
 // Why this file exists:
 //
-// A button names the function it calls (src/lib/actions.js) or, in a template
-// that hasn't moved over yet, carries an inline on*="…" handler. Either way the
-// name is looked up on `window` when it is pressed. If a function is renamed,
+// A button names the function it calls (src/lib/actions.js), and the name is
+// looked up on `window` when it is pressed. If a function is renamed,
 // moved, or never handed to exposeToPage, nothing complains: the build
 // succeeds, the page loads, the button renders, and pressing it does nothing. On a POS and ledger app that failure can look like a sale that
 // just didn't record.
 //
 // Neither the bundler nor eslint can see across that string boundary, so this
 // test walks it explicitly.
-
-// Identifiers that are legitimately called inside a handler without being one
-// of the app's own exposed functions.
-const BUILTINS = new Set([
-  'if', 'for', 'while', 'switch', 'return', 'typeof', 'new', 'delete', 'void',
-  'catch', 'function', 'else', 'do', 'try', 'in', 'of', 'await', 'yield',
-  'alert', 'confirm', 'prompt', 'parseInt', 'parseFloat', 'isNaN', 'Number',
-  'String', 'Boolean', 'Array', 'Object', 'JSON', 'Math', 'Date', 'RegExp',
-  'Set', 'Map', 'Promise', 'Error', 'encodeURIComponent', 'decodeURIComponent',
-  'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame',
-  'console', 'window', 'document', 'event', 'this', 'super',
-]);
-
-/**
- * Blank out the parts of a handler body that aren't calls resolved off window
- * at click time:
- *   - `${…}` interpolations, which main.js evaluates in module scope while
- *     building the HTML string, long before any click
- *   - string literals, so CSS like `this.style.background='rgba(0,0,0,.1)'`
- *     doesn't read as a call to rgba()
- * Replaced with spaces rather than removed so offsets stay meaningful.
- */
-function stripInert(body) {
-  const out = body.split('');
-  for (let i = 0; i < body.length; i++) {
-    if (body[i] === '$' && body[i + 1] === '{') {
-      let depth = 0;
-      let j = i + 1;
-      for (; j < body.length; j++) {
-        if (body[j] === '{') depth++;
-        else if (body[j] === '}') { depth--; if (depth === 0) break; }
-      }
-      for (let k = i; k <= Math.min(j, body.length - 1); k++) out[k] = ' ';
-      i = j;
-      continue;
-    }
-    if (body[i] === "'" || body[i] === '"' || body[i] === '`') {
-      const quote = body[i];
-      let j = i + 1;
-      while (j < body.length && body[j] !== quote) {
-        if (body[j] === '\\') j++;
-        j++;
-      }
-      for (let k = i; k <= Math.min(j, body.length - 1); k++) out[k] = ' ';
-      i = j;
-    }
-  }
-  return out.join('');
-}
-
-/**
- * Pull the function names invoked by inline event-handler attributes.
- * Only bare `name(` calls count — `foo.bar()` is a method on some object and is
- * not resolved off window by name.
- */
-function handlerNamesIn(source) {
-  const names = new Set();
-  // on<event>="<body>" — both quote styles, across the whole file.
-  const attrRe = /\son[a-z]+\s*=\s*(["'])([\s\S]*?)\1/gi;
-  let m;
-  while ((m = attrRe.exec(source)) !== null) {
-    const body = stripInert(m[2]);
-    const callRe = /(^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g;
-    let c;
-    while ((c = callRe.exec(body)) !== null) {
-      if (BUILTINS.has(c[2])) continue;
-      names.add(c[2]);
-    }
-  }
-  return names;
-}
 
 /** The names a screen that loads later (src/lib/lazy-feature.js) puts on the page: an exported list in src/lib. */
 function lateNames(screen) {
@@ -179,26 +106,21 @@ const exposed = exposedNames(mainJs);
 const defined = union(definedNames);
 const callable = callableNames(mainJs);
 const htmlHandlers = calledNames(html, { page: true });
-const templateHandlers = union(handlerNamesIn);
+// actions.js itself only names made-up ones, in its comments.
+const templateHandlers = union((src) => (src.includes('export function exposeToPage') ? [] : calledNames(src)));
 
-describe('inline handler wiring', () => {
+describe('what buttons call', () => {
   it('finds handlers to check in both index.html and main.js templates', () => {
     // Guards the extractor itself: if a refactor changes how handlers are
     // written and these drop to zero, the assertions below would pass
     // vacuously and this file would be worthless.
     expect(htmlHandlers.size).toBeGreaterThan(100);
-    expect(templateHandlers.size).toBeGreaterThan(50);
+    expect(templateHandlers.size).toBeGreaterThan(300);
     expect(exposed.size).toBeGreaterThan(100);
   });
 
-  it('has no code in the attributes of index.html', () => {
-    expect(html.match(/<[^>]*\son[a-z]+=/gi) || []).toEqual([]);
-  });
-
   it('lets a button call every name the templates hand to on.click and the like', () => {
-    // actions.js itself only names made-up ones, in its comments.
-    const named = union((src) => (src.includes('export function exposeToPage') ? [] : calledNames(src)));
-    expect([...named].filter(n => !callable.has(n)).sort()).toEqual([]);
+    expect([...templateHandlers].filter(n => !callable.has(n)).sort()).toEqual([]);
   });
 
   it('lets the page call every function index.html names, apart from the known-dead list', () => {
@@ -214,11 +136,6 @@ describe('inline handler wiring', () => {
     // implemented but left on the list would quietly re-open the hole for it.
     const stillDead = KNOWN_DEAD_HANDLERS.filter(n => !exposed.has(n)).sort();
     expect(stillDead).toEqual([...KNOWN_DEAD_HANDLERS].sort());
-  });
-
-  it('exposes every handler main.js renders into HTML strings', () => {
-    const missing = [...templateHandlers].filter(n => !exposed.has(n)).sort();
-    expect(missing).toEqual([]);
   });
 
   it('defines every name it exposes on window', () => {

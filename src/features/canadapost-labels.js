@@ -25,11 +25,12 @@ import {
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { downloadBlob } from '../lib/download.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
 import { normalizeShippingOrderNumber, writeShippingLink } from '../lib/shipping-reconciliation.js';
 import { buildZonosPrepayDeepLink, formatDeclarationId } from '../lib/zonos.js';
+import { on } from '../lib/actions.js';
 
 /**
  * Open or print Canada Post purchased shipping label PDF / Vector In-App Modal
@@ -80,10 +81,10 @@ function showArchivedCanadaPostLabels() {
       <span class="tnum" style="font-family:var(--os-font);font-size:12.5px;">${escapeHtml(l.trackingPin || l.pin)}</span>
       ${l.orderNum ? `<span style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(l.orderNum)}</span>` : ''}
       ${l.destinationName ? `<span style="font-size:12.5px;color:var(--os-muted);">→ ${escapeHtml(l.destinationName)}${l.destinationCountry ? ` (${escapeHtml(l.destinationCountry)})` : ''}</span>` : ''}
-      <button class="btn sm tag cp-label-action-btn" type="button" style="margin-left:auto;min-height:36px;padding:6px 12px;" onclick="reprintArchivedCanadaPostLabel(${jsArg(l.pin)})" title="Reopen and reprint this label">
+      <button class="btn sm tag cp-label-action-btn" type="button" style="margin-left:auto;min-height:36px;padding:6px 12px;" ${on.click('reprintArchivedCanadaPostLabel', String(l.pin))} title="Reopen and reprint this label">
         🖨️ Reprint
       </button>
-      <button class="btn sm tag cp-label-action-btn" type="button" style="min-height:36px;padding:6px 12px;color:var(--os-text-bad);" onclick="voidCanadaPostLabelAction(${jsArg(l.pin)})" title="Void and refund label">
+      <button class="btn sm tag cp-label-action-btn" type="button" style="min-height:36px;padding:6px 12px;color:var(--os-text-bad);" ${on.click('voidCanadaPostLabelAction', String(l.pin))} title="Void and refund label">
         ↩️ Void
       </button>
     </div>
@@ -141,7 +142,7 @@ async function showCanadaPostLabelModal(shipmentContext) {
   const trackingUrl = `https://www.canadapost-postescanada.ca/track-reperage/en#/resultList?searchFor=${encodeURIComponent(cleanPin)}`;
 
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="cp-label-modal-overlay" class="cp-label-modal-overlay" onclick="if(event.target === this) closeCanadaPostLabelModal();">
+    <div id="cp-label-modal-overlay" class="cp-label-modal-overlay" ${on.click(['$self'], ['closeCanadaPostLabelModal'])}>
       <div class="cp-label-modal-content" role="dialog" aria-modal="true" aria-labelledby="cp-label-modal-title">
         <div class="cp-label-modal-header">
           <div style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -155,7 +156,7 @@ async function showCanadaPostLabelModal(shipmentContext) {
               </div>
             </div>
           </div>
-          <button class="btn sm tag cp-label-action-btn" type="button" onclick="closeCanadaPostLabelModal()" style="min-width:44px;min-height:44px;padding:6px 10px;" aria-label="Close label inspector">✕</button>
+          <button class="btn sm tag cp-label-action-btn" type="button" ${on.click('closeCanadaPostLabelModal')} style="min-width:44px;min-height:44px;padding:6px 10px;" aria-label="Close label inspector">✕</button>
         </div>
         <div id="cp-label-status" class="cp-label-status" role="status" aria-live="polite">
           <span class="cp-label-status-spinner" aria-hidden="true"></span>
@@ -168,18 +169,18 @@ async function showCanadaPostLabelModal(shipmentContext) {
         </div>
         <div class="cp-label-modal-footer">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button class="btn gold cp-label-action-btn" id="cp-label-print-btn" type="button" onclick="printCanadaPostLabelModal()" disabled>
+            <button class="btn gold cp-label-action-btn" id="cp-label-print-btn" type="button" ${on.click('printCanadaPostLabelModal')} disabled>
               <span aria-hidden="true">🖨️</span>
               <span>Print Label (4" × 6")</span>
             </button>
-            <button class="btn outline cp-label-action-btn" id="cp-label-download-btn" type="button" onclick="downloadCanadaPostLabelModal()" disabled>
+            <button class="btn outline cp-label-action-btn" id="cp-label-download-btn" type="button" ${on.click('downloadCanadaPostLabelModal')} disabled>
               <span aria-hidden="true">📥</span>
               <span>Download</span>
             </button>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${cleanPin ? `
-              <button class="btn sm tag cp-label-action-btn" type="button" onclick="copyCanadaPostPin(${jsArg(cleanPin)})">
+              <button class="btn sm tag cp-label-action-btn" type="button" ${on.click('copyCanadaPostPin', String(cleanPin))}>
                 <span aria-hidden="true">📋</span>
                 <span>Copy PIN</span>
               </button>
@@ -187,7 +188,7 @@ async function showCanadaPostLabelModal(shipmentContext) {
                 <span aria-hidden="true">🔍</span>
                 <span>Track Parcel</span>
               </a>
-              <button class="btn sm tag cp-label-action-btn" type="button" style="color:var(--os-text-bad);" onclick="voidCanadaPostLabelAction(${jsArg(cleanPin)})" title="Cancel and request postage refund">
+              <button class="btn sm tag cp-label-action-btn" type="button" style="color:var(--os-text-bad);" ${on.click('voidCanadaPostLabelAction', String(cleanPin))} title="Cancel and request postage refund">
                 <span aria-hidden="true">↩️</span>
                 <span>Void & Refund</span>
               </button>
@@ -271,7 +272,7 @@ function renderCanadaPostLabelArtifact(artifact, context) {
       The postage is still paid: sign in to your Canada Post account to print the real label, or retry downloading below.
     </span>
     ${context.labelUrl ? `
-      <button class="btn sm gold cp-label-action-btn" type="button" onclick="retryFetchCanadaPostLabelArtifact()" style="margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
+      <button class="btn sm gold cp-label-action-btn" type="button" ${on.click('retryFetchCanadaPostLabelArtifact')} style="margin-left:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
         <span aria-hidden="true">🔄</span>
         <span>Retry PDF Download</span>
       </button>
@@ -851,15 +852,15 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
                 </div>
               </div>
               <div class="cp-label-actions">
-                <button class="btn gold cp-label-action-btn" type="button" onclick="showCanadaPostLabelModal()" title="Open the label to print it">
+                <button class="btn gold cp-label-action-btn" type="button" ${on.click('showCanadaPostLabelModal')} title="Open the label to print it">
                   <span aria-hidden="true">🖨️</span>
                   <span>Open &amp; Print Label</span>
                 </button>
-                <button class="btn sm tag cp-label-action-btn" type="button" onclick="copyCanadaPostPin(${jsArg(result.trackingPin || '')})" title="Copy tracking number">
+                <button class="btn sm tag cp-label-action-btn" type="button" ${on.click('copyCanadaPostPin', String(result.trackingPin || ''))} title="Copy tracking number">
                   <span aria-hidden="true">📋</span>
                   <span>Copy PIN</span>
                 </button>
-                <button class="card-x" type="button" onclick="closePurchasedLabelPanel()" aria-label="Close label summary" title="Close — the label stays under “Reprint a Past Label”">✕</button>
+                <button class="card-x" type="button" ${on.click('closePurchasedLabelPanel')} aria-label="Close label summary" title="Close — the label stays under “Reprint a Past Label”">✕</button>
               </div>
             </div>
             ${nextOrderCardHtml(selectedOrderNumber)}
@@ -936,10 +937,10 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
                 </div>
 
                 <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="btn sm tag cp-label-action-btn" type="button" onclick="navigator.clipboard.writeText(${jsArg(declarationId)});showToast('✓ Copied Declaration ID');" style="min-height:36px;padding:6px 12px;">
+                  <button class="btn sm tag cp-label-action-btn" type="button" data-action="ship.copyDeclaration" data-declaration="${escapeHtml(declarationId)}" style="min-height:36px;padding:6px 12px;">
                     📋 Copy Declaration ID
                   </button>
-                  <button class="btn sm tag cp-label-action-btn" type="button" onclick="openZonosPrepayAppHandler()" style="min-height:36px;padding:6px 12px;">
+                  <button class="btn sm tag cp-label-action-btn" type="button" ${on.click('openZonosPrepayAppHandler')} style="min-height:36px;padding:6px 12px;">
                     🔎 Check it in Zonos Prepay
                   </button>
                 </div>

@@ -8,7 +8,7 @@
 // Lifted out of src/main.js as one unit, verbatim. Nothing here runs at
 // module-evaluation time (the top level is constants, empty state and
 // function declarations), which is what makes the main.js <-> feature import
-// cycle safe. Inline onclick handlers keep reaching these functions through
+// cycle safe. The page's buttons keep reaching these functions through
 // exposeLegacyInlineHandlers in main.js, which imports them back.
 //
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
@@ -37,9 +37,9 @@ import { consignmentSaleLine } from '../lib/invoice-actions.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
-import { registerActions, registeredActions } from '../lib/actions.js';
+import { now, on, registerActions, registeredActions } from '../lib/actions.js';
 import { ensurePdfJs, HTML2CANVAS_SCRIPT_URL, JSPDF_SCRIPT_URL, loadExternalScript } from '../lib/external-scripts.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
 import {
   BILL_TO_PERSON,
@@ -389,7 +389,7 @@ function renderInvoices() {
   }));
 
   if (!invs.length) {
-    list.innerHTML = '<div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" onclick="openCreateInvoice()">+ New invoice</button></div>';
+    list.innerHTML = `<div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" ${on.click('openCreateInvoice')}>+ New invoice</button></div>`;
     return;
   }
 
@@ -451,7 +451,7 @@ function renderInvoices() {
     const chaseEmail = String(inv.storeEmail || '').trim();
     const chaseBtn = inv.status === 'sent'
       ? (chaseEmail
-        ? `<button class="btn sm gold" id="inv-chase-${escapeHtml(inv.id)}" onclick="remindInvoiceFromList(${jsArg(inv.id)})" title="Email ${escapeHtml(chaseEmail)} a follow-up about ${escapeHtml(inv.num)}, with a link to pay it">⏰ ${remState.count ? 'Chase again' : 'Remind'}</button>`
+        ? `<button class="btn sm gold" id="inv-chase-${escapeHtml(inv.id)}" ${on.click('remindInvoiceFromList', String(inv.id))} title="Email ${escapeHtml(chaseEmail)} a follow-up about ${escapeHtml(inv.num)}, with a link to pay it">⏰ ${remState.count ? 'Chase again' : 'Remind'}</button>`
         : `<button class="btn sm" disabled title="No email address on this invoice — add one and you can chase it from here">⏰ Remind</button>`)
       : '';
     return `<div class="invoice-card">
@@ -465,9 +465,9 @@ function renderInvoices() {
         <div class="inv-c-btns">
           ${chaseBtn}
           ${fromWebsite && statusRaw === 'draft'
-    ? `<button class="btn sm gold" onclick="viewInvoice(${jsArg(inv.id)})">Check and send</button>`
-    : `<button class="btn sm" onclick="viewInvoice(${jsArg(inv.id)})">View</button>`}
-          <button class="btn sm" onclick="openCreateInvoice(null,${jsArg(inv.id)})">Edit</button>
+    ? `<button class="btn sm gold" ${on.click('viewInvoice', String(inv.id))}>Check and send</button>`
+    : `<button class="btn sm" ${on.click('viewInvoice', String(inv.id))}>View</button>`}
+          <button class="btn sm" ${on.click('openCreateInvoice', null, String(inv.id))}>Edit</button>
         </div>
       </div>
     </div>`;
@@ -929,17 +929,17 @@ function renderInvoiceItems() {
     if (!books.some(b => b.id === selected)) { selected = ownerBookId; it.bookId = ownerBookId; }
     const opts = books.map(b => `<option value="${escapeHtml(b.id)}"${b.id === selected ? ' selected' : ''}>${escapeHtml(b.title)}</option>`).join('');
     const pct = clampPercent(it.discountPct);
-    return `<div class="inv-item-row" data-i="${i}" onkeydown="onInvoiceLineKey(event, ${i})">
+    return `<div class="inv-item-row" data-i="${i}" ${on.keydown('onInvoiceLineKey', now('event'), i)}>
     <div class="inv-item-top">
       <span class="inv-item-num" aria-hidden="true">${i + 1}</span>
-      <label class="inv-item-field"><span class="inv-item-lbl">Book</span><select class="inv-item-book" data-f="bookId" title="Which title this line bills for" onchange="updateInvoiceItem(${i},'bookId',this.value)">${opts}</select></label>
-      <button type="button" class="inv-item-remove" onclick="removeInvoiceItem(${i})" title="Remove this line" aria-label="Remove line ${i + 1}">×</button>
+      <label class="inv-item-field"><span class="inv-item-lbl">Book</span><select class="inv-item-book" data-f="bookId" title="Which title this line bills for" ${on.change('updateInvoiceItem', i, 'bookId', now('value'))}>${opts}</select></label>
+      <button type="button" class="inv-item-remove" ${on.click('removeInvoiceItem', i)} title="Remove this line" aria-label="Remove line ${i + 1}">×</button>
     </div>
-    <label class="inv-item-field inv-item-desc"><span class="inv-item-lbl">Description (printed on the invoice)</span><input type="text" data-f="description" value="${escapeHtml(it.description || '')}" placeholder="e.g. ${escapeHtml(getBook().title || '')} — consignment sale, Sept 2026" oninput="updateInvoiceItem(${i},'description',this.value)"></label>
+    <label class="inv-item-field inv-item-desc"><span class="inv-item-lbl">Description (printed on the invoice)</span><input type="text" data-f="description" value="${escapeHtml(it.description || '')}" placeholder="e.g. ${escapeHtml(getBook().title || '')} — consignment sale, Sept 2026" ${on.input('updateInvoiceItem', i, 'description', now('value'))}></label>
     <div class="inv-item-nums">
-      <label class="inv-item-field"><span class="inv-item-lbl">Copies</span><input class="num" type="number" data-f="qty" min="0" step="1" inputmode="numeric" value="${Number(it.qty) || 0}" onfocus="this.select()" oninput="updateInvoiceItem(${i},'qty',this.value)"></label>
-      <label class="inv-item-field"><span class="inv-item-lbl">Price each</span><span class="inv-item-prefix"><i>${escapeHtml(cur)}</i><input class="num" type="number" data-f="unitPrice" min="0" step="0.01" inputmode="decimal" value="${(Number(it.unitPrice) || 0).toFixed(2)}" onfocus="this.select()" oninput="updateInvoiceItem(${i},'unitPrice',this.value)"></span></label>
-      <label class="inv-item-field" title="A percentage off this one line — e.g. 40 for a trade discount"><span class="inv-item-lbl">Discount</span><span class="inv-item-suffix"><input class="num inv-item-disc" type="text" data-f="discountPct" inputmode="decimal" autocomplete="off" placeholder="0" value="${pct > 0 ? pct : ''}" onfocus="this.select()" oninput="updateInvoiceItem(${i},'discountPct',this.value)"><i>%</i></span></label>
+      <label class="inv-item-field"><span class="inv-item-lbl">Copies</span><input class="num" type="number" data-f="qty" min="0" step="1" inputmode="numeric" value="${Number(it.qty) || 0}" ${on.focus('$select')} ${on.input('updateInvoiceItem', i, 'qty', now('value'))}></label>
+      <label class="inv-item-field"><span class="inv-item-lbl">Price each</span><span class="inv-item-prefix"><i>${escapeHtml(cur)}</i><input class="num" type="number" data-f="unitPrice" min="0" step="0.01" inputmode="decimal" value="${(Number(it.unitPrice) || 0).toFixed(2)}" ${on.focus('$select')} ${on.input('updateInvoiceItem', i, 'unitPrice', now('value'))}></span></label>
+      <label class="inv-item-field" title="A percentage off this one line — e.g. 40 for a trade discount"><span class="inv-item-lbl">Discount</span><span class="inv-item-suffix"><input class="num inv-item-disc" type="text" data-f="discountPct" inputmode="decimal" autocomplete="off" placeholder="0" value="${pct > 0 ? pct : ''}" ${on.focus('$select')} ${on.input('updateInvoiceItem', i, 'discountPct', now('value'))}><i>%</i></span></label>
       <div class="inv-item-field inv-item-total"><span class="inv-item-lbl">Line total</span><span class="inv-item-amt">${escapeHtml(fmt(invoiceLineAmount(it), cur))}</span><span class="inv-item-was" aria-label="Before the line discount">${pct > 0 ? escapeHtml(fmt(invoiceLineGross(it), cur)) : ''}</span></div>
     </div>
   </div>`;
@@ -956,7 +956,7 @@ function renderInvoiceAddBookChips() {
   const books = invoiceBookOptions();
   if (!books.length) { wrap.innerHTML = ''; return; }
   wrap.innerHTML = `<span class="inv-chip-row-label">Add a book</span>` + books.map(b =>
-    `<button type="button" class="preset-chip-btn inv-chip" onclick="addInvoiceBookLine(${jsArg(b.id)})">+ ${escapeHtml(b.title)}</button>`).join('');
+    `<button type="button" class="preset-chip-btn inv-chip" ${on.click('addInvoiceBookLine', String(b.id))}>+ ${escapeHtml(b.title)}</button>`).join('');
 }
 
 function addInvoiceBookLine(bookId) {

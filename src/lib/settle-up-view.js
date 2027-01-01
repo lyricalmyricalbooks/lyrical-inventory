@@ -7,7 +7,8 @@
 // records behind each line with their own buttons, and the answer on top.
 // Pure — no DOM, no app state — so the wording in both voices is testable.
 import { roundCents, fmt, fmtD, transferAmount, transferQtyLabel } from './money.js';
-import { escapeHtml, jsArg } from './html.js';
+import { escapeHtml } from './html.js';
+import { on } from './actions.js';
 
 // Does this account run toward the publisher at all? Only then is there
 // anything to settle beyond an ordinary payout, which has its own form.
@@ -76,15 +77,15 @@ export function settleByHandMenu(t, cur, { quiet = false } = {}) {
                <summary class="${quiet ? 'ps-ledger-link' : 'btn sm outline'}">${quiet ? 'Settle' : 'Settle by hand'} <span aria-hidden="true">▾</span></summary>
                <div class="settle-menu" role="group" aria-label="How did this sale end?">
                  <p class="settle-q">How did this sale end?</p>
-                 <button type="button" class="settle-opt" onclick="this.closest('details').open=false;markArtistTransferReceived(${t.id})">
+                 <button type="button" class="settle-opt" ${on.click(['$fold'], ['markArtistTransferReceived', t.id])}>
                    <strong>They sent me the full ${escapeHtml(amt != null ? fmt(amt, cur) : 'amount')}</strong>
                    <span>All of it goes into your revenue. (Stripe payments do this for you automatically.)</span>
                  </button>
-                 <button type="button" class="settle-opt" onclick="this.closest('details').open=false;settleArtistTransferKeepShare(${t.id})">
+                 <button type="button" class="settle-opt" ${on.click(['$fold'], ['settleArtistTransferKeepShare', t.id])}>
                    <strong>They kept their share and sent me my cut</strong>
                    <span>Their share counts as already paid to them. You'll see the exact split before confirming.</span>
                  </button>
-                 <button type="button" class="settle-opt" onclick="this.closest('details').open=false;settleArtistTransferKeepAll(${t.id})">
+                 <button type="button" class="settle-opt" ${on.click(['$fold'], ['settleArtistTransferKeepAll', t.id])}>
                    <strong>They keep all of it</strong>
                    <span>You let them keep your cut too. The sale still counts, and the whole amount is recorded as paid to them.</span>
                  </button>
@@ -242,9 +243,9 @@ export function settleUpHtml(model, opts) {
       <div class="ps-payout-actions ps-receipt-actions">
         ${record ? `<button type="button" class="btn gold sys-target" id="artist-settlement-record-button-${id}"
           aria-expanded="false" aria-controls="artist-settlement-form-${id}"
-          onclick="toggleArtistSettlementForm(${jsArg(bookId)})">${model.recordLabel}</button>` : ''}
+          ${on.click('toggleArtistSettlementForm', String(bookId))}>${model.recordLabel}</button>` : ''}
         ${actions}
-        <button type="button" class="btn ${record || actions ? 'tx' : ''} sys-target" onclick="shareArtistSettlement(${jsArg(bookId)})">${model.author ? 'Copy statement' : 'Share statement'}</button>
+        <button type="button" class="btn ${record || actions ? 'tx' : ''} sys-target" ${on.click('shareArtistSettlement', String(bookId))}>${model.author ? 'Copy statement' : 'Share statement'}</button>
       </div>
     </div>
     ${record ? `<div id="artist-settlement-form-${id}" class="ps-payout-form ps-settle-form" hidden>
@@ -255,8 +256,8 @@ export function settleUpHtml(model, opts) {
         <div class="form-group"><label for="as-notes-${id}">Notes (optional)</label><input id="as-notes-${id}" placeholder="Payment reference or agreement"></div>
       </div>
       <div class="ps-payout-actions">
-        <button type="button" class="btn gold" onclick="recordArtistSettlement(${jsArg(bookId)})">Save settlement</button>
-        <button type="button" class="btn tx" onclick="toggleArtistSettlementForm(${jsArg(bookId)})">Cancel</button>
+        <button type="button" class="btn gold" ${on.click('recordArtistSettlement', String(bookId))}>Save settlement</button>
+        <button type="button" class="btn tx" ${on.click('toggleArtistSettlementForm', String(bookId))}>Cancel</button>
       </div>
     </div>` : ''}
     <div class="ps-ledger" aria-label="How the amount adds up">

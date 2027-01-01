@@ -14,9 +14,10 @@ import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { describePendingShippoTx, findPendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
 import { shippoLabelExtras, toShippoParcel } from '../lib/carriers/shippo-rules.js';
 import { resolveCountryCode } from '../lib/countries.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion, clearFieldErrors, confirmDialog, validateFields } from '../lib/modal.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
+import { on } from '../lib/actions.js';
 
 function isCanadaPostRate(rate) {
   const provider = String(rate?.provider || '').toLowerCase();
@@ -595,7 +596,7 @@ async function calculateShippoRates() {
                 <div class="rate-price">${parseFloat(r.amount).toFixed(2)} ${escapeHtml(r.currency)}</div>
                 ${rateCoverageTagHtml(parseFloat(r.amount), customerPaid, r.currency)}
               </div>
-              <button class="btn gold sm rate-buy-btn" type="button" ${activePendingShippo ? 'disabled aria-disabled="true"' : ''} onclick="buyShippoLabel(${jsArg(r.object_id)}, ${jsArg(r.provider)}, ${jsArg(r.servicelevel.name)}, ${parseFloat(r.amount)}, ${jsArg(r.currency)})"><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
+              <button class="btn gold sm rate-buy-btn" type="button" ${activePendingShippo ? 'disabled aria-disabled="true"' : ''} ${on.click('buyShippoLabel', String(r.object_id), String(r.provider), String(r.servicelevel.name), parseFloat(r.amount), String(r.currency))}><span aria-hidden="true">🏷️</span><span>Buy Label</span></button>
             </div>
           </div>
         `;

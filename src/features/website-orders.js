@@ -48,7 +48,7 @@ import {
 } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
-import { registerActions } from '../lib/actions.js';
+import { on, registerActions } from '../lib/actions.js';
 import { storageSet, storageRead } from '../lib/safe-storage.js';
 
 // The orders the last Gmail scan found, for every book. fetchOrders replaces
@@ -259,9 +259,6 @@ function renderOrders() {
   }
 
   const expanded = new Set([...list.querySelectorAll('.phone-order-details[open]')].map(el => el.dataset.order));
-  // Order ids and numbers come from parsed receipt emails, so they reach the
-  // markup escaped: a quote in one must not end the attribute or the call.
-  const jsArg = (v) => escapeHtml(JSON.stringify(String(v ?? '')));
   const postage = linkablePostageExpenses();
   list.innerHTML = visible.map(o => {
     const done = isApplied(o);
@@ -296,13 +293,13 @@ function renderOrders() {
 
     let actionsHtml = viewEmailBtn;
     if (done) {
-      actionsHtml = `${nextParcelStep(o)}${actionsHtml}<button class="btn sm danger-btn" onclick="unapplyOne(${jsArg(o.id)})" title="Take this sale back out of your books">Undo</button>
-                      <button class="btn sm" onclick="reapplyOne(${jsArg(o.id)})" title="Read the receipt again and update the totals">Update</button>`;
+      actionsHtml = `${nextParcelStep(o)}${actionsHtml}<button class="btn sm danger-btn" ${on.click('unapplyOne', String(o.id ?? ''))} title="Take this sale back out of your books">Undo</button>
+                      <button class="btn sm" ${on.click('reapplyOne', String(o.id ?? ''))} title="Read the receipt again and update the totals">Update</button>`;
     } else if (cancelled) {
-      actionsHtml += `<button class="btn sm gold" onclick="restoreOrder(${jsArg(o.orderNum)})" title="Restore this order to New status">Restore</button>`;
+      actionsHtml += `<button class="btn sm gold" ${on.click('restoreOrder', String(o.orderNum ?? ''))} title="Restore this order to New status">Restore</button>`;
     } else {
-      actionsHtml += `<button class="btn sm" onclick="cancelOrder(${jsArg(o.orderNum)})" title="Leave this order out of your books">Leave it out</button>
-                      <button class="btn sm gold" onclick="applyOne(${jsArg(o.id)})">Record the sale</button>`;
+      actionsHtml += `<button class="btn sm" ${on.click('cancelOrder', String(o.orderNum ?? ''))} title="Leave this order out of your books">Leave it out</button>
+                      <button class="btn sm gold" ${on.click('applyOne', String(o.id ?? ''))}>Record the sale</button>`;
     }
 
     return `<div class="${cardClass}">

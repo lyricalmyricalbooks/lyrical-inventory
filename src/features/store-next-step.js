@@ -7,7 +7,7 @@ import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { unbilledSales } from '../lib/invoice-actions.js';
 import { invoicesForBook } from '../lib/invoices.js';
-import { registerActions } from '../lib/actions.js';
+import { on, registerActions } from '../lib/actions.js';
 import { BOOKS, activeBook, getState, states } from '../core/store.js';
 import { invoicesVisibleHere, openCreateInvoice, viewInvoice } from './invoices.js';
 
@@ -23,11 +23,11 @@ function askTarget(state, invoices, storeId) {
 /** The first buttons on a shop's card, the black one first. */
 function storeStepsHtml(st, cur) {
   wire();
-  const id = escapeHtml(JSON.stringify(st.id));
+  const { id } = st;
   const owes = st.amountOwed > 0 && invoicesVisibleHere();
   return `${owes ? `<button type="button" class="btn sm gold" data-action="store.ask" data-store="${escapeHtml(st.id)}">Ask for ${escapeHtml(fmt(st.amountOwed, cur))}</button>` : ''}`
-    + `<button type="button" class="btn sm${owes ? '' : ' gold'}" data-send-to="${escapeHtml(st.id)}" onclick="openSend(${id})">Send books</button>`
-    + `<button type="button" class="btn sm" onclick="openSale(${id})" ${st.outstanding ? '' : 'disabled'}>Record sale</button>`;
+    + `<button type="button" class="btn sm${owes ? '' : ' gold'}" data-send-to="${escapeHtml(st.id)}" ${on.click('openSend', id)}>Send books</button>`
+    + `<button type="button" class="btn sm" ${on.click('openSale', id)} ${st.outstanding ? '' : 'disabled'}>Record sale</button>`;
 }
 
 let wired = false;

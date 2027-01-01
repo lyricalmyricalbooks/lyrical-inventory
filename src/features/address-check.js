@@ -3,7 +3,7 @@
 import { $, normalizeCountryCode, showToast, TAX_CENTER } from '../main.js';
 import { onShippoDestCountryChange } from './customs.js';
 import { renderShippoRateReadiness } from './shippo-rates.js';
-import { registerActions, registeredActions } from '../lib/actions.js';
+import { on, registerActions, registeredActions } from '../lib/actions.js';
 import { buildSuggestUrl, parseSuggestions, shouldSuggest, SUGGEST_DELAY_MS } from '../lib/address-suggest.js';
 import {
   ADDRESS_FIELD_LABELS, addressSignature, addressValidationBlocker, AUTO_VERIFY_DELAY_MS, buildAddressValidationQuery,
@@ -133,7 +133,7 @@ function renderVerificationCorrections(corrections) {
   return `<div class="addr-verify-corrections">
     <div class="addr-verify-corrections-head">
       <span>Shippo standardized ${corrections.length} field${corrections.length === 1 ? '' : 's'}</span>
-      <button type="button" class="btn gold sm" onclick="applyVerifiedAddressCorrections()">Apply corrections</button>
+      <button type="button" class="btn gold sm" ${on.click('applyVerifiedAddressCorrections')}>Apply corrections</button>
     </div>
     <ul>${corrections.map(correction => `<li>
       <span class="addr-verify-field">${escapeHtml(correction.label)}</span>
@@ -190,7 +190,7 @@ function renderDestinationVerification() {
     <div class="addr-verify-head">
       <span class="addr-verify-badge ${tone}">${escapeHtml(verdict.icon)} ${escapeHtml(verdict.label)}</span>
       <span class="addr-verify-meta">${escapeHtml(meta)}</span>
-      <button type="button" class="addr-verify-dismiss" onclick="dismissAddressVerification()" aria-label="Dismiss address check">×</button>
+      <button type="button" class="addr-verify-dismiss" ${on.click('dismissAddressVerification')} aria-label="Dismiss address check">×</button>
     </div>
     ${stale ? `<div class="addr-verify-stale-note">${autoVerifyCanRun(readShippoDestinationAddress())
     ? 'Address changed — checking it again in a moment.'

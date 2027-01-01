@@ -435,6 +435,11 @@ function initShippingTab() {
         if (track) navigator.clipboard?.writeText(track);
         showToast('✓ Tracking copied');
       },
+      'ship.copyDeclaration': (el) => {
+        navigator.clipboard.writeText(el.dataset.declaration);
+        showToast('✓ Copied Declaration ID');
+      },
+      'ship.closeNext': (el) => el.closest('.cp-next-order').remove(),
       'ship.dismissPostPurchase': () => {
         const p = $('ship-post-purchase-panel');
         if (p) { p.innerHTML = ''; p.style.display = 'none'; }

@@ -15,7 +15,7 @@
     for (let e = el; e; e = e.parentElement) { const s = e.getAttribute("data-scr-at"); if (s) out.push(s); }
     return out;
   };
-  const press = '[data-action],[onclick],[popovertarget],button,a[href],summary,[role=button],[role=tab],[role^=menuitem],[role=option],[role=switch],input[type=checkbox],input[type=radio],select,tr,li,article,[tabindex="0"],[data-scr-click]';
+  const press = '[data-action],[popovertarget],button,a[href],summary,[role=button],[role=tab],[role^=menuitem],[role=option],[role=switch],input[type=checkbox],input[type=radio],select,tr,li,article,[tabindex="0"],[data-scr-click]';
 
   window.__probe = {
     /** Every place in the code that has something on screen right now. */
@@ -52,7 +52,7 @@
       for (const el of top.querySelectorAll(press)) {
         if (!seen(el) || (window.__chrome && el.closest(window.__chrome)) || el.disabled || el.getAttribute("aria-disabled") === "true" || el.closest("[inert]")) continue;
         const native = /^(BUTTON|A|SUMMARY|INPUT|SELECT)$/.test(el.tagName);
-        if (!native && !el.hasAttribute("data-scr-click") && !el.hasAttribute("data-action") && !el.hasAttribute("onclick")) continue;
+        if (!native && !el.hasAttribute("data-scr-click") && !el.hasAttribute("data-action")) continue;
         if (el.tagName === "A" && (el.target === "_blank" || /^(mailto|tel):/.test(el.getAttribute("href") || "") || (/^https?:/.test(el.href) && new URL(el.href).origin !== location.origin))) continue;
         const from = chain(el);
         if (from.some((s) => skip.some((k) => s.startsWith(k)))) continue;

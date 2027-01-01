@@ -6,12 +6,13 @@ import {
   resolveCanadaPostCredentials, validateCanadaPostAccount, validateDeclarationId,
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { assessLiveShippingReadiness, inspectZonosAccountKey } from '../lib/shipping-readiness.js';
 import {
   buildZonosPrepayDeepLink, calculateZonosLandedCost, DEFAULT_ZONOS_API_KEY, estimateOfflineLandedCost,
   formatDeclarationId, resolveDutyPrepaymentRoute,
 } from '../lib/zonos.js';
+import { on } from '../lib/actions.js';
 
 function isInternationalShipment(fromCountry, toCountry) {
   return normalizeCountryCode(fromCountry) !== normalizeCountryCode(toCountry);
@@ -247,7 +248,7 @@ function renderLiveReadinessChecklist(hostId = 'cp-live-readiness') {
 
   host.innerHTML = `
     <div class="cp-ready-head">${headline}
-      <button class="card-x" type="button" onclick="closeLiveReadinessChecklist(${jsArg(hostId)})" aria-label="Close checklist">✕</button>
+      <button class="card-x" type="button" ${on.click('closeLiveReadinessChecklist', String(hostId))} aria-label="Close checklist">✕</button>
     </div>
     <ul class="cp-ready-list">
       ${readiness.checks.map(c => `
@@ -552,7 +553,7 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         ${statusBadge}
-        <button class="btn sm tag" type="button" onclick="calculateZonosDutiesHandler()" style="font-size:12.5px;padding:3px 8px;" title="Refresh calculation">↻ Refresh</button>
+        <button class="btn sm tag" type="button" ${on.click('calculateZonosDutiesHandler')} style="font-size:12.5px;padding:3px 8px;" title="Refresh calculation">↻ Refresh</button>
       </div>
     </div>
 

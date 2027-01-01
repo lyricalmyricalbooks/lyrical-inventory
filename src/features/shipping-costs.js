@@ -11,7 +11,7 @@ import { saveTaxCenter } from './tax-records.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import {
@@ -19,6 +19,7 @@ import {
   suggestPostageMatches,
 } from '../lib/postage-matching.js';
 import { normalizeShippingOrderNumber, persistManualShippingLink } from '../lib/shipping-reconciliation.js';
+import { now, on } from '../lib/actions.js';
 
 async function editPostageCost(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
@@ -366,25 +367,25 @@ function openManualShippoLinkModal(orderNum) {
         <td>${date}</td>
         <td style="text-align:right; font-weight:600;">CA$${amount}</td>
         <td style="text-align:right; width:60px;">
-          <button class="manual-link-btn" onclick="doManualShippoLink(${jsArg(orderNum)}, ${jsArg(postageExpenseKey(e))})">Link</button>
+          <button class="manual-link-btn" ${on.click('doManualShippoLink', String(orderNum), String(postageExpenseKey(e)))}>Link</button>
         </td>
       </tr>`;
   }).join('');
 
   const modalHtml = `
-    <div id="manual-link-modal-backdrop" class="manual-link-backdrop" onclick="if(event.target===this)closeManualShippoLinkModal()">
+    <div id="manual-link-modal-backdrop" class="manual-link-backdrop" ${on.click(['$self'], ['closeManualShippoLinkModal'])}>
       <div class="manual-link-modal">
         <div class="manual-link-header">
           <div>
             <div class="manual-link-eyebrow">Link postage</div>
             <div class="manual-link-title">Attach a paid receipt → <span>${escapeHtml(orderNum)}</span></div>
           </div>
-          <button class="manual-link-close" onclick="closeManualShippoLinkModal()" aria-label="Close">
+          <button class="manual-link-close" ${on.click('closeManualShippoLinkModal')} aria-label="Close">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
         <div class="manual-link-body">
-          <input type="text" class="manual-link-search" placeholder="Search by recipient surname…" oninput="filterManualShippoLinkRows(this.value)" />
+          <input type="text" class="manual-link-search" placeholder="Search by recipient surname…" ${on.input('filterManualShippoLinkRows', now('value'))} />
           ${rows ? `
             <div class="manual-link-table-container">
               <table class="manual-link-table">
@@ -680,7 +681,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           </div>
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <button class="btn" id="ship-bc-sync-btn" onclick="triggerBigCartelShippingSync()">
+              <button class="btn" id="ship-bc-sync-btn" ${on.click('triggerBigCartelShippingSync')}>
                 <span>🔄</span> Sync Big Cartel Shipping
               </button>
               <a class="shipping-pnl-action" href="#shipping-pnl-ledger">Review reconciliation</a>
@@ -694,7 +695,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group">
             <span class="toolbar-label">Book Filter</span>
             <div class="pill-select-wrapper">
-              <select id="ship-analysis-book-filter" onchange="onShipAnalysisBookFilterChange()" class="pill-select-input">
+              <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
                 ${bookFilterOptions}
               </select>
               <span class="pill-select-arrow">▼</span>
@@ -703,19 +704,19 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group">
             <span class="toolbar-label">Margin Health</span>
             <div class="filter-segmented-control">
-              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('all')">
+              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
                 All <span class="filter-pill-badge">${countAll}</span>
               </button>
-              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('loss')">
+              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'loss')}>
                 Losses <span class="filter-pill-badge">${countLoss}</span>
               </button>
-              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('profit')">
+              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'profit')}>
                 Profitable <span class="filter-pill-badge">${countProfit}</span>
               </button>
-              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('missing')">
+              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'missing')}>
                 Missing <span class="filter-pill-badge">${countMissing}</span>
               </button>
-              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('dismissed')">
+              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'dismissed')}>
                 Dismissed <span class="filter-pill-badge">${countDismissed}</span>
               </button>
             </div>
@@ -723,7 +724,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group search-group">
             <span class="toolbar-label">Search</span>
             <div style="position:relative; display:inline-flex; align-items:center;">
-              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" oninput="onShipAnalysisSearch(this.value)" class="pill-search-input">
+              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" ${on.input('onShipAnalysisSearch', now('value'))} class="pill-search-input">
             </div>
           </div>
         </div>
@@ -776,7 +777,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group">
             <span class="toolbar-label">Book Filter</span>
             <div class="pill-select-wrapper">
-              <select id="ship-analysis-book-filter" onchange="onShipAnalysisBookFilterChange()" class="pill-select-input">
+              <select id="ship-analysis-book-filter" ${on.change('onShipAnalysisBookFilterChange')} class="pill-select-input">
                 ${bookFilterOptions}
               </select>
               <span class="pill-select-arrow">▼</span>
@@ -785,19 +786,19 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group">
             <span class="toolbar-label">Margin Health</span>
             <div class="filter-segmented-control">
-              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('all')">
+              <button type="button" class="filter-segmented-pill ${shipAnalysisMarginFilter === 'all' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'all')}>
                 All <span class="filter-pill-badge">${countAll}</span>
               </button>
-              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('loss')">
+              <button type="button" class="filter-segmented-pill loss ${shipAnalysisMarginFilter === 'loss' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'loss')}>
                 Losses <span class="filter-pill-badge">${countLoss}</span>
               </button>
-              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('profit')">
+              <button type="button" class="filter-segmented-pill profit ${shipAnalysisMarginFilter === 'profit' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'profit')}>
                 Profitable <span class="filter-pill-badge">${countProfit}</span>
               </button>
-              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('missing')">
+              <button type="button" class="filter-segmented-pill missing ${shipAnalysisMarginFilter === 'missing' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'missing')}>
                 Missing <span class="filter-pill-badge">${countMissing}</span>
               </button>
-              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" onclick="setShipAnalysisMarginFilter('dismissed')">
+              <button type="button" class="filter-segmented-pill dismissed ${shipAnalysisMarginFilter === 'dismissed' ? 'active' : ''}" ${on.click('setShipAnalysisMarginFilter', 'dismissed')}>
                 Dismissed <span class="filter-pill-badge">${countDismissed}</span>
               </button>
             </div>
@@ -805,7 +806,7 @@ function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookF
           <div class="toolbar-group search-group">
             <span class="toolbar-label">Search</span>
             <div style="position:relative; display:inline-flex; align-items:center;">
-              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" oninput="onShipAnalysisSearch(this.value)" class="pill-search-input">
+              <input type="search" id="ship-analysis-search" placeholder="Order #, name..." value="${escapeHtml(shipAnalysisSearchQuery)}" ${on.input('onShipAnalysisSearch', now('value'))} class="pill-search-input">
             </div>
           </div>
         </div>
@@ -865,7 +866,7 @@ function buildShippingCarrierScorecardHtml(allOrders, relevantExpenses) {
     const isActive = (shipAnalysisCarrierFilter === provider);
     const rowClass = isActive ? 'active-insight-row' : '';
     carrierRows += `
-      <tr class="insight-clickable-row ${rowClass}" onclick="toggleShipAnalysisCarrierFilter(${jsArg(provider)})" title="Click to filter ledger by ${escapeHtml(provider)}">
+      <tr class="insight-clickable-row ${rowClass}" ${on.click('toggleShipAnalysisCarrierFilter', String(provider))} title="Click to filter ledger by ${escapeHtml(provider)}">
         <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
           ${isActive ? '<span class="insight-active-dot"></span>' : ''}
           ${escapeHtml(provider)}
@@ -958,7 +959,7 @@ function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
         </tr>
       </thead>
       <tbody>
-        <tr class="insight-clickable-row ${caRowClass}" onclick="toggleShipAnalysisRegionFilter('CA')" title="Click to filter ledger by Canadian">
+        <tr class="insight-clickable-row ${caRowClass}" ${on.click('toggleShipAnalysisRegionFilter', 'CA')} title="Click to filter ledger by Canadian">
           <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isCaActive ? '<span class="insight-active-dot"></span>' : ''}
             🇨🇦 Canadian
@@ -968,7 +969,7 @@ function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
           <td style="text-align:right;">${caCost.toFixed(2)} CAD</td>
           <td style="text-align:right; font-weight:700; color:${caMargin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${caMargin >= 0 ? '+' : ''}${caMargin.toFixed(2)} CAD</td>
         </tr>
-        <tr class="insight-clickable-row ${usRowClass}" onclick="toggleShipAnalysisRegionFilter('US')" title="Click to filter ledger by USA">
+        <tr class="insight-clickable-row ${usRowClass}" ${on.click('toggleShipAnalysisRegionFilter', 'US')} title="Click to filter ledger by USA">
           <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isUsActive ? '<span class="insight-active-dot"></span>' : ''}
             🇺🇸 USA
@@ -978,7 +979,7 @@ function buildShippingRegionSplitHtml(allOrders, shippoExpenses) {
           <td style="text-align:right;">${usCost.toFixed(2)} CAD</td>
           <td style="text-align:right; font-weight:700; color:${usMargin >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)'};">${usMargin >= 0 ? '+' : ''}${usMargin.toFixed(2)} CAD</td>
         </tr>
-        <tr class="insight-clickable-row ${intlRowClass}" onclick="toggleShipAnalysisRegionFilter('intl')" title="Click to filter ledger by International">
+        <tr class="insight-clickable-row ${intlRowClass}" ${on.click('toggleShipAnalysisRegionFilter', 'intl')} title="Click to filter ledger by International">
           <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
             ${isIntlActive ? '<span class="insight-active-dot"></span>' : ''}
             🌍 International
@@ -1054,7 +1055,7 @@ function buildShippingWeightBandHtml(allOrders, shippoExpenses) {
     const isActive = (shipAnalysisWeightFilter === band);
     const rowClass = isActive ? 'active-insight-row' : '';
     weightRows += `
-      <tr class="insight-clickable-row ${rowClass}" onclick="toggleShipAnalysisWeightFilter(${jsArg(band)})" title="Click to filter ledger by ${band}">
+      <tr class="insight-clickable-row ${rowClass}" ${on.click('toggleShipAnalysisWeightFilter', String(band))} title="Click to filter ledger by ${band}">
         <td style="font-weight:600; color:var(--os-second); display:flex; align-items:center; gap:8px;">
           ${isActive ? '<span class="insight-active-dot"></span>' : ''}
           ${band}
@@ -1168,8 +1169,8 @@ function renderShippingAnalysisHub() {
         </div>
         <div class="postage-match-head-actions">
           <span class="pill gray" id="postage-match-count">0 to match</span>
-          <button class="btn sm" type="button" id="postage-match-scan-all" onclick="scanAllPostageReceipts()">Read all receipts</button>
-          <button class="btn sm gold" type="button" id="postage-match-auto" onclick="autoMatchPostageReceipts()">Match by name</button>
+          <button class="btn sm" type="button" id="postage-match-scan-all" ${on.click('scanAllPostageReceipts')}>Read all receipts</button>
+          <button class="btn sm gold" type="button" id="postage-match-auto" ${on.click('autoMatchPostageReceipts')}>Match by name</button>
         </div>
       </header>
       <div id="postage-match-list" aria-live="polite"></div>
@@ -1181,7 +1182,7 @@ function renderShippingAnalysisHub() {
           <h3 id="shipping-pnl-ledger-title">Every order, clearly accounted for</h3>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-          <button class="btn sm gold" onclick="downloadFilteredShippingLedgerCSV()" style="font-size:12.5px; padding:4px 10px; font-weight:600; cursor:pointer;">
+          <button class="btn sm gold" ${on.click('downloadFilteredShippingLedgerCSV')} style="font-size:12.5px; padding:4px 10px; font-weight:600; cursor:pointer;">
             📥 Export CSV
           </button>
           <p>Unlinked orders are kept distinct so zeroes never imply settled postage.</p>

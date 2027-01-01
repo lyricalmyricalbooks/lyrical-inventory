@@ -45,11 +45,9 @@ describe('all-books overview — book strip escaping', () => {
   });
 
   it('escapes the book id used inside the Manage button handler', () => {
-    // An id carrying an apostrophe would otherwise close the JS string inside
-    // the onclick attribute.
+    // An id carrying an apostrophe or a quote travels as data, never as code.
     const tpl = bookStripTemplate();
-    expect(tpl).toContain('switchBook(${jsArg(book.id)})');
-    expect(tpl).not.toContain("switchBook('${book.id}')");
+    expect(tpl).toContain("${on.click('switchBook', String(book.id))}");
   });
 
   it('escapes every accent-derived value fed into the style attribute', () => {

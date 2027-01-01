@@ -31,8 +31,8 @@ describe('Receipt Enhancements (1, 3, 4) Implementation Verification', () => {
     expect(mainContent).toContain('function tcExpenseRowDragOver');
     expect(mainContent).toContain('function tcExpenseRowDragLeave');
     expect(mainContent).toContain('async function tcExpenseRowDrop');
-    expect(mainContent).toContain('ondragover="tcExpenseRowDragOver(event, this)"');
-    expect(mainContent).toContain('ondrop="tcExpenseRowDrop(event, this');
+    expect(mainContent).toContain("on.dragover('tcExpenseRowDragOver', now('event'), now('this'))");
+    expect(mainContent).toContain("on.drop('tcExpenseRowDrop', now('event'), now('this')");
   });
 
   it('renders quick 📎 Attach button on expense rows without a receipt', () => {

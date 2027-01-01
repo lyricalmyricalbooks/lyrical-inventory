@@ -77,7 +77,7 @@ describe('an invoice a shop paid', () => {
     expect(invoice()).toMatchObject({ status: 'paid', stripeChargeId: 'ch_inv', paidMethod: 'Stripe Checkout' });
     expect(state('other').ledger[0]).toMatchObject({ status: 'paid', paid: 'paid' });
     expect(state('other').stores[0].amountOwed).toBe(0);
-    expect(alert('stripe-invoice-payments')).toMatchObject({ actionLabel: 'Review', action: "openInvoiceFromAlert('i1')" });
+    expect(alert('stripe-invoice-payments')).toMatchObject({ actionLabel: 'Review', action: ['openInvoiceFromAlert', 'i1'] });
     expect(`${alert('stripe-invoice-payments').title} ${alert('stripe-invoice-payments').detail}`).toContain('60.00');
     // The same payment is seen again on the next check, on this device or another.
     clearAppAlerts();
@@ -115,7 +115,7 @@ describe('an invoice a shop paid', () => {
     clearAppAlerts();
     await check([paysInvoice('ch_inv', 60, { refunded: true, amount_refunded: 6000 })]);
     const said = appAlertEntries().find((a) => a.actionLabel === 'Open invoice');
-    expect(said).toMatchObject({ tone: 'failed', action: "openInvoiceFromAlert('i1')" });
+    expect(said).toMatchObject({ tone: 'failed', action: ['openInvoiceFromAlert', 'i1'] });
     expect(`${said.title} ${said.detail}`).toContain('INV-2026-7');
   });
 
@@ -142,7 +142,7 @@ describe('a card payment for a book', () => {
   it('waits for her when it is not a whole number of copies, mentioned once', async () => {
     await check([forBook('ch_odd', 33)]);
     expect(live('bk')).toEqual([]);
-    expect(alert('stripe-card-sales')).toMatchObject({ actionLabel: 'Review', action: 'openStripeWorklistFromAlert(event)' });
+    expect(alert('stripe-card-sales')).toMatchObject({ actionLabel: 'Review', action: [['$stop'], ['openStripeWorklistFromAlert']] });
     clearAppAlerts();
     await check([forBook('ch_odd', 33)]);
     expect(alert('stripe-card-sales')).toBeUndefined();

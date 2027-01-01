@@ -26,6 +26,7 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from '../lib/order-parcel-prefill.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
+import { now, on } from '../lib/actions.js';
 
 // ── BATCH SHIPPING ───────────────────────────────────────────────────────
 // Several orders, one pass: check each address with Shippo, size each box from
@@ -117,7 +118,7 @@ function renderBatchShipping() {
 
   if (!rows.length) {
     body.innerHTML = `<div class="empty-state"><div class="e-icon">📦</div>No orders are waiting to ship. Orders from the last ${BATCH_LOOKBACK_DAYS} days that aren't marked shipped will show up here.</div>`;
-    footer.innerHTML = '<button class="btn" type="button" onclick="attemptCloseModal(\'batch-ship\')">Close</button>';
+    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Close</button>`;
     return;
   }
 
@@ -131,13 +132,13 @@ function renderBatchShipping() {
       : '<span style="color:var(--os-muted);">—</span>';
     let action = '';
     if (row.status === 'held' || row.status === 'failed') {
-      action = `<button class="btn sm ink" type="button" onclick="openBatchRowInForm(${i})">Open in form</button>`;
+      action = `<button class="btn sm ink" type="button" ${on.click('openBatchRowInForm', i)}>Open in form</button>`;
     } else if (row.status === 'bought' && row.labelUrl) {
       action = `<a class="btn sm gold" href="${escapeHtml(row.labelUrl)}" target="_blank" rel="noopener">Print label</a>`
-        + (row.transactionId ? ` <button class="btn sm ghost" type="button" onclick="requestLabelRefund('shippo:${escapeHtml(row.transactionId)}')" title="Cancel this label and get the postage back">↩ Refund</button>` : '');
+        + (row.transactionId ? ` <button class="btn sm ghost" type="button" ${on.click('requestLabelRefund', `shippo:${row.transactionId}`)} title="Cancel this label and get the postage back">↩ Refund</button>` : '');
     }
     return `<tr>
-      <td><input type="checkbox" aria-label="Include order ${escapeHtml(row.orderNumber)}" ${row.selected && (tickable || row.status === 'bought' || row.status === 'buying') ? 'checked' : ''} ${tickable ? '' : 'disabled'} onchange="toggleBatchRow(${i}, this.checked)" style="width:20px;height:20px;"></td>
+      <td><input type="checkbox" aria-label="Include order ${escapeHtml(row.orderNumber)}" ${row.selected && (tickable || row.status === 'bought' || row.status === 'buying') ? 'checked' : ''} ${tickable ? '' : 'disabled'} ${on.change('toggleBatchRow', i, now('checked'))} style="width:20px;height:20px;"></td>
       <td><strong>${escapeHtml(row.orderNumber)}</strong> · ${escapeHtml(entry.shipName || '')}${row.website ? ' <span class="chip-status sm gray" title="Packed on the website as a rule — tick it only if you are buying its postage here">Website order</span>' : ''}<br><span style="color:var(--os-muted);font-size:13px;">${escapeHtml(batchRowPlace(entry))}</span></td>
       <td>${BATCH_STATUS_PILLS[row.status] || ''}${row.reason ? `<div style="font-size:13px;color:var(--os-second);margin-top:4px;line-height:1.4;">${escapeHtml(row.reason)}</div>` : ''}${row.tracking ? `<div style="font-size:13px;margin-top:4px;">Tracking ${escapeHtml(row.tracking)}</div>` : ''}</td>
       <td class="r" style="font-family:inherit;">${price}</td>
@@ -164,15 +165,15 @@ function renderBatchShipping() {
 
   const picked = rows.filter(r => r.selected && canTick(r));
   if (phase === 'idle') {
-    footer.innerHTML = `<button class="btn" type="button" onclick="attemptCloseModal('batch-ship')">Cancel</button>
-      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} onclick="checkBatchOrders()">Check ${picked.length} order${picked.length === 1 ? '' : 's'}</button>`;
+    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Cancel</button>
+      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('checkBatchOrders')}>Check ${picked.length} order${picked.length === 1 ? '' : 's'}</button>`;
   } else if (phase === 'review') {
-    footer.innerHTML = `<button class="btn" type="button" onclick="attemptCloseModal('batch-ship')">Not now</button>
-      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} onclick="buyBatchLabels()">Buy ${picked.length} label${picked.length === 1 ? '' : 's'} · ${escapeHtml(describeBatchTotal(picked))}</button>`;
+    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Not now</button>
+      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('buyBatchLabels')}>Buy ${picked.length} label${picked.length === 1 ? '' : 's'} · ${escapeHtml(describeBatchTotal(picked))}</button>`;
   } else if (phase === 'done') {
     const printable = rows.filter(r => r.status === 'bought' && r.labelUrl).length;
-    footer.innerHTML = `<button class="btn" type="button" onclick="attemptCloseModal('batch-ship')">Close</button>`
-      + (printable ? `<button class="btn gold" type="button" onclick="printBatchLabels()"><span aria-hidden="true">🖨️</span> Print all ${printable} label${printable === 1 ? '' : 's'}</button>` : '');
+    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Close</button>`
+      + (printable ? `<button class="btn gold" type="button" ${on.click('printBatchLabels')}><span aria-hidden="true">🖨️</span> Print all ${printable} label${printable === 1 ? '' : 's'}</button>` : '');
   } else {
     footer.innerHTML = `<button class="btn" type="button" disabled>${phase === 'buying' ? 'Buying…' : 'Checking…'}</button>`;
   }

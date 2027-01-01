@@ -26,7 +26,7 @@ beforeEach(() => {
     h.states[id] = { stock: 20, invoices: [], stores: [{ id: `${id}-s`, name: 'Driftwood Books' }],
       ledger: [['Shipment', 7, 60], ['Sale', 3, 40], ['Sale', 3, 10]].map(([type, qty, n]) => ({ type, qty, date: ago(n), storeName: 'Driftwood Books', amountDue: 10, status: 'paid' })) };
   }
-  document.body.innerHTML = `<div id="stores-list"><div class="store-card"><span class="phone-pill is-grey">Settled</span><div class="store-actions"><button data-send-to="harbour-s" onclick="x()">Send books</button></div></div></div>
+  document.body.innerHTML = `<div id="stores-list"><div class="store-card"><span class="phone-pill is-grey">Settled</span><div class="store-actions"><button data-send-to="harbour-s" data-action='["openSend","s1"]'>Send books</button></div></div></div>
     <div class="overlay" id="m-shop-box" style="display:none"><span id="shop-box-name"></span><p id="shop-box-more"></p><div id="shop-box-rows"></div><p id="shop-box-note"></p>
     <button id="shop-box-print"></button><button data-action="box.not" id="not"></button><button data-action="box.send" id="shop-box-send"></button></div>`;
   box.startShopBoxes();
@@ -38,7 +38,7 @@ describe('a shop’s next box', () => {
     expect(document.querySelectorAll('.store-box')).toHaveLength(1);
     expect(document.querySelector('.store-box').textContent).toBe('A box is ready. 5 Harbour Lights, 5 Meadow Hymns');
     const button = document.querySelector('[data-send-to]');
-    expect([button.textContent, button.getAttribute('onclick'), button.dataset.action]).toEqual(['See the box', null, 'box.open']);
+    expect([button.textContent, button.dataset.action]).toEqual(['See the box', 'box.open']);
     expect(document.querySelector('.phone-pill').textContent).toBe('Box ready');
     expect(box.boxesWaiting()).toEqual([{ store: 'Driftwood Books', copies: 10 }]);
   });
