@@ -1,5 +1,5 @@
 // What an author sends in for approval, a sale or an expense: approve it into the book, or turn it down.
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { renderCurrent, switchTab, updateAllOverview } from '../core/navigation.js';
 import { activeBook, getState, states, withActiveBook } from '../core/store.js';
 import { mintArtistTransferBundleLink, mintArtistTransferPayLink } from './author-links.js';
@@ -62,14 +62,13 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
     if (type === 'expenses' && isReceiptAddition(raw)) {
       // An artist's forgotten receipt: it joins the expense it names rather
       // than becoming an expense of its own.
-      const done = applyReceiptAddition(s.expenses, raw, submissionRef(type, subKey));
+      const done = changeBook(bookId, 'Receipts added to an expense', (now) => applyReceiptAddition(now.expenses, raw, submissionRef(type, subKey))).result;
       if (!done.ok) {
         showToast(done.reason === 'missing'
           ? '⚠ The expense these receipts belong to is no longer in the ledger. Reject the request instead.'
           : '⚠ This request has no receipts in it. Reject it instead.', 'warn', 6000);
         return;
       }
-      saveState(bookId);
       if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Receipts added, but the request could not be cleared from the pending list. Do not approve it again.', 'warn');
@@ -77,11 +76,8 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
       repaint();
       if (!asked) screens.renderExpenses();
     } else if (type === 'expenses') {
-      if (!s.expenses) s.expenses = [];
-
       raw.fromSubmission = submissionRef(type, subKey);
-      s.expenses.unshift(raw);
-      saveState(bookId);
+      changeBook(bookId, 'Author expense approved', (now) => { (now.expenses ||= []).unshift(raw); });
       if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Expense added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');

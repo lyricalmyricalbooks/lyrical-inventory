@@ -4,11 +4,9 @@
 import { activeBook, BOOKS, getBook, getState } from '../core/store.js';
 import { moveHtml } from './bento.js';
 import { recordStoreReturn, recordStoreSale } from '../actions/consignment-moves.js';
-import { syncToSheets } from '../core/sheet-queue.js';
-import { hasBackend } from '../lib/cloud-api.js';
-import { consignmentSyncPayload } from '../lib/consignment.js';
+import { payShopSale, recordInvoicePayment } from '../actions/invoice-paid.js';
 import {
-  consignmentPaymentRecord, consignmentSaleAmounts, expectedConsignmentPayment, splitConsignmentPayment, storeSaleCurrency,
+  consignmentPaymentRecord, consignmentSaleAmounts, expectedConsignmentPayment, storeSaleCurrency,
 } from '../lib/consignment-fx.js';
 import { closeM, modalFieldsChanged, openM, rebaselineModal, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
 import { fmt, getBookCurrencyCode, normalizeCurrencyCode, PICKER_CURRENCIES, roundCents } from '../lib/money.js';
@@ -16,12 +14,9 @@ import { plural } from '../lib/plural.js';
 import { today } from '../lib/calendar-day.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
-import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { invoiceHome, invoicesVisibleHere } from '../core/invoice-records.js';
-import { ledgerById, settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
-import { applyInvoicePaid, deactivateStripePaymentLink } from './invoice-paid.js';
+import { ledgerById, storeById } from '../core/store-ledger.js';
 import { screens } from '../core/screens.js';
 import { fillConsignCurrencySelect } from '../lib/currency-menu.js';
 
@@ -201,37 +196,6 @@ export function confirmReturn() {
 // are pure and live in lib/consignment.js (tested there).
 
 
-// Decision #1: when the last unpaid linked sale of an invoice becomes paid via
-// the ledger, auto-flip the invoice to PAID. Only flips draft/sent invoices; skips
-// cancelled/already-paid and invoices with zero resolvable (non-voided) sales.
-export function maybeAutoPayInvoiceForLedger(s, e) {
-  if (!e || !e.invoiceId) return;
-  const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
-  if (!inv || (inv.status !== 'draft' && inv.status !== 'sent')) return;
-  // ⚡ Bolt Optimization: Loop fusion - Combine map, filter, and some into a single loop
-  // to avoid intermediate array allocations and multiple passes over the ledger.
-  let hasLinked = false;
-  let allPaid = true;
-  const ledger = ledgerById(s);
-  for (const it of (inv.items || [])) {
-    if (it._ledgerId) {
-      const e = ledger.get(it._ledgerId);
-      if (e && !e.voided) {
-        hasLinked = true;
-        if (e.status !== 'paid') {
-          allPaid = false;
-          break; // Early exit once an unpaid linked sale is found
-        }
-      }
-    }
-  }
-
-  if (!hasLinked || !allPaid) return;
-  inv.status = 'paid'; inv.paidAt = Date.now(); inv.paidMethod = 'Ledger';
-  // Paid now, so its Stripe link must stop taking money (as applyInvoicePaid does).
-  if (inv.stripe?.paymentLinkId) deactivateStripePaymentLink(inv.stripe.paymentLinkId);
-}
-
 // "Mark paid" asks what actually arrived: a shop abroad may pay in its own
 // currency (or the bank may convert it), so the amount, currency and rate are
 // recorded on the row and the store's owed balance clears either way.
@@ -367,26 +331,15 @@ export function updateConsignPaymentPreview() {
 export function confirmConsignPayment() {
   const t = consignPaymentTarget();
   if (!t) { closeM('consign-payment'); return; }
-  const { s, bookCode } = t, payCur = $('cp-cur').value || bookCode;
+  const { bookCode } = t, payCur = $('cp-cur').value || bookCode;
   if (!validateFields([
     { id: 'cp-amount', test: v => (parseFloat(v) || 0) > 0, msg: 'Enter the amount you received' },
     ...(payCur !== bookCode ? [{ id: 'cp-fx-rate', test: v => (parseFloat(v) || 0) > 0, msg: `Enter how many ${bookCode} one ${payCur} is worth` }] : []),
   ])) return;
   const rec = withoutDifferenceIfUnmeasured(consignPaymentFormRecord(t), t);
   if (!rec) return;
-  // Only stamp a payment that tells you something the row doesn't already:
-  // another currency, or a different amount than was owed.
-  const worthStamping = r => r.currency !== bookCode || Math.abs(r.difference) >= 0.01;
   if (t.inv) {
-    // Share it across the linked sales BEFORE settling (settling is what
-    // takes them off the pending list), then settle through the one writer.
-    const parts = splitConsignmentPayment(rec, t.rows);
-    t.rows.forEach((e, i) => { if (worthStamping(parts[i])) e.payment = parts[i]; });
-    if (rec.currency !== bookCode || Math.abs(rec.amount - t.expected.amount) >= 0.01 || rec.currency !== t.expected.currency) t.inv.payment = rec;
-    applyInvoicePaid(t.inv, t.bookId, s);
-    for (const e of t.rows) if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-      try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
-    }
+    recordInvoicePayment(t, rec);
     const after = _cpCtx && _cpCtx.after;
     closeM('consign-payment');
     screens.renderInvoices(); screens.renderStores(); screens.renderLedger(); screens.renderHist(); screens.updateDash();
@@ -398,17 +351,10 @@ export function confirmConsignPayment() {
       : `✓ ${t.inv.num} marked paid`);
     return;
   }
-  const e = t.rows[0];
-  // Canonical settle (reduces owed, flips ledger + hist mirror); then auto-flip
-  // the invoice to paid if this was its last unpaid linked sale (decision #1).
-  if (!settleLedgerSalePaid(s, e)) { closeM('consign-payment'); return; }
-  if (worthStamping(rec)) e.payment = rec;
-  maybeAutoPayInvoiceForLedger(s, e);
-  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-    try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
-  }
+  const paid = payShopSale(activeBook, t.rows[0], rec).result.ok;
   closeM('consign-payment');
-  screens.renderLedger(); screens.renderStores(); screens.renderInvoices(); screens.renderHist(); screens.updateDash(); saveState(activeBook);
+  if (!paid) return;
+  screens.renderLedger(); screens.renderStores(); screens.renderInvoices(); screens.renderHist(); screens.updateDash();
   showToast(rec.currency !== bookCode
     ? `✓ ${fmt(rec.amount, rec.currency)} received (≈ ${fmt(rec.convertedTotal, bookCode)}) — sale marked paid`
     : `✓ Payment of ${fmt(rec.amount, bookCode)} marked as received`);

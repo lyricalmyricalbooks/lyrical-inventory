@@ -1,6 +1,6 @@
 // Canada Post labels: buying one, showing, printing and downloading it, the past
 // labels list, voiding, and handing the day's labels over. Buying spends real money.
-import { states } from '../core/store.js';
+import { orderLines } from '../core/order-lookup.js';
 import { _cpRatesQuotedFor, canadaPostQuoteFingerprint, hideCanadaPostRatesCard } from './canadapost-rates.js';
 import {
   currentDutyPrepaymentRoute, currentLiveReadiness, getZonosAccountKey, onZonosDeclarationIdInput,
@@ -31,7 +31,7 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { savedShippingOrigin } from './ship-form-values.js';
@@ -744,24 +744,13 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
         try {
           // Every book, not just the open one or first match: a multi-book order
           // has a hist row in each book.
-          const touchedBooks = new Set();
-          for (const [bookId, st] of Object.entries(states)) {
-            for (const histItem of (st?.hist || [])) {
-              if (histItem?.voided || normalizeShippingOrderNumber(histItem?.num) !== selectedOrderNumber) continue;
-              histItem.shipped = true;
-              histItem.shippedDate = today();
-              histItem.trackingNumber = result.trackingPin || '';
-              histItem.carrier = 'canadapost';
-              histItem.declarationId = declarationId || '';
-              histItem.declarationSignal = result.declarationSignal || '';
-              histItem.postagePaid = chargedPrice;
-              histItem.simulated = isSim;
-              histItem.trackingSimulated = isSim;
-              touchedBooks.add(bookId);
-            }
-          }
-          if (touchedBooks.size) {
-            for (const bookId of touchedBooks) saveState(bookId);
+          const lines = orderLines(selectedOrderNumber);
+          if (lines.length) {
+            changeOrders(lines, 'Order sent with Canada Post', (sale) => Object.assign(sale, {
+              shipped: true, shippedDate: today(), trackingNumber: result.trackingPin || '', carrier: 'canadapost',
+              declarationId: declarationId || '', declarationSignal: result.declarationSignal || '',
+              postagePaid: chargedPrice, simulated: isSim, trackingSimulated: isSim,
+            }));
             screens.renderHist();
             if (!isSim) checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: chargedPrice } });
           }

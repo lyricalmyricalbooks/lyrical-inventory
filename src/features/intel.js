@@ -50,7 +50,7 @@ import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 
 const THREAD_KEY = 'lm_intel_thread';
@@ -1099,16 +1099,18 @@ function setKey(restore, rec, key, val, remove = false) {
   if (remove) delete rec[key]; else rec[key] = val;
 }
 
-/** Save each touched record family once. A family that fails goes back to how it was. */
+/** Write and save each record family once (`g.write` does the writing). A family that fails goes back to how it was. */
 async function saveGroups(groups, restores) {
   const failed = [];
   for (const g of groups.values()) {
     try {
+      if (g.kind === 'bookState') { await changeBook(g.bookId, 'Changed with the assistant', g.write).saved; continue; }
+      g.write();
       if (g.kind === 'catalog') {
         if (await saveCatalogWithDeletions() === false) throw new Error('Catalogue save refused');
       } else if (g.kind === 'taxCenter') {
         if (await saveTaxCenter({ rethrow: true }) === false) throw new Error('Expense save refused');
-      } else await saveState(g.bookId);
+      }
     } catch (e) {
       console.error('Could not save changes for', g.key, e);
       for (const [rec, key, had, prev] of (restores.get(g) || []).reverse()) {
@@ -1173,14 +1175,19 @@ async function undoAppliedEdits(items) {
   if (!ok || !isPublisherSession() || isAuthor()) return null;
   const groups = new Map();
   const restores = new Map();
+  const undoes = planEditUndo(items);
   // Checked again: records can change while the question is on screen.
-  for (const k of planEditUndo(items)) {
+  for (const k of undoes) {
     const g = saveGroupFor(k.item);
     const bucket = groups.get(g.key) || { ...g, items: [] };
     if (!bucket.items.includes(k.item)) bucket.items.push(k.item);
     groups.set(g.key, bucket);
-    if (!restores.has(bucket)) restores.set(bucket, []);
-    setKey(restores.get(bucket), k.rec, k.key, k.prev, !k.had);
+    (bucket.keys ||= []).push(k);
+  }
+  for (const g of groups.values()) {
+    const restore = [];
+    restores.set(g, restore);
+    g.write = () => { for (const k of g.keys) setKey(restore, k.rec, k.key, k.prev, !k.had); };
   }
   const failed = await saveGroups(groups, restores);
   try {
@@ -1285,25 +1292,27 @@ async function applyIntelProposal(batchId, mark = '') {
         (observed[i]?.[it.mapKey || it.field] ?? null) !== it.before))) {
     await operation.result(b, 'Changed', []); return;
   }
-  // Everything in memory first, so a failed save fails a whole family together.
+  // A whole family is written, then saved, so a failed save fails all of it together.
   // Each touched key's prior value is remembered so a failed family can be put
   // back rather than left live in memory but unsaved.
   const undo = new Map();
   for (const g of groups.values()) {
     const restore = [];
     undo.set(g, restore);
-    for (const { item, rec } of g.items) {
-      // What each key held before, kept on the item so Activity can undo it later.
-      item.restore = [];
-      const set = (key, val) => {
-        const had = Object.prototype.hasOwnProperty.call(rec, key);
-        item.restore.push([key, had, had ? rec[key] : null, val]);
-        setKey(restore, rec, key, val);
-      };
-      if (item.target === 'tripBudget') set(item.mapKey || item.id, item.after);
-      else set(item.field, item.after);
-      if (item.sidePatch) for (const [k, v] of Object.entries(item.sidePatch)) set(k, v);
-    }
+    g.write = () => {
+      for (const { item, rec } of g.items) {
+        // What each key held before, kept on the item so Activity can undo it later.
+        item.restore = [];
+        const set = (key, val) => {
+          const had = Object.prototype.hasOwnProperty.call(rec, key);
+          item.restore.push([key, had, had ? rec[key] : null, val]);
+          setKey(restore, rec, key, val);
+        };
+        if (item.target === 'tripBudget') set(item.mapKey || item.id, item.after);
+        else set(item.field, item.after);
+        if (item.sidePatch) for (const [k, v] of Object.entries(item.sidePatch)) set(k, v);
+      }
+    };
   }
 
   const failed = await saveGroups(groups, undo);

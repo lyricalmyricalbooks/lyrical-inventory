@@ -1,7 +1,8 @@
 // What the buttons on a to-do item do: open the thing it is about, or deal with it on the spot. One handler serves every
 // surface the items appear on, because those are redrawn whole each time and a listener per button would pile up.
 import { openSyncConflicts } from './sync-review.js';
-import { retrySyncNow, saveState } from '../core/book-saves.js';
+import { retrySyncNow } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { BOOKS, states } from '../core/store.js';
 import { openWebsiteDetailDiffs, openWebsiteShopBooks } from './app-switch.js';
 import { forgetDismissedSignals, rememberDismissedSignal } from './attention.js';
@@ -110,9 +111,7 @@ function markOrderSentFromTodo(bookId, num) {
   const row = (states[bookId]?.hist || []).find(h => h && h.num === num && h.chan === 'Website' && !h.voided);
   if (!row) { showToast('That order is no longer in your ledger', 'warn'); return; }
   if (row.shipped) { showToast(`${num} is already marked as sent`); screens.refreshAttentionSurfaces(); return; }
-  row.shipped = true;
-  row.shippedDate = today();
-  saveState(bookId);
+  changeBook(bookId, 'Order marked as sent', () => { row.shipped = true; row.shippedDate = today(); });
   screens.refreshAttentionSurfaces();
   screens.renderHist();
   pushAppAlert({
@@ -131,9 +130,7 @@ export function undoMarkOrderSent(bookId, num) {
   dismissAppAlert('order-marked-sent');
   const row = (states[bookId]?.hist || []).find(h => h && h.num === num && h.chan === 'Website');
   if (!row || !row.shipped) return;
-  delete row.shipped;
-  delete row.shippedDate;
-  saveState(bookId);
+  changeBook(bookId, 'Order back on the waiting list', () => { delete row.shipped; delete row.shippedDate; });
   screens.refreshAttentionSurfaces();
   screens.renderHist();
   showToast(`${num} is back on the waiting list`);
@@ -147,9 +144,8 @@ function confirmPrintedQrArrived(num) {
   for (const [bookId, s] of Object.entries(states)) {
     const waiting = (s?.hist || []).filter(h => h.num === num && !h.qrConfirmed && String(h.notes || '').startsWith('Stripe QR (printed code'));
     if (!waiting.length) continue;
-    waiting.forEach(h => { h.qrConfirmed = true; });
+    changeBook(bookId, 'Printed QR payment arrived', () => { waiting.forEach(h => { h.qrConfirmed = true; }); });
     cleared += waiting.length;
-    saveState(bookId);
   }
   screens.refreshAttentionSurfaces();
   showToast(cleared ? '✓ Marked as paid' : 'Already marked as paid', 'ok');

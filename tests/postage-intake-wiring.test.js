@@ -1,6 +1,7 @@
 // Labels bought elsewhere finding their customer: the tracking tier, the
 // worklist that now shows them, the sweep that files them, and the tracking
 // number that goes back onto the order.
+import { changeStandIn } from './helpers/change-stand-in.js';
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -123,12 +124,12 @@ describe('the tracking number goes back onto the order', () => {
   function backHarness(hist) {
     const saved = [];
     const harness = buildHarness({
-      names: ['writeTrackingBackToOrders'],
+      names: ['orderLines', 'writeTrackingBackToOrders'],
       deps: {
         states: { altrove: { hist } },
         normalizeShippingOrderNumber: (v) => String(v || '').trim().toUpperCase(),
         cpText: (v) => String(v ?? '').trim(),
-        saveState: (id) => { saved.push(id); },
+        ...changeStandIn({ states: { altrove: { hist } }, saveState: (id) => { saved.push(id); } }),
         renderHist: () => {},
         today: () => '2026-09-05',
         refundState,

@@ -29,7 +29,7 @@ function paidHarness({ book = { id: 'hound', stripeLink: '' } } = {}) {
       roundCents,
       isDynamicStripeLink: (inv) => !!(inv && inv.stripe && inv.stripe.url),
       deactivateStripePaymentLink: (id) => { deactivated.push(id); },
-      saveState: (id) => { saved.push(id); },
+      changeBook: (id, what, change) => { const result = change(); saved.push(id); return { result, saved: Promise.resolve() }; },
     },
     returns: '{ applyInvoicePaid, invoicePaidMethod }',
   });
@@ -170,7 +170,7 @@ describe('the modal delegates instead of writing its own copy', () => {
   });
 
   it('calls the shared writer', () => {
-    expect(confirm).toContain('applyInvoicePaid(t.inv, t.bookId, s)');
+    expect(confirm).toContain('recordInvoicePayment(t, rec');
   });
 
   it('no longer writes the paid fields itself', () => {

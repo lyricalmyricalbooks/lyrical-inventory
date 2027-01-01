@@ -483,7 +483,7 @@ describe('the shipping hub counts every carrier', () => {
 
   it('puts the tracking number on the order, not only on the receipt', () => {
     expect(appSource).toContain('storeTrackingOnOrder');
-    expect(appSource).toMatch(/storeTrackingOnOrder[\s\S]{0,900}entry\.trackingNumber = tracking/);
+    expect(appSource).toMatch(/storeTrackingOnOrder[\s\S]{0,900}sale\.trackingNumber = tracking/);
   });
 
   it('asks the AI reader for the two fields only a postage receipt carries', () => {

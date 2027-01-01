@@ -3,8 +3,7 @@
 // dropped version is kept on this device (lib/sync-conflicts.js) and can be compared and brought back from the "Edits made
 // on two devices" card on the Backups tab. Publisher-only: authors can't open that tab, and restoring rewrites a ledger.
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { saveState } from '../core/book-saves.js';
-import { recomputeAfters } from '../core/recompute.js';
+import { changeBook } from '../actions/change-book.js';
 import { exposeToPage } from '../lib/actions.js';
 import { confirmDialog, openM } from '../lib/modal.js';
 import { getBookCurrencyCode } from '../lib/money.js';
@@ -196,17 +195,15 @@ export async function restoreSyncConflict(id, { asked = false } = {}) {
   }
 
   const index = placeOf(id);
-  const s = loaded();
-  applyConflictRestore(s, entry, target);
-  // loadBook copies this one setting onto the book object; keep them agreeing.
-  if (target.loc.kind === 'value' && target.loc.field === 'artistPaymentLink') book.artistPaymentLink = s.artistPaymentLink;
-  // Same recompute the merge path runs, so stock, revenue, store counts and
-  // every running balance reflect the restored record before it is saved.
-  recomputeAfters(s, book);
+  const { saved } = changeBook(entry.bookId, 'Other device’s version used', (s) => {
+    applyConflictRestore(s, entry, target);
+    // loadBook copies this one setting onto the book object; keep them agreeing.
+    if (target.loc.kind === 'value' && target.loc.field === 'artistPaymentLink') book.artistPaymentLink = s.artistPaymentLink;
+  });
   invalidateAppliedIds();
   dismissConflict(storage(), id);
   if (activeBook === entry.bookId || activeBook === 'all') renderCurrent();
-  saveState(entry.bookId).catch(e => console.error('[sync] save after restore failed', e));
+  saved.catch(e => console.error('[sync] save after restore failed', e));
 
   announce(`Now using the other device's version: ${summary}.`);
   const list = target.loc.kind === 'row' ? target.loc.list : '';

@@ -1,6 +1,6 @@
 // Postage bought at a counter, matched to the order it was for: the worklist,
 // reading a receipt for its name and tracking number, and the link itself.
-import { states } from '../core/store.js';
+import { orderLines } from '../core/order-lookup.js';
 import { readShippingFieldsFromReceipt } from './receipts.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { anyAiReady } from '../lib/claude-chat.js';
@@ -18,7 +18,7 @@ import { on } from '../lib/actions.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
@@ -319,24 +319,15 @@ async function savePostageLink(expense, orderNumber, { recipientName = '', track
  * correctly attributed either way, and only the tracking display is missing.
  */
 async function storeTrackingOnOrder(orderNumber, tracking, trackingUrl) {
-  const target = normalizeShippingOrderNumber(orderNumber);
-  let bookId = '';
-  Object.keys(states).forEach(id => {
-    (states[id]?.hist || []).forEach(entry => {
-      if (!entry || entry.voided) return;
-      if (normalizeShippingOrderNumber(entry.num) !== target) return;
-      entry.trackingNumber = tracking;
-      const carrier = carrierFromTracking(tracking);
-      if (carrier) entry.trackingCarrier = carrier;
-      const url = trackingUrl || trackingUrlFor(tracking, carrier);
-      if (url) entry.trackingUrl = url;
-      entry.shipped = true;
-      bookId = id;
-    });
-  });
-  if (!bookId) return;
+  const carrier = carrierFromTracking(tracking);
+  const url = trackingUrl || trackingUrlFor(tracking, carrier);
   try {
-    await saveState(bookId);
+    await changeOrders(orderLines(orderNumber), 'Tracking number added', (sale) => {
+      sale.trackingNumber = tracking;
+      if (carrier) sale.trackingCarrier = carrier;
+      if (url) sale.trackingUrl = url;
+      sale.shipped = true;
+    });
   } catch (error) {
     console.error('Tracking save on order failed', error);
     showToast('Postage linked, but the tracking number did not save to the order', 'warn');

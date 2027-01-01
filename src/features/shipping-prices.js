@@ -1,6 +1,6 @@
 // What to charge for shipping: the suggested prices worked out from past
 // postage, the price box for each region, and the what-if sliders.
-import { activeBook, BOOK_LIST, getState, states } from '../core/store.js';
+import { activeBook, BOOK_LIST, getState } from '../core/store.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
@@ -10,7 +10,7 @@ import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js'
 import { now, on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { getWeightInKg } from '../lib/postage-facts.js';
 import { screens } from '../core/screens.js';
@@ -238,18 +238,8 @@ function getSmartShippingRecommendations(allOrders, shippoExpenses, optWeightOve
 
 function updateManualShippingRates(region, type, val) {
   if (!['ON', 'CA', 'US', 'intl'].includes(region) || !['base', 'addon'].includes(type)) return;
-  const s = getState();
-  if (!s.shippingRates) {
-    s.shippingRates = {
-      ON: { base: 16.00, addon: 10.00 },
-      CA: { base: 20.00, addon: 10.00 },
-      US: { base: 25.00, addon: 10.00 },
-      intl: { base: 25.00, addon: 10.00 }
-    };
-  }
   const floatVal = Math.max(0, parseFloat(val) || 0);
-  s.shippingRates[region][type] = floatVal;
-  saveState(activeBook);
+  changeBook(activeBook, 'Shipping prices changed', (s) => { (s.shippingRates ||= bookShippingRates(s))[region][type] = floatVal; });
   screens.renderShippingAnalysisHub();
 }
 
@@ -265,18 +255,7 @@ function bookShippingRates(s) {
 
 function applySmartShippingRates(region, base, addon, bookId = activeBook) {
   if (!['ON', 'CA', 'US', 'intl'].includes(region)) return;
-  const s = states[bookId];
-  if (!s.shippingRates) {
-    s.shippingRates = {
-      ON: { base: 16.00, addon: 10.00 },
-      CA: { base: 20.00, addon: 10.00 },
-      US: { base: 25.00, addon: 10.00 },
-      intl: { base: 25.00, addon: 10.00 }
-    };
-  }
-  s.shippingRates[region].base = base;
-  s.shippingRates[region].addon = addon;
-  const saved = saveState(bookId);
+  const { saved } = changeBook(bookId, 'Shipping prices changed', (s) => { Object.assign((s.shippingRates ||= bookShippingRates(s))[region], { base, addon }); });
   screens.renderShippingAnalysisHub();
   showToast(`Applied recommended rates for ${region === 'ON' ? 'Ontario' : region === 'CA' ? 'Rest of Canada' : region === 'US' ? 'United States' : 'International'}`);
   return saved;

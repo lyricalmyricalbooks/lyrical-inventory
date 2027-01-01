@@ -2,7 +2,6 @@
 // answered with Bank check's own working (features/bank-check.js bankDesk) and a receipt is filed the way its own page
 // files it. Bank answers are written down one by one and saved together once the card is through (settleBank), because
 // one save brings the whole ledger into step.
-import { states } from '../core/store.js';
 import {
   copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, openBankDesk,
   returnReviewedReceipt, reviewableReceiptDrafts
@@ -11,7 +10,7 @@ import { cleanBankRules } from '../lib/bank-sort.js';
 import { cleanEnterpriseRules } from '../lib/bank-rules.js';
 import { dismissalKey } from '../lib/receipt-dismissals.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 const LATER = 'Your bank lines are still opening, so nothing was undone. Try again in a moment.';
@@ -141,7 +140,7 @@ export async function takeBankBack(l) {
     const { snapshot, rows } = l.bank;
     const back = l.do === 'bank_back' ? rows : [];
     for (const { list, book, index, row } of back) {
-      if (book) { insert(states[list].expenses ||= [], row, index); await saveState(list); }
+      if (book) await changeBook(list, 'Bank expense put back', (s) => insert(s.expenses ||= [], row, index)).saved;
       else insert(list === 'costs' ? costs() : (TAX_CENTER.businessIncome ||= []), row, index);
     }
     if (back.some((r) => !r.book)) await saveTaxCenter();

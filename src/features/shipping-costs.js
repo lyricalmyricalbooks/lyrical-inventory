@@ -3,6 +3,8 @@
 // carrier, region and weight tables. Loads with shipping.js, its owner.
 import { BOOK_LIST, states } from '../core/store.js';
 import { buildShippingLedgerHtml } from './shipping-ledger.js';
+import { changeBook } from '../actions/change-book.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { findShippingLedgerOrder, getShippingReconciliationOrders } from './shipping-orders.js';
 import { buildShippingInsightsHtml } from './shipping-prices.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
@@ -42,9 +44,10 @@ export async function editPostageCost(bookId, orderIdentifier) {
     return;
   }
 
-  h.postagePaid = val;
-  h.manualPostagePaid = true;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Postage cost changed', () => {
+    h.postagePaid = val;
+    h.manualPostagePaid = true;
+  }).saved;
   showToast('Postage cost updated', 'ok');
   renderShippingAnalysisHub();
 }
@@ -53,10 +56,11 @@ export async function unlinkManualPostage(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  delete h.postagePaid;
-  delete h.manualPostagePaid;
-  delete h.localPickup;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Postage cost cleared', () => {
+    delete h.postagePaid;
+    delete h.manualPostagePaid;
+    delete h.localPickup;
+  }).saved;
   showToast('Manual postage cleared', 'ok');
   renderShippingAnalysisHub();
 }
@@ -71,8 +75,9 @@ export async function dismissShippingAnalysisOrder(bookId, orderIdentifier, { as
   });
   if (!ok) return;
 
-  h.excludeFromShipping = true;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Order left out of shipping', () => {
+    h.excludeFromShipping = true;
+  }).saved;
   showToast('Order dismissed from shipping', 'ok');
   renderShippingAnalysisHub();
 }
@@ -85,11 +90,12 @@ export async function markShippingOrderLocalPickup(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  h.localPickup = true;
-  delete h.pickupDeclined;
-  h.manualPostagePaid = true;
-  h.postagePaid = 0;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Order marked as local pick-up', () => {
+    h.localPickup = true;
+    delete h.pickupDeclined;
+    h.manualPostagePaid = true;
+    h.postagePaid = 0;
+  }).saved;
   showToast(`Order ${h.num} marked as local pick-up`, 'ok');
   renderShippingAnalysisHub();
 }
@@ -111,15 +117,16 @@ export async function unmarkShippingOrderLocalPickup(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  delete h.localPickup;
-  if (h.manualPostagePaid && !Number(h.postagePaid)) {
-    delete h.postagePaid;
-    delete h.manualPostagePaid;
-  }
-  // Remembered so an order whose checkout option says pick-up is not
-  // re-recognised as one the next time the ledger draws.
-  h.pickupDeclined = true;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Order no longer a local pick-up', () => {
+    delete h.localPickup;
+    if (h.manualPostagePaid && !Number(h.postagePaid)) {
+      delete h.postagePaid;
+      delete h.manualPostagePaid;
+    }
+    // Remembered so an order whose checkout option says pick-up is not
+    // re-recognised as one the next time the ledger draws.
+    h.pickupDeclined = true;
+  }).saved;
   showToast(`Order ${h.num} is no longer a local pick-up`, 'ok');
   renderShippingAnalysisHub();
 }
@@ -128,8 +135,9 @@ export async function restoreShippingAnalysisOrder(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  delete h.excludeFromShipping;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Order back in shipping', () => {
+    delete h.excludeFromShipping;
+  }).saved;
   showToast('Order restored to shipping ledger', 'ok');
   renderShippingAnalysisHub();
 }
@@ -163,18 +171,11 @@ export async function batchDismissShippingAnalysisOrders() {
   });
   if (!ok) return;
 
-  const updatesByBook = {};
-  checkboxes.forEach(cb => {
+  const picked = Array.from(checkboxes).map(cb => {
     const [bookId, orderIdentifier] = cb.value.split('|');
-    const h = findShippingLedgerOrder(bookId, orderIdentifier);
-    if (h) {
-      h.excludeFromShipping = true;
-      updatesByBook[bookId] = true;
-    }
-  });
-
-  const promises = Object.keys(updatesByBook).map(bookId => window.saveState(bookId));
-  await Promise.all(promises);
+    return { bookId, entry: findShippingLedgerOrder(bookId, orderIdentifier) };
+  }).filter(line => line.entry);
+  await changeOrders(picked, 'Orders left out of shipping', (sale) => { sale.excludeFromShipping = true; });
 
   showToast(`Dismissed ${checkboxes.length} orders`, 'ok');
   renderShippingAnalysisHub();
@@ -195,9 +196,10 @@ export async function onInlinePostageChange(inputEl) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  h.postagePaid = val;
-  h.manualPostagePaid = true;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Postage cost changed', () => {
+    h.postagePaid = val;
+    h.manualPostagePaid = true;
+  }).saved;
 
   markOrderJustSaved(orderIdentifier);
   showToast(`Postage cost updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
@@ -218,9 +220,10 @@ export async function onInlineShippingPaidChange(inputEl) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  h.shippingPaid = val;
-  h.manualShippingPaid = true;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Shipping the customer paid changed', () => {
+    h.shippingPaid = val;
+    h.manualShippingPaid = true;
+  }).saved;
 
   markOrderJustSaved(orderIdentifier);
   showToast(`Customer paid amount updated for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
@@ -231,8 +234,9 @@ export async function unlinkManualShippingPaid(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  delete h.manualShippingPaid;
-  await window.saveState(bookId);
+  await changeBook(bookId, 'Shipping the customer paid cleared', () => {
+    delete h.manualShippingPaid;
+  }).saved;
 
   showToast(`Cleared manual customer paid amount for Order #${String(h.num || '').replace(/^#/, '')}`, 'ok');
   renderShippingAnalysisHub();

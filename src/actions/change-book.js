@@ -7,6 +7,9 @@
 // once, and only then do its rows leave for the Google Sheet (sendRow). A change made inside another one to the same
 // book is part of it: one save, and both undone together.
 //
+// A change that finds it cannot be made answers { ok: false }: everything goes back, and nothing is saved or sent.
+// Something outside the records, such as switching off a payment link, waits until the change has worked (afterwards).
+//
 // A change is made in one go, so look up whatever it needs (an exchange rate, an answer from the owner) before it.
 // Nothing here draws: whoever asked for the change redraws the screen afterwards.
 import { BOOKS, states } from '../core/store.js';
@@ -17,7 +20,7 @@ import { syncToSheets } from '../core/sheet-queue.js';
 /** @typedef {import('../types/ledger').BookState} BookState */
 /** @typedef {import('../types/ledger').Book} Book */
 
-/** The change being made right now, and the rows it has for the Google Sheet. @type {{ bookId: string, rows: any[] } | null} */
+/** The change being made right now, and what is waiting for it to work. @type {{ bookId: string, waiting: (() => any)[] } | null} */
 let current = null;
 
 /** @param {string} bookId */
@@ -79,17 +82,27 @@ export function lastChanges(now = Date.now()) {
 }
 
 /**
+ * Do something outside the book's records once the change being made has worked, or right away when there is none.
+ * @param {() => any} job
+ */
+export function afterwards(job) {
+  if (current) current.waiting.push(job);
+  else job();
+}
+
+/** One that goes wrong is reported and stops none of the others: the book is already changed and saved. @param {() => any} job */
+function doNow(job) {
+  try { job(); } catch (err) { console.error('After a change to a book', err); }
+}
+
+/**
  * Send a row to the Google Sheet: once the change being made has worked, or right away when there is none. Give a
  * function when the row holds a figure that is worked out from the records, such as the copies left after a sale.
  * @param {any} row the row, or a function that makes it
  */
 export function sendRow(row) {
-  if (current) current.rows.push(row);
-  else sendNow(row);
+  afterwards(() => syncToSheets(typeof row === 'function' ? row() : row));
 }
-
-/** @param {any} row */
-const sendNow = (row) => syncToSheets(typeof row === 'function' ? row() : row);
 
 /**
  * @template T
@@ -106,12 +119,17 @@ export function changeBook(bookId, what, change) {
   }
   const putBack = remember(s);
   const brokenBefore = withoutNumbers(s);
-  const mine = current = { bookId, rows: [] };
+  /** @type {{ bookId: string, waiting: (() => any)[] }} */
+  const mine = current = { bookId, waiting: [] };
   /** @type {T} */
   let result;
   try {
     result = change(s, book);
     if (typeof /** @type {any} */ (result)?.then === 'function') throw new Error(`"${what}" was still going when it had to be finished`);
+    if (/** @type {any} */ (result)?.ok === false) {
+      putBack();
+      return { result, saved: Promise.resolve() };
+    }
     // Looked at before the figures are worked out again, which would hide it. A book that was already broken can still be changed.
     for (const part of withoutNumbers(s)) if (!brokenBefore.has(part)) throw new Error(`"${what}" would have left a count or a sum without a number`);
     recomputeAfters(s, book);
@@ -124,6 +142,6 @@ export function changeBook(bookId, what, change) {
   lately.unshift({ what, at: Date.now() });
   lately.length = Math.min(lately.length, 20);
   const saved = saveState(bookId);
-  mine.rows.forEach(sendNow);
+  mine.waiting.forEach(doNow);
   return { result, saved };
 }

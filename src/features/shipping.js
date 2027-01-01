@@ -52,9 +52,8 @@ import {
 import {
   populateCountryDatalist, populateCountrySelect, renderShippingHealthStrip, renderShippingWalkthroughSteps, syncShipFolds,
 } from './shipping-form.js';
-import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
@@ -223,11 +222,9 @@ async function backfillShipping() {
     'shipCity', 'shipProvince', 'shipPostal', 'shipCountry'];
   let updated = 0;
   let stillMissing = 0;
-  const touchedBooks = new Set();
-
-  for (const bookId of Object.keys(states)) {
-    const st = states[bookId];
-    if (!st || !Array.isArray(st.hist)) continue;
+  // Fills in what one book's orders are missing. `ok: false` leaves a book with nothing to add as it was.
+  const fillBook = (st) => {
+    const before = updated;
     for (const h of st.hist) {
       if (h.chan !== 'Website' || h.voided) continue;
       const incompleteAddress = !h.shipName || !h.shipAddr1 || !h.shipCity || !h.shipPostal;
@@ -267,14 +264,14 @@ async function backfillShipping() {
       }
       if (changed) {
         updated++;
-        touchedBooks.add(bookId);
       } else {
         stillMissing++;
       }
     }
-  }
-
-  await Promise.all(Array.from(touchedBooks).map(bookId => saveState(bookId)));
+    return { ok: updated > before };
+  };
+  await Promise.all(Object.keys(states).filter(bookId => Array.isArray(states[bookId]?.hist))
+    .map(bookId => changeBook(bookId, 'Shipping details filled in from email', fillBook).saved));
   screens.renderHist();
 
   if (updated > 0) {
@@ -359,14 +356,16 @@ function printShippingLabel() {
   const h = getState().hist[_labelOrderIndex];
 
   // Save address to history entry so it's remembered next time
-  h.shipName = $('sl-name').value.trim();
-  h.shipEmail = $('sl-email').value.trim();
-  h.shipAddr1 = $('sl-addr1').value.trim();
-  h.shipAddr2 = $('sl-addr2').value.trim();
-  h.shipCity = $('sl-city').value.trim();
-  h.shipProvince = $('sl-province').value.trim();
-  h.shipPostal = $('sl-postal').value.trim();
-  h.shipCountry = countryName($('sl-country').value.trim());
+  changeBook(activeBook, 'Address typed for a label', () => Object.assign(h, {
+    shipName: $('sl-name').value.trim(),
+    shipEmail: $('sl-email').value.trim(),
+    shipAddr1: $('sl-addr1').value.trim(),
+    shipAddr2: $('sl-addr2').value.trim(),
+    shipCity: $('sl-city').value.trim(),
+    shipProvince: $('sl-province').value.trim(),
+    shipPostal: $('sl-postal').value.trim(),
+    shipCountry: countryName($('sl-country').value.trim()),
+  }));
 
   const origin = savedShippingOrigin();
   const fallbackFrom = [origin.name || 'Sender', origin.street1 || '', [origin.city, origin.state, origin.zip].filter(Boolean).join(' '), origin.country || 'Canada'].filter(Boolean);
@@ -385,12 +384,7 @@ function printShippingLabel() {
   const win = window.open('', '_blank', 'width=760,height=820');
   if (!win) { showToast('Allow pop-ups for this site to print the label', 'warn'); return; }
 
-  if (!h.shipped) {
-    h.shipped = true;
-    h.shippedDate = today();
-  }
-  saveState(activeBook);
-  screens.renderHist();
+  if (h.shipped) screens.renderHist(); else setOrderShipped(activeBook, h, true);
 
   win.document.write(doc);
   win.document.close();

@@ -1,6 +1,6 @@
 // Labels bought outside the app, found on a timer: asking Canada Post what was
 // bought, and reading the carriers' emails for the rest.
-import { states } from '../core/store.js';
+import { orderLines } from '../core/order-lookup.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
 import { websiteLedgerRows } from './shipping-followups.js';
 import { getShippingReconciliationOrders, postageExpenses } from './shipping-orders.js';
@@ -27,7 +27,7 @@ import {
 import { browserWatchState, dueForCheck, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
 import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { screens } from '../core/screens.js';
 import { cpText } from '../lib/shipping-row.js';
@@ -308,7 +308,6 @@ export async function sweepCanadaPostShipments({ force = false, pins = [] } = {}
  * later label's number would replace a true record with a plausible one.
  */
 function writeTrackingBackToOrders(expenses = []) {
-  let stamped = 0;
   const wanted = new Map();
   expenses.forEach(expense => {
     const orderNumber = normalizeShippingOrderNumber(expense?.shippingOrderNumber);
@@ -324,23 +323,17 @@ function writeTrackingBackToOrders(expenses = []) {
   });
   if (!wanted.size) return 0;
 
-  Object.entries(states).forEach(([bookId, state]) => {
-    if (!state || !Array.isArray(state.hist)) return;
-    let touched = false;
-    state.hist.forEach(entry => {
-      if (!entry || entry.voided) return;
-      const found = wanted.get(normalizeShippingOrderNumber(entry.num));
-      if (!found || cpText(entry.trackingNumber)) return;
-      entry.trackingNumber = found.tracking;
-      if (!entry.shipped) {
-        entry.shipped = true;
-        entry.shippedDate = found.date || entry.shippedDate || today();
-      }
-      touched = true;
-      stamped++;
-    });
-    if (touched) saveState(bookId);
+  const sent = [...wanted].flatMap(([orderNumber, label]) => orderLines(orderNumber)
+    .filter(({ entry }) => !cpText(entry.trackingNumber))
+    .map(line => ({ ...line, label })));
+  changeOrders(sent, 'Tracking numbers added', (sale, { label }) => {
+    sale.trackingNumber = label.tracking;
+    if (!sale.shipped) {
+      sale.shipped = true;
+      sale.shippedDate = label.date || sale.shippedDate || today();
+    }
   });
+  const stamped = sent.length;
 
   if (stamped) screens.renderHist();
   return stamped;
@@ -366,19 +359,16 @@ export async function applyBigCartelTracking(orders = [], included = []) {
   if (!byOrder.size) return { stamped: 0, linked: 0 };
 
   const changes = trackingToStamp(websiteLedgerRows(), byOrder, normalizeShippingOrderNumber);
-  const touchedBooks = new Set();
-  changes.forEach(({ bookId, entry, shipment }) => {
-    entry.trackingNumber = shipment.tracking;
+  changeOrders(changes, 'Tracking numbers added', (sale, { shipment }) => {
+    sale.trackingNumber = shipment.tracking;
     // Lets Recent Activity say where the number came from.
-    entry.trackingSource = 'bigcartel';
-    if (shipment.trackingUrl && !entry.trackingUrl) entry.trackingUrl = shipment.trackingUrl;
-    if (!entry.shipped) {
-      entry.shipped = true;
-      entry.shippedDate = shipmentDate(shipment) || entry.shippedDate || today();
+    sale.trackingSource = 'bigcartel';
+    if (shipment.trackingUrl && !sale.trackingUrl) sale.trackingUrl = shipment.trackingUrl;
+    if (!sale.shipped) {
+      sale.shipped = true;
+      sale.shippedDate = shipmentDate(shipment) || sale.shippedDate || today();
     }
-    touchedBooks.add(bookId);
   });
-  touchedBooks.forEach(bookId => saveState(bookId));
   if (changes.length) screens.renderHist();
 
   // Re-check postage already filed against the new numbers: a label that sat

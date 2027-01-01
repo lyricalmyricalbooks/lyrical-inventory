@@ -1,7 +1,7 @@
 // The "author is owed" banner on a book, and the payment link an author is paid back with.
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { isAuthor } from '../core/session.js';
-import { BOOKS, activeBook, getBook, getState, states } from '../core/store.js';
+import { activeBook, getBook, getState } from '../core/store.js';
 import { exposeToPage } from '../lib/actions.js';
 import { expensesInSettleUp } from '../lib/artist-settlement.js';
 import { $ } from '../lib/dom.js';
@@ -16,10 +16,11 @@ export function saveArtistPaymentLink() {
 }
 
 export function keepArtistPaymentLink(bookId, link) {
-  states[bookId].artistPaymentLink = link;
-  // Also store on book object so publisher can read it
-  BOOKS[bookId].artistPaymentLink = link;
-  return saveState(bookId);
+  return changeBook(bookId, 'Author pay link saved', (s, book) => {
+    s.artistPaymentLink = link;
+    // Also store on book object so publisher can read it
+    book.artistPaymentLink = link;
+  }).saved;
 }
 
 export function renderArtistReimburseBanner() {

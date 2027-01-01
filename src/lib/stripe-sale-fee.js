@@ -75,19 +75,20 @@ export function withSaleFee(payment, source, share) {
 }
 
 /**
- * Fill in the fee on Stripe sales recorded before fees were kept. Changes the
- * rows in place and returns the ids of the books it changed. A row that
+ * Fill in the fee on Stripe sales recorded before fees were kept. Changes
+ * nothing: it lists each sale and the payment record it should now have. A row that
  * already has a fee, a voided row and a row from a split sale (whose share
  * can't be told apart from the others here) are left alone.
  * @param {Record<string, { hist?: any[] }>} states
  * @param {Array<{ id: string, fee?: number, feeCurrency?: string }>} payments
- * @returns {string[]}
+ * @returns {{ bookId: string, entry: any, payment: any }[]}
  */
-export function backfillSaleFees(states, payments) {
+export function saleFeesToFill(states, payments) {
   const byId = new Map();
   (payments || []).forEach(p => { if (p && p.feeCurrency && p.fee >= 0) byId.set(p.id, p); });
   if (!byId.size) return [];
-  const changed = new Set();
+  /** @type {{ bookId: string, entry: any, payment: any }[]} */
+  const found = [];
   const splitIds = new Set();
   Object.values(states || {}).forEach(s => (s?.hist || []).forEach(h => {
     const m = /^stripe-(.+)-\d+$/.exec(typeof h?.sheetsId === 'string' ? h.sheetsId : '');
@@ -101,11 +102,10 @@ export function backfillSaleFees(states, payments) {
       if (!m || /-\d+$/.test(m[1]) || splitIds.has(m[1])) return;
       const p = byId.get(m[1]);
       if (!p) return;
-      h.payment = withSaleFee(h.payment, p);
-      changed.add(bookId);
+      found.push({ bookId, entry: h, payment: withSaleFee(h.payment, p) });
     });
   });
-  return [...changed];
+  return found;
 }
 
 /**

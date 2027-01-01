@@ -19,7 +19,7 @@ import { today } from '../lib/calendar-day.js';
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 
@@ -197,8 +197,8 @@ function findExpense({ scope, book, id }) {
 function writeGst(ref, gst) {
   const e = findExpense(ref);
   if (!e || TAX_CENTER._preview) { showToast('That expense changed somewhere else. Try again in a moment.', 'warn'); return null; }
-  if (gst == null) delete e.gst; else e.gst = gst;
-  if (ref.scope === 'book') saveState(ref.book); else queueSave();
+  const write = () => { if (gst == null) delete e.gst; else e.gst = gst; };
+  if (ref.scope === 'book') changeBook(ref.book, 'GST on an expense', write); else { write(); queueSave(); }
   return e;
 }
 function fill(el, gst) {

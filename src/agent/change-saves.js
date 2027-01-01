@@ -2,7 +2,8 @@
 // the same function its own screen uses. What each one hands back is plain data for the journal: what Undo needs, and what
 // the record looked like once saved, so an Undo never writes over something done since.
 import { BOOKS, states } from '../core/store.js';
-import { changeBook, sendRow } from '../actions/change-book.js';
+import { changeBook } from '../actions/change-book.js';
+import { sendShopSaleRow } from '../actions/invoice-paid.js';
 import { correctSale, unvoidSale, voidSale } from '../actions/sales-ledger.js';
 import { correctStoreEntry, storeSalePrice, voidStoreEntry } from '../actions/consignment-moves.js';
 import { settlePayoutRequests, syncArtistSettlementSales } from '../features/dashboard.js';
@@ -11,9 +12,8 @@ import { makeEventId } from '../core/sheet-queue.js';
 import { createInvoice, createShopInvoice, madeInvoiceBlock, payInvoice, previewShopInvoice, removeMadeInvoice, reviseInvoice, undoPayment } from './invoice-actions.js';
 import { applyArtistSettlement, undoArtistSettlement } from '../lib/artist-settlement.js';
 import { consignmentPaymentRecord } from '../lib/consignment-fx.js';
-import { consignmentSyncPayload, histMirrorForLedger } from '../lib/consignment.js';
+import { histMirrorForLedger } from '../lib/consignment.js';
 import { deriveStockBreakdown, transferAuthorStock } from '../lib/inventory.js';
-import { hasBackend } from '../lib/cloud-api.js';
 import { paymentUndoBlock } from '../lib/invoice-actions.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { newRecurringId, normalizeRecurring, resumedLastInjected } from '../lib/recurring.js';
@@ -21,7 +21,6 @@ import { BANK_SAVES, takeBankBack, whyBankStays } from './change-bank-saves.js';
 import { SETTING_SAVES, takeSettingBack, whyRuleStays } from './change-settings-saves.js';
 import { findRecord, invoiceAfter, invoiceItems, invoiceTotals, lookChange, mark } from './change-rules.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
-import { sheetsUrl } from '../core/sheet-address.js';
 import { settleLedgerSalePaid } from '../core/store-ledger.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
@@ -31,9 +30,6 @@ const SINCE = 'It has been changed since, so nothing was undone.';
 /** Old values back on a record: what it never had is taken off again. */
 const putBack = (rec, before) => { for (const [k, v] of Object.entries(plain(before))) if (v === null) delete rec[k]; else rec[k] = v; };
 const insert = (list, row, index) => { if (!list.some((x) => String(x.id) === String(row.id))) list.splice(Math.min(index, list.length), 0, row); };
-const sheetRow = (book, e) => {
-  if (hasBackend('sheets', sheetsUrl) && e.sheetsId) sendRow(() => consignmentSyncPayload(book, e));
-};
 
 /** Cancel an entry, or make it count again. */
 async function flip(e, rec, cancel) {
@@ -107,7 +103,7 @@ const SAVES = {
       settleLedgerSalePaid(s, rec);
       // Only a payment that says something the row doesn't is kept on it, as the form does.
       if (Math.abs(paid.difference) >= 0.01) rec.payment = paid;
-      sheetRow(book, rec);
+      sendShopSaleRow(book, rec);
     }).saved;
     return { owed: roundCents(owed - (Number(store?.amountOwed) || 0)), shops: true };
   },
@@ -330,7 +326,7 @@ function putRecordsBack(l, now) {
       if (store) store.amountOwed = roundCents((Number(store.amountOwed) || 0) + l.owed);
       const twin = histMirrorForLedger(s, now);
       if (twin) twin.paidState = 'pending';
-      sheetRow(book, now);
+      sendShopSaleRow(book, now);
       break;
     }
     case 'write_off':

@@ -19,9 +19,7 @@ import { applyConSection } from './bookshop-ledger.js';
 import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';
 import { localDay, localDayPlus, today } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
-import { splitConsignmentPayment } from '../lib/consignment-fx.js';
 import { consignmentSaleLine } from '../lib/invoice-actions.js';
-import { hasBackend } from '../lib/cloud-api.js';
 import { renderQrCode } from '../lib/qrcode.js';
 import { downloadText } from '../lib/download.js';
 import { now, on, registerActions, registeredActions } from '../lib/actions.js';
@@ -72,11 +70,9 @@ import { describeReminderArming, invoiceReminderState, reminderSettings } from '
 import { pdfLinkPlacements, pdfSafeLinkUrl } from '../lib/pdf-links.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { createStripePriceAndLink } from '../lib/stripe-payment-link.js';
-import { syncToSheets } from '../core/sheet-queue.js';
 import { buildWebsiteInvoice, followWebsiteInvoice, isExtraLine, isWebsiteInvoice, websiteInvoiceId } from '../lib/website-invoice.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';
-import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
@@ -85,9 +81,9 @@ import {
 } from '../core/invoice-records.js';
 import { sendSingleEmailViaBackend } from './send-email.js';
 import { ledgerById } from '../core/store-ledger.js';
-import { applyInvoicePaid, deactivateStripePaymentLink, isDynamicStripeLink } from './invoice-paid.js';
+import { applyInvoicePaid, deactivateStripePaymentLink, isDynamicStripeLink } from '../actions/invoice-paid.js';
 import { screens } from '../core/screens.js';
-import { changeBook } from '../actions/change-book.js';
+import { changeBook, sendRow } from '../actions/change-book.js';
 
 export function openInvoiceTemplateSettings() {
   const s = getInvoiceSettings();
@@ -1150,12 +1146,12 @@ export function syncInvoiceLinksToSheet(book, ledger, ids) {
   if (!sheetsUrl) return;
   for (const id of ids) {
     const le = ledger.get(id);
-    if (le && le.sheetsId && !le.voided) syncToSheets(consignmentSyncPayload(book, le));
+    if (le && le.sheetsId && !le.voided) sendRow(() => consignmentSyncPayload(book, le));
   }
 }
 
 // Take an invoice off the books: its sales are free to bill again and its Stripe
-// link stops taking money. The caller saves and repaints.
+// link stops taking money. Part of a change (changeBook); the caller repaints.
 export function dropInvoice(s, book, inv) {
   const ledger = ledgerById(s);
   const freed = [];
@@ -1176,6 +1172,14 @@ export function wantsStripeLink(inv) {
   return inv.status === 'sent' && settings.stripeAuto !== false && !!settings.stripeKey && !inv.stripe && !inv.hidePayLink;
 }
 
+// Also set as the primary payment link, so the QR code and the rest use it.
+function putStripeLinkOn(inv, bookId, stripe) {
+  return changeBook(bookId, 'Payment link put on an invoice', () => {
+    inv.stripe = stripe;
+    inv.paymentLink = stripe.url;
+  }).saved;
+}
+
 // Create the exact-amount link and put it on the stored invoice.
 export async function attachStripeLink(invoiceId) {
   const before = locateInvoice(invoiceId);
@@ -1186,9 +1190,7 @@ export async function attachStripeLink(invoiceId) {
   const hit = locateInvoice(invoiceId);
   // Undone meanwhile: a link for an invoice that no longer exists must not take money.
   if (!hit) { deactivateStripePaymentLink(stripe.paymentLinkId); return null; }
-  hit.inv.stripe = stripe;
-  hit.inv.paymentLink = stripe.url; // also set as the primary payment link so QR/etc. use it
-  saveState(hit.ownerBookId);
+  putStripeLinkOn(hit.inv, hit.ownerBookId, stripe);
   renderInvoices();
   return hit.inv;
 }
@@ -1270,61 +1272,61 @@ export function saveInvoice(status) {
   payload.bookIds = deriveInvoiceBookIds(payload, ownerBookId, BOOK_LIST);
 
   let oldStripeLinkId = null;
-  // Capture the ledger ids this invoice billed BEFORE we overwrite it, so we can
-  // clear back-links that were dropped from the line items during an edit.
-  let oldLedgerIds = [];
-  if (invoiceCtx.editingId) {
-    const idx = s.invoices.findIndex(i => i.id === invoiceCtx.editingId);
-    if (idx >= 0) {
-      // preserve paid metadata if existing
-      const old = s.invoices[idx];
-      oldLedgerIds = (old.items || []).map(it => it._ledgerId).filter(Boolean);
-      // Fixing a typo on a paid (or cancelled) invoice must not reopen it as
-      // money owed — that would put it back on the chase list.
-      if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;
-      payload.paidAt = old.paidAt || null;
-      payload.paidMethod = old.paidMethod || null;
-      // The website order it bills: without it a payment or cancellation there
-      // could never reach this invoice. The form has no box for the contact.
-      if (old.webOrderId) {
-        payload.webOrderId = old.webOrderId;
-        if (payload.billTo === BILL_TO_PERSON) payload.storeContact = old.storeContact || '';
+  changeBook(ownerBookId, 'Invoice saved', () => {
+    // Capture the ledger ids this invoice billed BEFORE we overwrite it, so we can
+    // clear back-links that were dropped from the line items during an edit.
+    let oldLedgerIds = [];
+    if (invoiceCtx.editingId) {
+      const idx = s.invoices.findIndex(i => i.id === invoiceCtx.editingId);
+      if (idx >= 0) {
+        // preserve paid metadata if existing
+        const old = s.invoices[idx];
+        oldLedgerIds = (old.items || []).map(it => it._ledgerId).filter(Boolean);
+        // Fixing a typo on a paid (or cancelled) invoice must not reopen it as
+        // money owed — that would put it back on the chase list.
+        if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;
+        payload.paidAt = old.paidAt || null;
+        payload.paidMethod = old.paidMethod || null;
+        // The website order it bills: without it a payment or cancellation there
+        // could never reach this invoice. The form has no box for the contact.
+        if (old.webOrderId) {
+          payload.webOrderId = old.webOrderId;
+          if (payload.billTo === BILL_TO_PERSON) payload.storeContact = old.storeContact || '';
+        }
+        if (old.emailedAt) payload.emailedAt = old.emailedAt;
+        if (old.payment) payload.payment = old.payment;
+        // What was already said to this customer, and any date they promised to
+        // pay by. Editing an invoice must not wipe the chase history — losing it
+        // would let the same bill be chased a second time as if for the first.
+        if (Array.isArray(old.reminders) && old.reminders.length) payload.reminders = old.reminders;
+        if (old.remindAfter) payload.remindAfter = old.remindAfter;
+        // Stripe settlement stamps: without them a later refund/chargeback can't be matched
+        // to this invoice, and the sweep would re-note a short payment it already recorded.
+        if (old.stripeChargeId) payload.stripeChargeId = old.stripeChargeId;
+        if (Array.isArray(old.stripePartPayments) && old.stripePartPayments.length) payload.stripePartPayments = old.stripePartPayments;
+        // preserve Stripe link only if amount/currency unchanged
+        const amountChanged = (Number(old.total || 0).toFixed(2) !== Number(payload.total || 0).toFixed(2))
+          || (old.currency !== payload.currency);
+        if (old.stripe && !amountChanged) {
+          payload.stripe = old.stripe;
+        } else if (old.stripe) {
+          // amount changed → invalidate old link (will deactivate below)
+          oldStripeLinkId = old.stripe.paymentLinkId;
+          // The edit form was prefilled with the old Stripe URL; don't keep printing the dead link.
+          if (payload.paymentLink && payload.paymentLink === (old.stripe.url || old.paymentLink)) payload.paymentLink = '';
+        }
+        s.invoices[idx] = payload;
+      } else {
+        s.invoices.push(payload);
       }
-      if (old.emailedAt) payload.emailedAt = old.emailedAt;
-      if (old.payment) payload.payment = old.payment;
-      // What was already said to this customer, and any date they promised to
-      // pay by. Editing an invoice must not wipe the chase history — losing it
-      // would let the same bill be chased a second time as if for the first.
-      if (Array.isArray(old.reminders) && old.reminders.length) payload.reminders = old.reminders;
-      if (old.remindAfter) payload.remindAfter = old.remindAfter;
-      // Stripe settlement stamps: without them a later refund/chargeback can't be matched
-      // to this invoice, and the sweep would re-note a short payment it already recorded.
-      if (old.stripeChargeId) payload.stripeChargeId = old.stripeChargeId;
-      if (Array.isArray(old.stripePartPayments) && old.stripePartPayments.length) payload.stripePartPayments = old.stripePartPayments;
-      // preserve Stripe link only if amount/currency unchanged
-      const amountChanged = (Number(old.total || 0).toFixed(2) !== Number(payload.total || 0).toFixed(2))
-        || (old.currency !== payload.currency);
-      if (old.stripe && !amountChanged) {
-        payload.stripe = old.stripe;
-      } else if (old.stripe) {
-        // amount changed → invalidate old link (will deactivate below)
-        oldStripeLinkId = old.stripe.paymentLinkId;
-        // The edit form was prefilled with the old Stripe URL; don't keep printing the dead link.
-        if (payload.paymentLink && payload.paymentLink === (old.stripe.url || old.paymentLink)) payload.paymentLink = '';
-      }
-      s.invoices[idx] = payload;
     } else {
+      s.invoices = s.invoices || [];
       s.invoices.push(payload);
+      bumpInvoiceSeq(s, book, num);
     }
-  } else {
-    s.invoices = s.invoices || [];
-    s.invoices.push(payload);
-    bumpInvoiceSeq(s, book, num);
-  }
 
-  linkInvoiceSales(s, book, payload, oldLedgerIds);
-
-  saveState(ownerBookId);
+    linkInvoiceSales(s, book, payload, oldLedgerIds);
+  });
   closeM('invoice-edit');
   renderInvoices();
   screens.renderLedger();
@@ -1356,9 +1358,7 @@ export async function renewInvoiceStripeLink(inv, bookId) {
   const oldId = inv.stripe?.paymentLinkId;
   const stripe = await createStripePaymentLinkForInvoice(inv);
   if (oldId) deactivateStripePaymentLink(oldId);
-  inv.stripe = stripe;
-  inv.paymentLink = stripe.url;
-  await saveState(bookId);
+  await putStripeLinkOn(inv, bookId, stripe);
   renderInvoices();
   return stripe.url;
 }
@@ -1397,8 +1397,7 @@ export async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false 
   const { inv, bookId, s } = invoiceHome(id);
   if (!inv) return;
   if (!asked && !(await confirmDialog(`Delete invoice ${inv.num}? This cannot be undone.`, { okLabel: 'Delete invoice', danger: true }))) return;
-  dropInvoice(s, BOOKS[bookId] || getBook(), inv);
-  await saveState(bookId);
+  await changeBook(bookId, 'Invoice deleted', () => dropInvoice(s, BOOKS[bookId] || getBook(), inv)).saved;
   if (invoiceCtx?.editingId === id) closeM('invoice-edit');
   renderInvoices();
   screens.renderLedger();
@@ -1746,23 +1745,6 @@ export function invoicePaymentTarget(id) {
   return { s, book, bookId, bookCode, inv, rows, baseDue, expected: { currency: invCode, amount: roundCents(Number(inv.total) || 0) }, name: inv.num || '' };
 }
 
-// Settle an invoice with what actually arrived: share it across the linked sales
-// BEFORE settling (settling is what takes them off the pending list), settle
-// through the one writer, then tell the sheet. The caller repaints.
-export function recordInvoicePayment(t, rec, { method = '' } = {}) {
-  const { bookCode } = t;
-  // Only stamp a payment that tells you something the row doesn't already.
-  const parts = splitConsignmentPayment(rec, t.rows);
-  t.rows.forEach((e, i) => {
-    if (parts[i].currency !== bookCode || Math.abs(parts[i].difference) >= 0.01) e.payment = parts[i];
-  });
-  if (rec.currency !== bookCode || Math.abs(rec.amount - t.expected.amount) >= 0.01 || rec.currency !== t.expected.currency) t.inv.payment = rec;
-  applyInvoicePaid(t.inv, t.bookId, t.s, { method });
-  for (const e of t.rows) if (hasBackend('sheets', sheetsUrl) && e.sheetsId) {
-    try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
-  }
-}
-
 // Asks what actually arrived (amount, currency, date, rate) — the same form
 // a single sale uses — then settles the invoice and its linked sales.
 export async function markInvoicePaidFromView() {
@@ -2005,13 +1987,11 @@ export async function sendInvoiceNow(id) {
       invoiceEmailPlainText(inv), settings.email || '', buildInvoiceEmailHTML(inv), null, false, attachment ? [attachment] : null,
     );
   } catch (e) {
-    invoiceHome(id).inv.status = was;
-    await saveState(bookId);
+    await changeBook(bookId, 'Invoice not sent', () => { invoiceHome(id).inv.status = was; }).saved;
     renderInvoices();
     throw e;
   }
-  invoiceHome(id).inv.emailedAt = Date.now();
-  await saveState(bookId);
+  await changeBook(bookId, 'Invoice sent', () => { invoiceHome(id).inv.emailedAt = Date.now(); }).saved;
   renderInvoices();
   return { pdf: Boolean(attachment) };
 }

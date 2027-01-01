@@ -1,5 +1,5 @@
 // Moving copies between the publisher's shelf and the author's.
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { updateAllOverview } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
@@ -118,9 +118,7 @@ export async function submitStockTransfer() {
   }
 
   const delta = _stDirection === 'to_author' ? qty : -qty;
-  transferAuthorStock(s, book, delta, note);
-
-  await saveState(activeBook);
+  await changeBook(activeBook, 'Copies moved between you and the author', () => { transferAuthorStock(s, book, delta, note); }).saved;
   closeM('stock-transfer');
   screens.updateDash();
   updateAllOverview();

@@ -15,7 +15,7 @@
 // throwing at click time.
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
 import { posCadRate } from './pos.js';
-import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
+import { makeEventId } from '../core/sheet-queue.js';
 import { coverHtml } from './bento.js';
 import { closeM, openM } from '../lib/modal.js';
 import { fmtPaperD } from '../lib/dates.js';
@@ -34,7 +34,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook, sendRow } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 
@@ -294,13 +294,14 @@ function recalcWriteOffValue() {
 
 /** Take written-off copies out of a book's stock, under the same id as their Tax Centre record. */
 async function takeOffStock(bookId, record, { quantity, reason, notes, fair }) {
-  const s = states[bookId] || defaultState(BOOKS[bookId]);
-  states[bookId] = s;
-  const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, fair, sheetsId: makeEventId() });
-  if (disposal) s.stock = stockAfterDisposal(s, BOOKS[bookId], quantity);
-  await saveState(bookId);
-  // Copies written off leave the book's stock, so the sheet shows them too.
-  if (disposal) syncToSheets(consignmentSyncPayload(BOOKS[bookId], disposal));
+  states[bookId] ||= defaultState(BOOKS[bookId]);
+  await changeBook(bookId, 'Copies written off', (s, book) => {
+    const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, fair, sheetsId: makeEventId() });
+    if (!disposal) return;
+    s.stock = stockAfterDisposal(s, book, quantity);
+    // Copies written off leave the book's stock, so the sheet shows them too.
+    sendRow(() => consignmentSyncPayload(book, disposal));
+  }).saved;
 }
 
 /**

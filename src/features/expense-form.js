@@ -22,7 +22,7 @@ import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { reportClientError } from '../lib/client-errors.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
 import { isPermissionDenied } from '../lib/permission-denied.js';
@@ -307,10 +307,7 @@ async function _submitExpenseNow() {
         : '⚠ Could not submit the expense — nothing was recorded. Check your connection and try again.', 'err', 6000);
     }
   } else {
-    const s = states[bookId];
-    if (!s.expenses) s.expenses = [];
-    s.expenses.unshift(newExpense);
-    saveState(bookId);
+    changeBook(bookId, 'Expense added', (s) => { (s.expenses ||= []).unshift(newExpense); });
     addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)}`, 'ok');
     showToast('✓ Expense logged');
   }
@@ -429,9 +426,10 @@ async function addReceiptsToExpense(id) {
   // Re-read: the ledger may have re-rendered (or synced) while files saved.
   const exp = (states[bid]?.expenses || []).find(x => x.id === id);
   if (!exp) { showToast('⚠ That expense was removed while the receipt saved', 'warn'); return; }
-  writeReceiptRefs(exp, [...receiptRefsOf(exp), ...added]);
-  if (cloud && added.some(isOurCloudReceipt) && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
-  await saveState(bid);
+  await changeBook(bid, 'Receipts added to an expense', () => {
+    writeReceiptRefs(exp, [...receiptRefsOf(exp), ...added]);
+    if (cloud && added.some(isOurCloudReceipt) && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
+  }).saved;
   if (bid === activeBook) screens.renderExpenses();
   if (_openReceiptsExpenseId === id) _renderExpenseReceiptsModal();
   showToast(`✓ ${added.length} receipt${added.length === 1 ? '' : 's'} attached${over}`, 'ok');
@@ -487,8 +485,9 @@ async function removeReceiptFromExpense(index) {
     { title: 'Remove receipt', okLabel: 'Remove', danger: true }
   );
   if (!ok) return;
-  if (!removeExpenseReceipt(exp, ref)) return;
-  await saveState(bid);
+  const { result, saved } = changeBook(bid, 'Receipt taken off an expense', () => ({ ok: removeExpenseReceipt(exp, ref) }));
+  if (!result.ok) return;
+  await saved;
   screens.renderExpenses();
   _renderExpenseReceiptsModal();
   showToast('Receipt removed from this expense', 'ok');

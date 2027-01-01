@@ -374,8 +374,8 @@ describe('wiring', () => {
     const fn = reviewJs.slice(reviewJs.indexOf('async function restoreSyncConflict'), reviewJs.indexOf('// Another tab on this device recorded'));
     expect(fn).toContain('confirmDialog(');
     expect(fn).not.toMatch(/window\.confirm|\bconfirm\(/);
-    expect(fn.indexOf('applyConflictRestore(')).toBeLessThan(fn.indexOf('recomputeAfters('));
-    expect(fn.indexOf('recomputeAfters(')).toBeLessThan(fn.indexOf('saveState('));
+    // changeBook works every figure out again and then saves (tests/change-book.test.js).
+    expect(fn).toMatch(/changeBook\(entry\.bookId[^\n]*\n\s*applyConflictRestore\(/);
   });
 });
 

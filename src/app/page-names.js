@@ -69,7 +69,7 @@ import {
   toggleConLedgerFilter, toggleConLedgerType, toggleConLedgerUnpaid,
 } from '../features/bookshop-ledger.js';
 import {
-  confirmConsignPayment, confirmReturn, confirmSale, markHistoryConsignmentPaid, markPaid, maybeAutoPayInvoiceForLedger,
+  confirmConsignPayment, confirmReturn, confirmSale, markHistoryConsignmentPaid, markPaid,
   onConsignPaymentCurrencyChange, onConsignSaleCurrencyChange, openRet, openSale, updateConsignPaymentPreview, updateConsignSalePreview,
 } from '../features/bookshop-sales.js';
 import {
@@ -236,7 +236,7 @@ import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
 import { sendSingleEmailViaBackend } from '../features/send-email.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
-import { deactivateStripePaymentLink, isDynamicStripeLink } from '../features/invoice-paid.js';
+import { deactivateStripePaymentLink, isDynamicStripeLink, maybeAutoPayInvoiceForLedger } from '../actions/invoice-paid.js';
 
 /** Put every name within the page's reach. */
 export function startPageNames() {

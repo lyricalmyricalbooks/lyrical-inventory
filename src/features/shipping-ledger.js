@@ -18,7 +18,8 @@ import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js'
 import { now, on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
+import { changeOrders } from '../actions/change-orders.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { guessCarrier, parseCarrierInfo, parseTrackingNumber } from '../lib/postage-facts.js';
@@ -67,21 +68,26 @@ function findLedgerOrder(bookId, orderIdentifier) {
 }
 
 /**
- * Verifies one order and writes the verdict onto it.
- *
- * `save` is opt-out so the batch path can persist every touched book once at
- * the end rather than once per order — the same shape backfillShipping uses.
+ * Asks Shippo about one order's address. Writes nothing.
+ * @param {string} token
+ * @param {any} order
+ * @returns {Promise<{ skipped: boolean, blocker?: string, result?: any, verdict?: any }>}
  */
-async function verifyOrderAddressRecord(token, order, { save = true, bookId = '' } = {}) {
+async function checkOrderAddress(token, order) {
   const address = ledgerOrderAddress(order);
   const blocker = countryFallbackWarning(order.shipCountry, address.country)
     || addressValidationBlocker(address);
   if (blocker) return { skipped: true, blocker };
 
   const result = await fetchShippoAddressVerification(token, address);
-  order.addrVerify = persistableVerification(result, addressSignature(address));
-  if (save && bookId) await saveState(bookId);
-  return { skipped: false, result };
+  return { skipped: false, result, verdict: persistableVerification(result, addressSignature(address)) };
+}
+
+/** Checks one order's address and keeps the verdict on the order. */
+async function verifyOrderAddressRecord(token, order, bookId) {
+  const outcome = await checkOrderAddress(token, order);
+  if (!outcome.skipped) await changeBook(bookId, 'Address checked', () => { order.addrVerify = outcome.verdict; }).saved;
+  return outcome;
 }
 
 async function verifyLedgerOrderAddress(bookId, orderIdentifier) {
@@ -97,7 +103,7 @@ async function verifyLedgerOrderAddress(bookId, orderIdentifier) {
   if (cell) cell.innerHTML = '<span class="ship-verify-pill checking">Checking…</span>';
 
   try {
-    const { skipped, blocker, result } = await verifyOrderAddressRecord(token, order, { save: true, bookId });
+    const { skipped, blocker, result } = await verifyOrderAddressRecord(token, order, bookId);
     if (skipped) {
       showToast(`⚠️ ${order.num || 'Order'}: ${blocker}`, 'warn', 6000);
       screens.renderShippingAnalysisHub();
@@ -139,8 +145,7 @@ async function batchVerifyLedgerAddresses() {
   const priorLabel = status?.innerHTML;
   if (status) { status.disabled = true; }
 
-  const touchedBooks = new Set();
-  let verified = 0;
+  const checked = [];
   let skipped = 0;
   let failed = 0;
   let undeliverable = 0;
@@ -152,24 +157,22 @@ async function batchVerifyLedgerAddresses() {
     // Sequential by design: the awaits are the rate limiter.
     const outcomes = await Promise.all(chunk.map(async ({ bookId, order }) => {
       try {
-        const outcome = await verifyOrderAddressRecord(token, order, { save: false });
-        return { ...outcome, bookId };
+        return { bookId, entry: order, ...await checkOrderAddress(token, order) };
       } catch (error) {
         console.warn(`Address verification failed for ${order.num}`, error);
-        return { failed: true, bookId };
+        return null;
       }
     }));
     outcomes.forEach(outcome => {
-      if (outcome.failed) { failed++; return; }
+      if (!outcome) { failed++; return; }
       if (outcome.skipped) { skipped++; return; }
-      verified++;
-      touchedBooks.add(outcome.bookId);
+      checked.push(outcome);
       if (!isDeliverable(outcome.result)) undeliverable++;
     });
   }
 
   try {
-    await Promise.all(Array.from(touchedBooks).map(bookId => saveState(bookId)));
+    await changeOrders(checked, 'Addresses checked', (sale, { verdict }) => { sale.addrVerify = verdict; });
   } catch (error) {
     console.error('Saving batch address verifications failed', error);
     showToast('Verified, but the results could not be saved. Please try again.', 'err');
@@ -178,7 +181,7 @@ async function batchVerifyLedgerAddresses() {
   if (status) { status.disabled = false; status.innerHTML = priorLabel ?? '⌖ Verify addresses'; }
 
   const notes = [
-    `Verified ${verified} address${verified === 1 ? '' : 'es'}`,
+    `Verified ${checked.length} address${checked.length === 1 ? '' : 'es'}`,
     undeliverable ? `${undeliverable} undeliverable` : '',
     skipped ? `${skipped} missing an address` : '',
     failed ? `${failed} failed` : '',
@@ -212,17 +215,17 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = 
   if (!accepted) return;
 
   const patch = orderAddressPatch(stored.corrections);
-  Object.assign(order, patch);
-  // The address now matches what Shippo recommended, so the verdict is re-pinned
-  // to it and the corrections are spent rather than offered again.
-  order.addrVerify = {
-    ...stored,
-    signature: addressSignature(ledgerOrderAddress(order)),
-    corrections: [],
-  };
-
   try {
-    await saveState(bookId);
+    await changeBook(bookId, 'Address corrected', () => {
+      Object.assign(order, patch);
+      // The address now matches what Shippo recommended, so the verdict is re-pinned
+      // to it and the corrections are spent rather than offered again.
+      order.addrVerify = {
+        ...stored,
+        signature: addressSignature(ledgerOrderAddress(order)),
+        corrections: [],
+      };
+    }).saved;
   } catch (error) {
     console.error('Saving corrected order address failed', error);
     showToast('Could not save the corrected address. Please try again.', 'err');

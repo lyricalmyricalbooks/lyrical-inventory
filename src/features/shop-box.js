@@ -14,7 +14,7 @@ import { boxCopies, boxLine, paceWords, planBoxes } from '../lib/shop-topup.js';
 import { shipToStore } from '../actions/consignment-moves.js';
 import { today } from '../lib/calendar-day.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 
@@ -126,7 +126,7 @@ function notThisTime() {
   const { box, all } = open;
   for (const { bookId, storeId } of box.books) {
     const st = (states[bookId]?.stores || []).find(x => String(x.id) === String(storeId));
-    if (st) { st.boxNotNow = box.sold; saveState(bookId); }
+    if (st) changeBook(bookId, 'No box this time', () => { st.boxNotNow = box.sold; });
   }
   finish(all, `No box for ${box.store} until they sell more`);
 }

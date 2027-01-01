@@ -6,7 +6,7 @@
 // and artist tiers shift by the FX gap, and nothing warns you. This dialog
 // stands in the way of that, and doubles as the repair tool for a book where it
 // already happened.
-import { BOOKS, activeBook, getBook, getState, states } from '../core/store.js';
+import { activeBook, getBook, getState } from '../core/store.js';
 import { pushAllToSheets } from './sheets-bridge.js';
 import {
   appendCurrencyLog, applyCurrencyChange, bookCurrencyCode, collectNativeAmounts, describePlan, detectCurrencyMismatch,
@@ -19,8 +19,7 @@ import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { renderAll, renderCurrent } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
-import { recomputeAfters } from '../core/recompute.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
@@ -248,10 +247,8 @@ export function applyCurrencyResult(result, book, state) {
 
 /** Rewrite one book's amounts in another currency, or mark them as already being in it, and save. */
 export async function restateBook(bookId, result) {
-  const book = BOOKS[bookId], s = states[bookId];
-  const applied = applyCurrencyResult(result, book, s);
-  recomputeAfters(s, book);
-  await saveState(bookId);
+  const { result: applied, saved } = changeBook(bookId, 'Book restated in another currency', (s, book) => applyCurrencyResult(result, book, s));
+  await saved;
   await saveCatalogWithDeletions();
   renderAll(); screens.updateDash(); renderCurrent();
   return applied;

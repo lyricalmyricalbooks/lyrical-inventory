@@ -33,7 +33,7 @@
   "TS2741": 1
  },
  "src/agent/invoice-actions.js": {
-  "TS2339": 6,
+  "TS2339": 5,
   "TS2741": 1
  },
  "src/agent/journal.js": {
@@ -162,7 +162,6 @@
  "src/features/bookshop-sales.js": {
   "TS2322": 1,
   "TS2339": 5,
-  "TS2345": 1,
   "TS2362": 2,
   "TS2363": 1,
   "TS2741": 1
@@ -234,9 +233,6 @@
  "src/features/parcel-size.js": {
   "TS2345": 1
  },
- "src/features/parcel-watch.js": {
-  "TS2339": 1
- },
  "src/features/payment-reminders.js": {
   "TS2353": 6
  },
@@ -294,7 +290,7 @@
   "TS2345": 1
  },
  "src/features/shipping-ledger.js": {
-  "TS2339": 5,
+  "TS2339": 3,
   "TS2698": 1
  },
  "src/features/shippo-labels.js": {

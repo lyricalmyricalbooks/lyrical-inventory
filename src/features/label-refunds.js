@@ -10,7 +10,7 @@ import { findPostageByKey, postageExpenseKey } from '../lib/postage-matching.js'
 import { on } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { findOrderAcrossBooks } from '../core/order-lookup.js';
@@ -29,9 +29,12 @@ async function recordLabelRefundRequest(expense, { status = 'REQUESTED', refundI
   expense.refundRequest = { id: refundId, status, at: new Date().toISOString() };
 
   const found = findOrderAcrossBooks(expense.shippingOrderNumber);
-  if (found && unshipOrderForRefund(found.entry, tracking || expense.trackingNumber || expense.trackingPin || '')) {
-    await saveState(found.bookId).catch(() => {});
-    screens.renderHist();
+  if (found) {
+    const { result, saved } = changeBook(found.bookId, 'Label refunded', () => ({
+      ok: unshipOrderForRefund(found.entry, tracking || expense.trackingNumber || expense.trackingPin || ''),
+    }));
+    await saved.catch(() => {});
+    if (result.ok) screens.renderHist();
   }
 
   if (isSettledRefund({ status }) && refundId) {

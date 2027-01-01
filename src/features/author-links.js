@@ -8,7 +8,7 @@ import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { fmt, roundCents, transferAmount } from '../lib/money.js';
 import { needsSettleUp } from '../lib/settle-up-view.js';
 import { isPublisherSession } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { getReconStripeKey } from '../core/stripe-memory.js';
 import { screens } from '../core/screens.js';
@@ -44,10 +44,10 @@ export async function mintArtistTransferPayLink(bookId, transferId, { quiet = fa
       metadata: { kind: 'artist_transfer', transfer_id: t.id, transfer_book: bookId, transfer_num: t.num || '' },
       afterPaidUrl: transferPaidReturnUrl([t.id]),
     });
-    t.payUrl = url;
-    t.payAmount = amt;
-    t.payLinkV = TRANSFER_LINK_VERSION;
-    saveState(bookId);
+    changeBook(bookId, 'Author pay link made', (now) => {
+      // Looked up again: Stripe took a moment, and the sale may have been settled or synced since.
+      Object.assign((now.artistTransfers || []).find(x => x.id === transferId) || {}, { payUrl: url, payAmount: amt, payLinkV: TRANSFER_LINK_VERSION });
+    });
     if (bookId === activeBook) screens.renderArtistTransfers();
     if (!quiet) showToast(`✓ Stripe link ready — the author's Send button now fills in ${fmt(amt, book.currency)}`);
     return url;
@@ -104,8 +104,9 @@ export async function mintArtistTransferBundleLink(bookId) {
       metadata: { kind: 'artist_transfer', transfer_ids: key, transfer_book: bookId },
       afterPaidUrl: transferPaidReturnUrl(due.map(t => t.id)),
     });
-    s.transferBundle = { key, ids: due.map(t => t.id), amount, url, v: TRANSFER_LINK_VERSION };
-    saveState(bookId);
+    changeBook(bookId, 'Author pay link made', (now) => {
+      now.transferBundle = { key, ids: due.map(t => t.id), amount, url, v: TRANSFER_LINK_VERSION };
+    });
     if (bookId === activeBook) screens.renderArtistTransfers();
     return url;
   } catch (e) {
@@ -155,8 +156,7 @@ async function mintArtistSettlementLink(bookId) {
       metadata: { kind: 'artist_transfer', settlement: '1', settlement_amount: String(amount), settlement_expenses: pricedExpensesTag(due.plan), transfer_book: bookId },
       afterPaidUrl: transferPaidReturnUrl([key]),
     });
-    s.settlementLink = { url, amount, key, v: TRANSFER_LINK_VERSION };
-    saveState(bookId);
+    changeBook(bookId, 'Author pay link made', (now) => { now.settlementLink = { url, amount, key, v: TRANSFER_LINK_VERSION }; });
     if (bookId === activeBook) { screens.renderArtistTransfers(); screens.renderProfitSharingBreakdown(bookId); }
     return url;
   } catch (e) {

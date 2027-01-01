@@ -3,7 +3,8 @@
 // the Apps Script sends, and the lazily fetched copy of that script for the
 // "Connect your Google Sheet" tab. Sending one row, and the list of rows still
 // waiting, is src/core/sheet-queue.js.
-import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
+import { bookInSyncWithCloud } from '../core/book-saves.js';
+import { changeBook } from '../actions/change-book.js';
 import { activeBook, BOOKS, getBook, states } from '../core/store.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -98,36 +99,32 @@ async function testSheets() {
 
 // Stamp a stable sheetsId on every existing record that lacks one so future
 // edits/voids can be matched against the corresponding sheet row.
-// Operates on the in-memory `states` object and persists each touched book.
 async function backfillSheetsIds() {
   let hist = 0, ledger = 0, transfers = 0;
-  const touched = new Set();
-  for (const bookId of Object.keys(states || {})) {
-    const s = states[bookId];
-    // A book that never loaded is a stand-in, not its data; the practice book
-    // never reaches the sheet.
-    if (!s || s._loadFailed || isTestBookId(bookId)) continue;
-    let dirty = false;
-    if (Array.isArray(s.hist)) {
-      for (const h of s.hist) if (!h.sheetsId) { h.sheetsId = makeEventId(); hist++; dirty = true; }
-    }
-    if (Array.isArray(s.ledger)) {
-      for (const e of s.ledger) if (!e.sheetsId) { e.sheetsId = makeEventId(); ledger++; dirty = true; }
-    }
+  const saves = [];
+  const addIds = (s) => {
+    const before = hist + ledger + transfers;
+    for (const h of s.hist || []) if (!h.sheetsId) { h.sheetsId = makeEventId(); hist++; }
+    for (const e of s.ledger || []) if (!e.sheetsId) { e.sheetsId = makeEventId(); ledger++; }
     // A held transfer is the same sheet row as its sale, so it takes the sale's
     // id. A fresh id of its own made receiving the transfer write the sale to
     // the sheet a second time.
-    if (Array.isArray(s.artistTransfers)) {
-      for (const t of s.artistTransfers) {
-        if (t.sheetsId) continue;
-        const sale = (s.hist || []).find(h => h.sheetsId && h.artistPending && h.num === t.num);
-        if (sale) { t.sheetsId = sale.sheetsId; transfers++; dirty = true; }
-      }
+    for (const t of s.artistTransfers || []) {
+      if (t.sheetsId) continue;
+      const sale = (s.hist || []).find(h => h.sheetsId && h.artistPending && h.num === t.num);
+      if (sale) { t.sheetsId = sale.sheetsId; transfers++; }
     }
-    if (dirty) touched.add(bookId);
+    return { ok: hist + ledger + transfers > before };
+  };
+  for (const bookId of Object.keys(states || {})) {
+    // A book that never loaded is a stand-in, not its data; the practice book
+    // never reaches the sheet.
+    if (!states[bookId] || states[bookId]._loadFailed || isTestBookId(bookId)) continue;
+    const { result, saved } = changeBook(bookId, 'Rows numbered for the Google Sheet', addIds);
+    if (result.ok) saves.push(saved);
   }
-  await Promise.all(Array.from(touched).map(bookId => saveState(bookId)));
-  return { hist, ledger, transfers, books: touched.size };
+  await Promise.all(saves);
+  return { hist, ledger, transfers, books: saves.length };
 }
 
 async function backfillAndResync() {

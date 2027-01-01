@@ -12,7 +12,7 @@ import { isShippoTestKey } from '../lib/website-link.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
-import { saveState } from '../core/book-saves.js';
+import { changeOrders } from '../actions/change-orders.js';
 
 // ── Following parcels to the door ─────────────────────────────────────────
 //
@@ -107,7 +107,7 @@ async function followShippedParcels({ force = false } = {}) {
       shippoCarrierFor: shippoReady ? shippoCarrierLookup() : null,
     });
     const isTest = !!TAX_CENTER.settings?.cpTestMode;
-    const touched = new Set();
+    const heard = [];
     const news = [];
     let answered = 0;
     let lastError = null;
@@ -128,16 +128,9 @@ async function followShippedParcels({ force = false } = {}) {
       }
       const entry = item.entry;
       const reading = readDelivery(result, { now, shippedDate: entry.shippedDate || entry.date });
-      entry.deliveryCheckedAt = new Date(now).toISOString();
-      touched.add(item.bookId);
+      heard.push({ bookId: item.bookId, entry, reading });
       if (!reading) continue;
-
-      const previous = entry.deliveryState || '';
-      entry.deliveryState = reading.state;
-      entry.deliveryStatus = reading.status;
-      if (reading.eventDate) entry.deliveryEventDate = reading.eventDate;
-      if (reading.state === 'delivered') entry.deliveredDate = reading.deliveredDate;
-      if (isDeliveryNews(previous, reading)) {
+      if (isDeliveryNews(entry.deliveryState || '', reading)) {
         news.push({
           state: reading.state,
           place: reading.place,
@@ -148,7 +141,14 @@ async function followShippedParcels({ force = false } = {}) {
     }
 
     // One save per book that changed, not one per parcel.
-    for (const bookId of touched) saveState(bookId);
+    changeOrders(heard, 'Parcels followed', (sale, { reading }) => {
+      sale.deliveryCheckedAt = new Date(now).toISOString();
+      if (!reading) return;
+      sale.deliveryState = reading.state;
+      sale.deliveryStatus = reading.status;
+      if (reading.eventDate) sale.deliveryEventDate = reading.eventDate;
+      if (reading.state === 'delivered') sale.deliveredDate = reading.deliveredDate;
+    });
     writeDeliveryWatchStamp(Date.now());
 
     if (todo.length && !answered && lastError) {

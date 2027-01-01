@@ -1,8 +1,7 @@
 // A sale whose author kept all the money: recording that the publisher's share has since come in.
-import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { syncToSheets } from '../core/sheet-queue.js';
+import { changeBook, sendRow } from '../actions/change-book.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
@@ -39,21 +38,22 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
     { okLabel: 'Record full transfer' }
   ))) return;
 
-  // Remove the kept-all payout — the artist no longer keeps the cash.
-  s.artistPayouts.splice(pIdx, 1);
-  // Refresh the note to reflect the forwarded transfer.
-  h.notes = (h.notes || '').replace(/\s*·?\s*Artist kept full amount \(publisher cut forgiven\)/, '').trim();
-  h.notes = (h.notes ? h.notes + ' · ' : '') + 'Full transfer received';
-  h.edited = true;
-
+  const { saved } = changeBook(bookId, 'Full transfer received', () => {
+    // Remove the kept-all payout — the artist no longer keeps the cash.
+    s.artistPayouts.splice(s.artistPayouts.indexOf(payout), 1);
+    // Refresh the note to reflect the forwarded transfer.
+    h.notes = (h.notes || '').replace(/\s*·?\s*Artist kept full amount \(publisher cut forgiven\)/, '').trim();
+    h.notes = (h.notes ? h.notes + ' · ' : '') + 'Full transfer received';
+    h.edited = true;
+  });
   if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
-  await saveState(bookId);
+  await saved;
 
   if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
     const totalNative = h.qty * h.price;
     const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
-    syncToSheets({
+    sendRow({
       type: 'order', book: book.title, date: h.date, num: h.num, chan: h.chan,
       qty: h.qty, price: h.price, total: totalNative, stockAfter: h.after,
       notes: (h.notes || '') + ' [FULL TRANSFER RECEIVED AFTER KEEP-ALL]',
