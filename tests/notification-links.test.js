@@ -79,4 +79,19 @@ describe('links that land on the exact place', () => {
     await waitFor(() => expect(document.activeElement?.id).toBe('nb-isbn'));
     expect($('add-book-modal-title').textContent).toContain('Harbour Lights');
   });
+
+  it('"Add payment link" opens the Stripe link box, and filling it in clears the to-do', async () => {
+    const item = () => $('todo-groups').querySelector('[data-signal="catalogue-paylink:harbour"]');
+    app.window.switchTab('todo');
+    const authorPaysAt = app.main.BOOKS.harbour.paymentLink;
+    item().querySelector('[data-fix="edit-book"]').click();
+    await waitFor(() => expect(document.activeElement?.id).toBe('nb-paylink'));
+    expect(document.activeElement.closest('[id^="book-panel-"]').style.display).not.toBe('none');
+    /** @type {HTMLInputElement} */ (document.activeElement).value = 'https://buy.stripe.com/harbour';
+    await app.window.saveBookFromModal();
+    expect(app.main.BOOKS.harbour.stripeLink).toBe('https://buy.stripe.com/harbour');
+    expect(app.main.BOOKS.harbour.paymentLink || 'https://paypal.me/lyricalmyricalbooks').toBe(authorPaysAt || 'https://paypal.me/lyricalmyricalbooks');
+    app.window.switchTab('todo');
+    await waitFor(() => expect(item()).toBeNull());
+  });
 });
