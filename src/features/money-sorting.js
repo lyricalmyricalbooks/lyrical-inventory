@@ -10,6 +10,7 @@ import { autoDoneLine, offerHtml } from './money-auto.js';
 import { M, bankReady, clearPicks, say } from './money-state.js';
 import { act, bookCoverHtml, booksFirst, btn, cardHtml, esc, longDate, many, money, monthName, paperHtml, row, shortDate, square, titleOf } from './money-parts.js';
 import { _reconRecordPicks } from './payments-list.js';
+import { flags } from './payments-cards.js';
 import { _reconDefaultQty, _reconIsPickable, _reconSuggestion, paymentPiles } from './payments-piles.js';
 import { openMoney } from './money-nav.js';
 import { receipts } from './receipts-door.js';
@@ -133,7 +134,7 @@ const KIND = { charge: ['bank', 'sky'], deposit: ['bank', 'sky'], payment: ['pay
 function shortAsk(/** @type {any} */ x) {
   if (x.kind === 'charge') return x.line.maybe ? 'A cost you already have?' : x.line.bill ? `Your ${x.line.bill.name} bill?` : x.review ? 'Its receipt came by email' : x.line.guess === 'business' && x.line.guessCat ? `${x.line.guessCat}?` : 'What was it for?';
   if (x.kind === 'deposit') return x.line.maybe ? `${x.line.maybe.label}?` : 'Where did it come from?';
-  return { payment: 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?' }[/** @type {'payment'} */ (x.kind)];
+  return { payment: x.pay?.p.disputed ? 'Disputed. Which book?' : x.pay?.p.refunded ? 'Part refunded. Which book?' : 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?' }[/** @type {'payment'} */ (x.kind)];
 }
 const listRow = (/** @type {any} */ x) => row({ pic: square(...(/** @type {[string, string]} */ (KIND[/** @type {'charge'} */ (x.kind)]))), name: x.name || 'No name on it', line: shortAsk(x), end: x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${money(x.amount, x.currency)}` : '', does: act('front', x.id) });
 
@@ -167,7 +168,7 @@ function firstTile() {
 /** The thing in front, with its one question. @param {any[]} all */
 function leadTile(all) {
   const x = all[0];
-  return x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b>${esc(x.name || 'No name on it')}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="mp-small">1 of ${all.length}</span></div>${askBody(x)}</section>` : firstTile();
+  return x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b>${esc(x.name || 'No name on it')}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="sp-flags">${x.kind === 'payment' ? flags(x.pay.p) : ''}<span class="mp-small">1 of ${all.length}</span></span></div>${askBody(x)}</section>` : firstTile();
 }
 /** The first question for the phone's Money tab, and the next few. */
 export function frontOfSorting() {
@@ -208,7 +209,8 @@ async function fileCharge(/** @type {any} */ x, /** @type {string} */ cat, /** @
   const takeOff = x.review && !found ? await receipts.call('putReceiptOnCost', x.review.draft, { bookId, bankLine: id }).catch(() => null) : null;
   say(`Filed as ${where}${found || takeOff ? ', with its receipt' : x.review ? '. Its receipt couldn’t be added yet, so it still waits here' : ''}.`, async () => {
     if (found) await h.undo(foundMark);
-    if (takeOff) await takeOff();
+    const why = takeOff ? await takeOff() : '';
+    if (why) return why;
     return h.undo(undoFile);
   });
 }

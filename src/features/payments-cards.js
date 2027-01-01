@@ -68,7 +68,7 @@ function _reconHowLabel(p, why, bookId) {
 }
 
 const notSale = (/** @type {string} */ id) => `<button type="button" class="btn" data-action="recon.notSale" data-id="${id}" title="A donation, a test charge or anything else that isn’t a copy sold">Not a book sale</button>`;
-const flags = (/** @type {any} */ p) => (p.disputed ? '<span class="sp-pill is-red">Disputed</span>' : '') + (p.refunded ? '<span class="sp-pill is-gray">Part refunded</span>' : '');
+export const flags = (/** @type {any} */ p) => (p.disputed ? '<span class="sp-pill is-red">Disputed</span>' : '') + (p.refunded ? '<span class="sp-pill is-gray">Part refunded</span>' : '');
 
 /** What to do about one payment: pick its book, or open the invoice or order it belongs to. @param {any} p @param {any} c */
 function answerHtml(p, c) {

@@ -107,6 +107,15 @@ function stripeSaleRulesSince() {
   return storageSet(STRIPE_SALE_RULES_SINCE_KEY, String(now)) ? now : Number.POSITIVE_INFINITY;
 }
 
+/** Which of these would record themselves by what was picked before, for the offer. Only what needs no exchange rate is counted. @param {any[]} payments */
+export function placedBeforeReady(payments) {
+  const autoSince = Math.max(stripeSaleAutoSince(), stripeSaleRulesSince()), reopened = getReconMemory().reopened || {};
+  return payments.filter((p) => {
+    const c = classifyStripePayment(p), book = !c.bookId && c.kind === 'direct' && !reopened[p.id] ? BOOKS[sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], p)] : null;
+    return !!book && stripeSalePlan(p, { classification: { ...c, bookId: book.id }, book, bookCurrency: normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD'), likelyLogged: _reconLikelyAlreadyLogged(p, { near: true, bookIds: [book.id] }), autoSince }).action === 'record';
+  });
+}
+
 function readRaisedStripeSales() {
   return readStoredList(STRIPE_SALE_RAISED_KEY);
 }
@@ -124,7 +133,10 @@ function noteRaisedStripeSale(chargeId) {
  * @returns {Promise<Record<string, any> | null>}
  */
 async function autoRecordStripeSale(payment, rawClassification, { raise = true } = {}) {
-  if (!stripeSaleAutoEnabled()) return null;
+  // Two switches: sales through a book's own link, and ones placed by hand before. Each does only its own.
+  const byLink = stripeSaleAutoEnabled(), byPick = placedBeforeState() === 'on';
+  const allowed = () => (rawClassification.bookId || lines.length ? stripeSaleAutoEnabled() : placedBeforeState() === 'on');
+  if (!byLink && !byPick) return null;
   // She undid this sale from the Payments list: it waits for her to pick the
   // right book, and is never recorded again by itself.
   if (getReconMemory().reopened?.[payment.id]) return null;
@@ -133,13 +145,14 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
   // as good as the tag a QR-code payment carries.
   const lines = !rawClassification.bookId && payment.cardPresent
     ? booksInDescription(payment.description, BOOKS) : [];
+  if (!byLink && (rawClassification.bookId || lines.length)) return null;
   // Several books, or a count written in: the description has to add up to
   // the money, and each book becomes its own ledger row.
   if (lines.length > 1 || (lines.length === 1 && lines[0].stated)) {
     return recordReaderSplitSale(payment, lines);
   }
   const describedId = lines.length === 1 ? lines[0].bookId
-    : !rawClassification.bookId && rawClassification.kind === 'direct' && placedBeforeState() === 'on' ? sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], payment) : '';
+    : !rawClassification.bookId && rawClassification.kind === 'direct' && byPick ? sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], payment) : '';
   const classification = describedId ? { ...rawClassification, bookId: describedId } : rawClassification;
   const book = classification.bookId ? BOOKS[classification.bookId] : null;
   const options = {
@@ -157,7 +170,7 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
   if (plan.action === 'review' && plan.reason === 'currency') {
     conversion = await resolveStripeRate(payment, options.bookCurrency);
     // A publisher may have recorded this payment while the rate was loading.
-    if (!stripeSaleAutoEnabled() || _reconRecordedChargeIds().has(payment.id)) return null;
+    if (!allowed() || _reconRecordedChargeIds().has(payment.id)) return null;
     if (classifyStripePayment(payment).kind !== 'direct') return null;
     const currentBook = BOOKS[classification.bookId];
     if (!currentBook || normalizeCurrencyCode(getBookCurrencyCode(currentBook), 'CAD') !== options.bookCurrency) return null;
@@ -207,7 +220,7 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
 const RECON_AUTO_BUDGET_MS = 15000;
 
 async function recordReadyStripeSales(payments, { budgetMs = RECON_AUTO_BUDGET_MS } = {}) {
-  if (!window.IS_PUBLISHER || isAuthor() || !stripeSaleAutoEnabled()) return [];
+  if (!window.IS_PUBLISHER || isAuthor() || !(stripeSaleAutoEnabled() || placedBeforeState() === 'on')) return [];
   const stopAt = Date.now() + budgetMs;
   const recorded = [];
   for (const payment of payments || []) {

@@ -5,7 +5,7 @@ import { isAuthor } from '../core/session.js';
 import { states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
-import { jobDealtWith, mayFileItself } from '../lib/money-jobs.js';
+import { jobDealtWith, mayBeInBooks, mayFileItself } from '../lib/money-jobs.js';
 import { dismissalKey } from '../lib/receipt-dismissals.js';
 import { isReadyToFile } from '../lib/receipt-ready.js';
 import { vendorFilingHabit, vendorHabitIndex } from '../lib/receipt-scan-checks.js';
@@ -20,10 +20,13 @@ const refOf = (/** @type {any} */ d) => d.ref || d.msgId || '';
 export function receiptsThatFile(jobs) {
   const { rows } = reviewQueueSnapshot(), log = jobs.log(), limit = jobs.limit();
   /** @type {any[] | null} */
-  let index = null;
+  let index = null, costs = null;
+  const waiting = [...rows.values()].filter((r) => r.item.kind === 'receipt' && r.draft).map((r) => r.draft);
   return [...rows.values()].filter(({ item, draft }) => {
     if (item.kind !== 'receipt' || !draft || !isReadyToFile(draft) || jobDealtWith(log, 'file', dismissalKey(draft))) return false;
-    index ||= vendorHabitIndex(allCanonicalExpenses({ taxCenter: TAX_CENTER, states }));
+    costs ||= allCanonicalExpenses({ taxCenter: TAX_CENTER, states });
+    index ||= vendorHabitIndex(costs);
+    if (mayBeInBooks(draft, costs, waiting.filter((d) => d !== draft))) return false;
     const fx = datedCadRate(draft.currency || 'CAD', draft.date, _fxRateCache);
     return !fx.missing && mayFileItself(item, draft, vendorFilingHabit(draft.vendor, index), limit / (fx.rate || 1));
   }).map(({ draft }) => draft);
@@ -62,7 +65,7 @@ export async function undoFiledReceipt(jobs, key) {
   if (!a?.undo) return 'That one was already taken back.';
   const why = whyReceiptStays(a.undo);
   if (why) return why === 'since' ? 'You changed that cost since, so it was left as it is.' : 'That cost isn’t on this device yet. Let the app sync and try again.';
-  await takeReceiptBack(a.undo);
+  const saved = await takeReceiptBack(a.undo);
   await jobs.forget(key);
-  return '';
+  return saved ? '' : 'Taken back on this device, but not saved yet. Check your connection.';
 }

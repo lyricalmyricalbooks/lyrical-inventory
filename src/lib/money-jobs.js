@@ -1,6 +1,9 @@
 // The jobs the Money page can do on its own. Each one is off until the owner says yes to it once, every thing it does is
 // written down with what an Undo needs, and something undone is never done again. Pure: the work itself is in
 // features/bank-check-jobs.js, features/receipt-jobs.js and features/stripe-auto-sales.js.
+import { toCents } from './cents.js';
+import { daysBetween } from './fair-plan.js';
+import { sameShop } from './money-sort.js';
 
 /** @typedef {'receipts' | 'file' | 'aside' | 'sales'} Job */
 
@@ -38,6 +41,18 @@ export const jobToOffer = (prefs, could) => JOBS.find((j) => jobState(prefs, j.i
 const KEEP = 60;
 /** The finished entries past the newest KEEP, which can lose what their Undo needed. @param {Record<string, any>} log @returns {string[]} */
 export const jobsToForget = (log) => jobsDone(log).slice(KEEP).map((j) => j.key);
+
+const shopOf = (/** @type {any} */ e) => String(e.vendor || e.desc || e.description || '');
+/**
+ * Whether only the owner can say if this receipt is a new cost of the press: the same money went to the same shop within a
+ * week (a bank charge already filed, an order and then its receipt, another one waiting), or that shop's costs are a book's.
+ * @param {any} draft @param {any[]} costs every cost, the press's and the books' @param {any[]} waiting the other receipts that wait
+ */
+export function mayBeInBooks(draft, costs, waiting) {
+  const cents = toCents(Number(draft.amount) || 0), code = (/** @type {any} */ x) => String(x.currency || 'CAD').toUpperCase();
+  const near = (/** @type {any} */ e) => toCents(Number(e.amount) || 0) === cents && code(e) === code(draft) && e.date && Math.abs(daysBetween(e.date, draft.date)) <= 7;
+  return costs.some((e) => sameShop(shopOf(e), draft.vendor) && (e._bookId || near(e))) || waiting.some((d) => near(d) && sameShop(shopOf(d), draft.vendor));
+}
 
 /**
  * Whether a receipt may file itself: complete, from a shop filed the same way at least three times, under the limit, and with

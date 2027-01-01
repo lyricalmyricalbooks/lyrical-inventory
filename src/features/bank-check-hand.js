@@ -11,7 +11,7 @@ import { bankDesk } from './bank-check-helper.js';
 import { bankJobsDone, bankJobState, couldDo, inMonth, noteJob, setBankJob, undoBankJob } from './bank-check-jobs.js';
 import { doneByItself, monthPlan, openMonth } from './bank-check-month.js';
 import { askAbove, computeDeposits, readyItems } from './bank-check-sorting.js';
-import { bank, lineById, save, unticked, withEveryDate } from './bank-check-state.js';
+import { bank, lineById, save, setLink, unticked, withEveryDate } from './bank-check-state.js';
 
 const NOWHERE = { closest: () => null };
 const press = async (/** @type {any[]} */ clicks, /** @type {Record<string, string>} */ ds) => {
@@ -50,6 +50,13 @@ export const bankHand = {
     bankDesk.restore(kept.snapshot);
     await bankDesk.commit();
     return 'That line couldn’t be filed that way. Open it in Bank check.';
+  },
+
+  /** These costs are gone: a charge that was matched to one is filed by itself again. @param {string[]} costIds */
+  async unlink(costIds) {
+    const lines = Object.entries(bank.data.links).filter(([, cost]) => costIds.includes(String(cost))).map(([id]) => id);
+    for (const id of lines) setLink(id, undefined);
+    if (lines.length) await commit();
   },
 
   /** The emailed receipt that fits a cost just filed goes on it. @param {string} month @param {string} id @returns {Promise<boolean>} */

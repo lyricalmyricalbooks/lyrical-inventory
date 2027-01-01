@@ -24,14 +24,20 @@ export const ANSWER_CHANGES = [
 
 export const ANSWER_CLICKS = [
   // Legacy Bank Check actions (preserved 100%)
-  [(ds) => ds.bankConfirm, async (ds) => { setLink(ds.bankConfirm, ds.expense); bank.message = ''; bank.offer = null; await commit(); }],
+  [(ds) => ds.bankConfirm, async (ds) => { if (checkPeriodLock(ds.bankConfirm)) return; recordUndoSnapshot([ds.bankConfirm], lineById(ds.bankConfirm)?.description || 'charge'); setLink(ds.bankConfirm, ds.expense); bank.message = 'Matched, so it is counted once.'; bank.offer = null; await commit(); }],
   [(ds) => ds.bankReject, async (ds, target) => {
+    if (checkPeriodLock(ds.bankReject)) return;
     const wasBill = !!target.closest('.bank-bill');
+    recordUndoSnapshot([ds.bankReject], lineById(ds.bankReject)?.description || 'charge');
     setLink(ds.bankReject, 'nomatch');
     bank.message = wasBill ? 'That subscription is no longer offered for this charge. It is back in Needs an answer.' : 'That receipt is no longer offered for this charge. It is back in Needs an answer.';
     bank.offer = null; await commit();
   }],
-  [(ds) => ds.bankBill, async (ds) => { if (answerBill(ds.bankBill, ds.sub)) await commit(); }],
+  [(ds) => ds.bankBill, async (ds) => {
+    recordUndoSnapshot([ds.bankBill], lineById(ds.bankBill)?.description || 'charge');
+    if (answerBill(ds.bankBill, ds.sub)) await commit();
+    else bank.undoEntry = null;
+  }],
   [(ds) => ds.bankMakeSub, async (ds) => { await makeSubscription(ds.bankMakeSub); }],
   [(ds) => ds.bankOpenSub, (ds) => { bank.deps.openSubscription?.(ds.bankOpenSub); }],
   [(ds) => ds.bankUndo, async (ds) => { setLink(ds.bankUndo, undefined); bank.message = ''; bank.offer = null; await commit(); }],

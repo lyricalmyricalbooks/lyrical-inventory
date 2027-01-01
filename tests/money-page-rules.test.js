@@ -2,7 +2,7 @@
 // that no job acts before a yes.
 import { describe, expect, it } from 'vitest';
 import { costsWithoutReceipt, payNext, saleTracks, spentIn, sumsOf, whoOwes } from '../src/lib/money-figures.js';
-import { jobKey, jobOn, jobsDone, jobState, jobToOffer, mayFileItself } from '../src/lib/money-jobs.js';
+import { jobKey, jobOn, jobsDone, jobState, jobToOffer, mayBeInBooks, mayFileItself } from '../src/lib/money-jobs.js';
 import { questionFor, receiptsForCharges, sameShop, toSort } from '../src/lib/money-sort.js';
 
 const line = (id, over = {}) => ({ id, out: true, place: 'waiting', as: '', guess: '', guessCat: '', bill: null, maybe: null, locked: false, date: '2026-12-10', name: 'CLOUD ATTIC 4412', amount: 12, currency: 'CAD', ...over });
@@ -103,4 +103,18 @@ describe('the jobs', () => {
     expect(mayFileItself(item, draft, habit, 11.99)).toBe(false);
     expect(mayFileItself(item, { ...draft, amountUnknown: true }, habit, 50)).toBe(false);
   });
+});
+
+describe('a receipt that may be in the books already waits for the owner', () => {
+  const draft = { vendor: 'Ink House', amount: 41.2, currency: 'CAD', date: '2026-12-10' };
+  const cost = (over) => ({ vendor: 'Ink House', amount: 41.2, currency: 'CAD', date: '2026-12-08', ...over });
+  it.each([
+    ['the same bill two days apart', [cost()], [], true],
+    ['typed by hand, with no shop of its own', [cost({ vendor: '', desc: 'Ink house paper' })], [], true],
+    ['last month’s bill', [cost({ date: '2026-11-10' })], [], false],
+    ['another amount', [cost({ amount: 41.21 })], [], false],
+    ['a shop whose costs are a book’s', [cost({ amount: 9, date: '2026-01-01', _bookId: 'bk' })], [], true],
+    ['an order and then its receipt, both waiting', [], [cost()], true],
+    ['nothing like it', [], [], false],
+  ])('%s', (_, costs, waiting, held) => expect(mayBeInBooks(draft, costs, waiting)).toBe(held));
 });

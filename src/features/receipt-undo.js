@@ -2,7 +2,7 @@
 // press (receipt-jobs.js) and by the assistant's change cards (src/agent/change-bank-saves.js).
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { dismissalKey } from '../lib/receipt-dismissals.js';
-import { copyOfReceipt, fileReviewedReceipts, returnReviewedReceipt } from './receipt-review.js';
+import { copyOfReceipt, fileReviewedReceipts, openBankHand, returnReviewedReceipt } from './receipt-review.js';
 
 const plain = (/** @type {any} */ v) => JSON.parse(JSON.stringify(v ?? null));
 const same = (/** @type {any} */ a, /** @type {any} */ b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
@@ -51,5 +51,8 @@ export async function takeReceiptBack(l) {
   for (const { id, was } of l.plans || []) reset(plans().find((x) => String(x.id) === String(id)), was);
   const saved = l.rows?.length ? await saveTaxCenter() : true;
   returnReviewedReceipt(l.receipt, l.files);
+  // A bank charge that had settled on this cost stands on its own again, so it is never left with no cost at all.
+  const gone = (l.rows || []).filter((/** @type {any} */ r) => !r.was).map((/** @type {any} */ r) => String(r.id));
+  if (gone.length) await (await openBankHand())?.unlink(gone);
   return saved !== false;
 }

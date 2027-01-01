@@ -6,7 +6,7 @@ import { yesWords } from '../lib/bank-month-view.js';
 import { missingReceipts, monthsOfLines } from '../lib/bank-month.js';
 import { prettyShop } from '../lib/bank-names.js';
 import { jobDealtWith, jobKey, jobOn, jobPref, jobState, jobsDone, jobsToForget } from '../lib/money-jobs.js';
-import { commit } from './bank-check-answers.js';
+import { checkPeriodLock, commit } from './bank-check-answers.js';
 import { booksReady, costOf, didNow, foundFor, monthPlan } from './bank-check-month.js';
 import { sorted } from './bank-check-sorting.js';
 import { audit, bank, lineById, save, withEveryDate } from './bank-check-state.js';
@@ -30,7 +30,7 @@ function receiptsThatFit() {
 /** The lines it is sure are personal, a refund, interest or a move between accounts. */
 function linesToSetAside() {
   const seen = new Set();
-  return monthsOfLines(bank.data.lines).flatMap((month) => inMonth(month, () => monthPlan().tell.sure))
+  return monthsOfLines(bank.data.lines).flatMap((month) => inMonth(month, () => { const plan = monthPlan(); return [...plan.yes, ...plan.tell.sure]; }))
     .filter((y) => ['charge', 'refund', 'hint'].includes(y.kind) && !(y.kind === 'charge' && y.item.suggest.as === 'business')
       && !jobDealtWith(bank.data.auto, 'aside', y.id) && !seen.has(y.id) && seen.add(y.id));
 }
@@ -51,7 +51,7 @@ async function putReceiptsOn() {
     const where = costOf(row);
     const refs = await bank.deps.addFoundReceipt(found.id, where).catch(() => null);
     if (!refs) continue;
-    noteJob('receipts', row.id, { name: row.name, what: 'Receipt added', why: `From ${found.vendor}`, sum: Number(row.line.amount), currency: row.line.currency, line: row.id, found: { id: found.id, where, refs } });
+    noteJob('receipts', row.id, { name: row.name, what: 'Receipt added', why: `From ${found.vendor}`, sum: Number(row.line.amount), currency: row.line.currency, line: row.id, found: { id: found.id, where, refs, email: bank.deps.foundReceiptEmail?.(found.id) || null } });
     done++;
   }
   return done;
@@ -107,11 +107,12 @@ export async function undoBankJob(key) {
   if (!a || a.undone || a.past) return 'That one was already taken back.';
   const at = Date.now(), id = a.line;
   if (a.job === 'receipts') {
-    if (!(await Promise.resolve(bank.deps.dropFoundReceipt?.(a.found.id, a.found.where, a.found.refs)).catch(() => false))) return 'Could not take the receipt off that cost. Try again when you are connected.';
+    if (!(await Promise.resolve(bank.deps.dropFoundReceipt?.(a.found.id, a.found.where, a.found.refs, a.found.email)).catch(() => false))) return 'Could not take the receipt off that cost. Try again when you are connected.';
     bank.data.noReceipt[id] = { ...bank.data.noReceipt[id], not: [...(bank.data.noReceipt[id]?.not || []), a.found.id].slice(-20), at };
   } else {
     const line = lineById(id);
     if (!line) return 'That bank line isn’t here any more.';
+    if (checkPeriodLock(id)) return bank.message;
     const stands = a.kind === 'refund' ? bank.data.refunds[a.charge]?.by === id : (didNow()[id] || '') === a.code;
     if (!stands) return 'You changed this one since, so it was left as it is.';
     if (isMoneyInLine(line)) bank.data.depositAnswers[id] = { value: '', at };

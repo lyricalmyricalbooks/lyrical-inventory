@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+// The Money page's jobs at work on a real bank check: nothing before a yes, what each one does after it, and an Undo that
+// leaves the books as they were.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { localDayPlus } from '../src/lib/calendar-day.js';
+
+const KEY = 'lyrical-bank-check-v1:u1';
+const L = (id, date, description, amount) => ({ id, date, description, amount, currency: 'CAD', source: 'bank:TD', account: 'TD Chequing ••1' });
+const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 0)); };
+const kept = () => JSON.parse(localStorage.getItem(KEY));
+const on = (id) => ({ [`jobs_${id}`]: { choice: 'on', at: 1 } });
+const personal = Object.fromEntries(['p1', 'p2', 'p3'].map((id) => [id, { as: 'personal', at: 1 }]));
+const LINES = [
+  ...[150, 120, 90].map((n, i) => L(`p${i + 1}`, localDayPlus(-n), 'GREEN GROCER', 20 + i)), L('food', localDayPlus(-20), 'GREEN GROCER', 41.2),
+  L('ink', localDayPlus(-15), 'INK HOUSE', 58.1), L('odd', localDayPlus(-10), 'ODD PLACE', 12),
+];
+
+let deps, costs, hand, saved;
+async function open(data = {}) {
+  vi.resetModules();
+  localStorage.clear();
+  localStorage.setItem(KEY, JSON.stringify({ lines: LINES, links: {}, answers: { ...personal, ink: { as: 'business', cat: 'Printing', at: 1 } }, who: {}, rules: [], cursors: {}, prefs: { auto: { startedOn: '2026-01-01', choice: 'off', at: 1 } }, ...data }));
+  const { bankHand, mountBankCheck } = await import('../src/features/bank-check.js');
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  await mountBankCheck(host, deps);
+  await settle();
+  hand = bankHand;
+}
+const withJob = (id) => open({ prefs: { auto: { startedOn: '2026-01-01', choice: 'off', at: 1 }, ...on(id) } });
+const lineOf = (id) => hand.lines().find((l) => l.id === id);
+
+beforeEach(() => {
+  costs = []; saved = [];
+  let next = 1;
+  deps = {
+    publisher: () => true, user: () => ({ uid: 'u1' }), service: () => '', ruleCategory: () => '', habitCategory: () => '',
+    expenses: () => costs, bookCosts: () => [], categories: ['Printing', 'Other'], ledgerReady: () => true, saveLedger: vi.fn(async () => true),
+    fileBankExpense: async (row) => { const e = { id: next++, ...row }; costs.push(e); return e; },
+    removeBankExpense: (line, id) => { costs = costs.filter((e) => e.bankLine !== line ); return true; },
+    fileBankIncome: vi.fn(), removeBankIncome: vi.fn(), restoreFoundReceipts: vi.fn(async () => {}),
+    foundReceiptsFor: (rows, no) => new Map(rows.filter((r) => r.id === 'ink' && !no(r.id).includes('d1')).map((r) => [r.id, { id: 'd1', vendor: 'Ink House', amount: 58.1, currency: 'CAD', date: r.line.date, url: '' }])),
+    foundReceiptEmail: () => ({ emailMsgId: 'm1' }),
+    addFoundReceipt: vi.fn(async () => ['local:r.pdf']), dropFoundReceipt: vi.fn(async (...args) => { saved.push(args); return true; }),
+    bankEnterpriseData: () => ({ books: {}, states: {}, baseCurrency: 'CAD', businessIncome: [], taxCategories: ['Other'] }),
+  };
+});
+
+describe('setting aside what isn’t business', () => {
+  it('does nothing before a yes, and says what it could do', async () => {
+    await open();
+    expect(lineOf('food').place).toBe('waiting');
+    expect(hand.jobs.could().aside).toBe(1);
+    expect(deps.addFoundReceipt).not.toHaveBeenCalled();
+  });
+  it('works with everyday bank costs switched off, touches nothing else, and never repeats what was undone', async () => {
+    await withJob('aside');
+    expect(lineOf('food')).toMatchObject({ place: 'aside', as: 'personal' });
+    expect(lineOf('odd').place).toBe('waiting');
+    expect(costs.map((c) => c.bankLine)).toEqual(['ink']);
+    const [did] = hand.jobs.done();
+    expect(await hand.jobs.undo(did.key)).toBe('');
+    expect(lineOf('food').place).toBe('waiting');
+    await hand.jobs.set('aside', 'on');
+    expect(lineOf('food').place).toBe('waiting');
+  });
+  it('leaves a line alone when its month was locked since', async () => {
+    await withJob('aside');
+    const { bank } = await import('../src/features/bank-check-state.js');
+    const { reconciledLineMap } = await import('../src/lib/bank-reconcile.js');
+    bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['food'] } };
+    expect(reconciledLineMap(bank.data.reconciliations).has('food')).toBe(true);
+    expect(await hand.jobs.undo(hand.jobs.done()[0].key)).toContain('Locked');
+    expect(lineOf('food').place).toBe('aside');
+  });
+});
+
+it('puts a receipt on its cost, and another device can take it off again', async () => {
+  await withJob('receipts');
+  expect(deps.addFoundReceipt).toHaveBeenCalledTimes(1);
+  const [did] = hand.jobs.done();
+  expect(did).toMatchObject({ job: 'receipts', name: expect.stringMatching(/ink house/i) });
+  expect(await hand.jobs.undo(did.key)).toBe('');
+  expect(saved[0]).toEqual(['d1', expect.anything(), ['local:r.pdf'], { emailMsgId: 'm1' }]);
+  await hand.jobs.set('receipts', 'on');
+  expect(deps.addFoundReceipt).toHaveBeenCalledTimes(1);
+});
+
+it('files a bank charge again when the receipt that stood for it is taken back', async () => {
+  await open();
+  costs = [{ id: 'R', vendor: 'Ink House', amount: 58.1, currency: 'CAD', date: localDayPlus(-15), ref: 'receipt-email:m1' }];
+  const { bank } = await import('../src/features/bank-check-state.js');
+  bank.data.links.ink = 'R';
+  costs = [];
+  await hand.unlink(['R']);
+  expect(costs.map((c) => [c.bankLine, c.amount])).toEqual([['ink', 58.1]]);
+  expect(kept().links.ink).not.toBe('R');
+});
+
+it('can take back a match, and “not that one”', async () => {
+  costs = [{ id: 'C', desc: 'Odd Place tape', amount: 12, currency: 'CAD', date: localDayPlus(-9) }];
+  await open();
+  const before = lineOf('odd').place;
+  expect(await hand.press({ bankConfirm: 'odd', expense: 'C' })).toContain('counted once');
+  expect(lineOf('odd').place).toBe('done');
+  await hand.undo(hand.undoMark());
+  expect(lineOf('odd').place).toBe(before);
+  await hand.press({ bankReject: 'odd' });
+  await hand.undo(hand.undoMark());
+  expect(lineOf('odd').place).toBe(before);
+});

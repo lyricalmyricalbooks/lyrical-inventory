@@ -83,7 +83,8 @@ function _tcRenderReceiptStorage() {
   if (countBadge) countBadge.textContent = String(_tcAllReceiptItems().length);
 
   const items = _tcAllReceiptItems();
-  window._tcGalleryRenderedItems = items;
+  // While every receipt is open, the slips on screen carry places in that list, not in this one.
+  if (!$('tc-gallery-grid')?.checkVisibility?.()) window._tcGalleryRenderedItems = items;
   const dismissed = getDismissedReceiptNotices();
   const fromGmail = backfillableGmailExpenses(TAX_CENTER.businessExpenses || []).length;
   if (resetBtn) resetBtn.style.display = (dismissed.missing || dismissed.shippo) ? '' : 'none';

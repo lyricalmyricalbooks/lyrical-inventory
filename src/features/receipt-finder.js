@@ -8,7 +8,7 @@ import { toggleConnection } from './receipt-finder-setup.js';
 import { active, emptyState, finder, resetRemovals, store } from './receipt-finder-state.js';
 import { finderPage, markPeriod, render } from './receipt-finder-view.js';
 
-export { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, resumeReceiptImports } from './receipt-finder-file.js';
+export { addFoundReceipt, dropFoundReceipt, foundReceiptEmail, foundReceiptsFor, resumeReceiptImports } from './receipt-finder-file.js';
 
 export async function startReceiptFinder(dependencies) {
   finder.deps = dependencies;

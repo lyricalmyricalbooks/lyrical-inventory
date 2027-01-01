@@ -3,7 +3,7 @@
 // What a payment is, and writing its sale, is in stripe-payments.js.
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { voidSale } from '../actions/sales-ledger.js';
-import { recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
+import { placedBeforeState, recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 import { _stripeFmtMoney } from './stripe-fees.js';
 import {
   _reconAlreadyRecorded, _reconApplyPaymentToBook, _reconChargeOfRow, _reconFillSaleFees, _reconLiveChargeIds, _reconLoggedPayments,
@@ -46,7 +46,7 @@ async function reconcileSync() {
     _reconSession = { logged: 0, dismissed: 0 };
     _reconConfirmedNow.clear();
     const krow = document.getElementById('recon-keyrow'); if (krow) delete krow.dataset.editing;
-    if (statusEl && stripeSaleAutoEnabled()) statusEl.textContent = 'Recording the sales that are ready…';
+    if (statusEl && (stripeSaleAutoEnabled() || placedBeforeState() === 'on')) statusEl.textContent = 'Recording the sales that are ready…';
     const auto = await recordReadyStripeSales(payments);
     _reconSession.logged += auto.length;
     const autoNote = !auto.length ? ''

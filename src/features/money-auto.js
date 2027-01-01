@@ -1,18 +1,16 @@
 // What the app does on its own: a switch for each job, one offer at a time for a job nobody has said yes or no to, and
 // everything it did with an Undo beside it. The jobs are in bank-check-jobs.js, receipt-jobs.js and stripe-auto-sales.js.
-import { TAX_CENTER } from '../core/tax-book.js';
 import { JOBS, jobToOffer } from '../lib/money-jobs.js';
-import { STRIPE_BOOK_PICKS_KEY, sureBook } from '../lib/stripe-book-picks.js';
 import { M, bankReady, say } from './money-state.js';
 import { act, btn, esc, many, money, shortDate, square, switchHtml } from './money-parts.js';
 import { on } from '../lib/actions.js';
 import { localDay } from '../lib/calendar-day.js';
 import { receipts } from './receipts-door.js';
-import { placedBeforeState, recordReadyStripeSales, setPlacedBefore, setStripeSaleAuto, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
+import { placedBeforeReady, placedBeforeState, recordReadyStripeSales, setPlacedBefore, setStripeSaleAuto, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 
 const ICON = { everyday: ['bank', 'sky'], links: ['qr', 'mint'], receipts: ['receipt-doc', 'lilac'], file: ['folder', 'lilac'], aside: ['inbox', 'sky'], sales: ['payments', 'mint'] };
 const pic = (/** @type {string} */ id) => { const [icon, tone] = ICON[/** @type {'file'} */ (id)] || ['check', 'mint']; return square(icon, tone); };
-const stateOf = (/** @type {any} */ id) => (id === 'sales' ? (stripeSaleAutoEnabled() || placedBeforeState() !== 'on' ? placedBeforeState() : 'off') : M.hand?.jobs.state(id) || 'new');
+const stateOf = (/** @type {any} */ id) => (id === 'sales' ? placedBeforeState() : M.hand?.jobs.state(id) || 'new');
 
 /** Everything done without asking, newest first. */
 const done = () => (M.hand ? M.hand.jobs.done() : []);
@@ -27,7 +25,7 @@ function couldNow(/** @type {any[]} */ list) {
   const jobs = M.hand?.jobs, of = `${list.map((x) => x.id).join()}|${JOBS.map((j) => stateOf(j.id)).join()}`;
   if (counted.of === of) return counted.could;
   const files = jobs ? receipts.module()?.receiptsThatFile(jobs).length || 0 : 0;
-  const sales = list.filter((x) => x.kind === 'payment' && !x.pay.c.bookId && x.pay.c.kind === 'direct' && !x.pay.p.refunded && !x.pay.p.disputed && sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], x.pay.p)).length;
+  const sales = placedBeforeReady(list.filter((x) => x.kind === 'payment').map((x) => x.pay.p)).length;
   counted = { of, could: { ...(jobs ? jobs.could() : {}), file: files, sales } };
   return counted.could;
 }
@@ -72,8 +70,6 @@ export const AUTO_SAVES = {
     const before = new Set(done().map((/** @type {any} */ d) => d.key)), job = JOBS.find((j) => j.id === id);
     if (id === 'sales') {
       setPlacedBefore(choice);
-      // It is part of recording by itself, so that has to be on too.
-      if (isOn) setStripeSaleAuto(true);
       const n = isOn ? await recordPlaced() : 0;
       return say(n ? `Yes. ${job?.did(n)}.` : isOn ? 'Yes, from now on.' : 'It won’t do that.');
     }

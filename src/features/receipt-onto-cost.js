@@ -8,7 +8,7 @@ import { copyOfReceipt, discardReviewedReceipt, returnReviewedReceipt } from './
 /**
  * @param {any} draft the waiting receipt
  * @param {{ expenseId?: string, bookId?: string, bankLine?: string }} where the cost it belongs to
- * @returns {Promise<null | (() => Promise<void>)>} how to take it off again, or null when it couldn't be kept there
+ * @returns {Promise<null | (() => Promise<string>)>} how to take it off again (it answers why it couldn't, or ''), or null when it couldn't be kept there
  */
 export async function putReceiptOnCost(draft, where) {
   const copy = copyOfReceipt(draft);
@@ -20,7 +20,8 @@ export async function putReceiptOnCost(draft, where) {
   if (!files.length || !(await books.keepEmailReceipt(where, files, email))) return null;
   await discardReviewedReceipt(draft, { quiet: true });
   return async () => {
-    await books.releaseEmailReceipt(where, files, email);
+    if (!(await books.releaseEmailReceipt(where, files, email))) return 'The receipt couldn’t be taken off that cost. Check your connection and try again.';
     returnReviewedReceipt(copy, files);
+    return '';
   };
 }
