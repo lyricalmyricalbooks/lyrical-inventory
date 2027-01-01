@@ -104,7 +104,8 @@ shows the card with "1 added".
 
 `scripts/e2e/offline-sale.mjs` drops the connection with Playwright's
 `context.setOffline(true)` (real `navigator.onLine` and events). The driver
-has no command for it; copy from there.
+has no command for it; copy from there. Two browsers on one shop, and a line that drops in the middle of a save:
+`scripts/e2e/two-devices.mjs`. Ten years of records: `?big=1&years=10` on the address (`scripts/e2e/years-of-sales.mjs`).
 
 ## Other ready-made harnesses
 

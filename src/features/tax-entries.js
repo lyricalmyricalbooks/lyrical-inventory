@@ -586,9 +586,8 @@ async function saveExpenseEdit() {
     const baseAmount = fxRate ? roundCents(amount * fxRate) : null;
 
     // Find and update item
-    let exp = null;
     const setGst = (e) => { if (!gstChanged) return; if (gst == null) { delete e.gst; delete e.tax; } else e.gst = gst; };
-    exp = await updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, exp, setGst });
+    await updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, setGst });
 
     // If active modals (trip detail, category detail) are open, re-render them too
     const tripModal = $('m-tc-trip-detail');
@@ -626,7 +625,8 @@ async function saveExpenseEdit() {
 }
 
 /** Puts the changes onto the cost, wherever it is kept. */
-async function updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, exp, setGst }) {
+async function updateSavedCost({ type, bid, id, desc, cat, currency, amount, date, trip, fxRate, baseAmount, setGst }) {
+  let exp = null;
   if (type === 'businessExpense') {
     exp = (TAX_CENTER.businessExpenses || []).find(e => String(e.id) === String(id));
     if (exp) {

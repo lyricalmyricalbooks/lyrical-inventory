@@ -109,7 +109,7 @@ export function salesOf(/** @type {{ books?: Record<string, any>, states?: Recor
 }
 
 /** Tax billed on invoices, by the day of the invoice, in CAD. */
-export function invoiceTaxOf(/** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, rates?: Record<string, any>, skip?: (...args: any[]) => any }} */ { books, states, rates = {}, skip = () => false }) {
+export function invoiceTaxOf(/** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, skip?: (...args: any[]) => any }} */ { books, states, skip = () => false }) {
   const out = [];
   for (const [bookId, book] of Object.entries(books)) {
     if (!book || skip(bookId, book)) continue;
