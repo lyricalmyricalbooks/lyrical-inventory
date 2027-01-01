@@ -52,12 +52,11 @@ export function recognizedRevenueOf(s) {
    share bar scaled to the leading channel, and a footer that sums the columns
    it sits under. The `chStats` rollup itself is untouched. */
 
-/** One channel row: name, its numbers, and a bar scaled against the leader. */
+/** One channel row: name, its numbers, and a bar showing its share, as the words beside it say. */
 export function channelMixRowHtml(row, cur) {
   const label = chanLabel(row.chan ?? '');
   const col = channelColor(row.chan ?? '');
   const share = Number.isFinite(row.share) ? row.share : 0;
-  const barPct = Number.isFinite(row.barPct) ? row.barPct : 0;
   // A channel that moved copies without earning (gratuities, comps) reads as a
   // dash rather than "0%", which would look like an underperforming sale.
   const shareText = (row.revenue ?? 0) > 0 ? `${share.toFixed(0)}%` : '—';
@@ -68,7 +67,7 @@ export function channelMixRowHtml(row, cur) {
     <td class="r">${fmt(row.revenue ?? 0, cur)}</td>
     <td class="ch-mix-share-cell">
       <div class="ch-mix-share" title="${escapeHtml(label)} is ${shareText} of this book's revenue">
-        <div class="ch-mix-track" role="img" aria-label="${escapeHtml(label)}: ${shareText} of revenue"><div class="ch-mix-fill" style="width:${barPct.toFixed(1)}%;background:${col};"></div></div>
+        <div class="ch-mix-track" role="img" aria-label="${escapeHtml(label)}: ${shareText} of revenue"><div class="ch-mix-fill" style="width:${Math.max(0, share).toFixed(1)}%;background:${col};"></div></div>
         <span class="ch-mix-pct mono-num">${shareText}</span>
       </div>
     </td>

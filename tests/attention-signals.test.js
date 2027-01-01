@@ -145,7 +145,7 @@ describe('money signals', () => {
 
   it('opens the one overdue invoice itself, and the list when there are several', () => {
     const one = scan({ state: { invoices: [{ id: 7, num: 'INV-2026-7', status: 'sent', dueDate: '2026-03-01' }] } });
-    expect(one.signals.find(s => s.id === 'money-invoice-overdue:hound').fix).toEqual({ label: 'Open INV-2026-7', kind: 'invoice', num: '7' });
+    expect(one.signals.find(s => s.id === 'money-invoice-overdue:hound').fix).toEqual({ label: 'Open invoice', kind: 'invoice', num: '7' });
     const two = scan({ state: { invoices: [{ id: 7, status: 'sent', dueDate: '2026-03-01' }, { id: 8, status: 'sent', dueDate: '2026-03-02' }] } });
     expect(two.signals.find(s => s.id === 'money-invoice-overdue:hound').fix).toMatchObject({ kind: 'book', tab: 'consignment', section: 'invoices' });
   });

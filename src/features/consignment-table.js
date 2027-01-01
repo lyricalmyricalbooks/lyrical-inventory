@@ -6,6 +6,7 @@ import { $ } from '../lib/dom.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { storageRead, storageSet } from '../data/device.js';
+import { bookCoverHtml } from './bento.js';
 
 // Combined consignment table + summary stats on the "All Books" overview —
 // data grouped per book so the view can render either a flat active-first
@@ -74,10 +75,10 @@ export function renderCombinedConsignmentSummary(allBooksVisible) {
   }
   const statusChip = $('all-con-status-chip');
   if (statusChip) {
-    statusChip.className = `pill ${conTotals.active ? 'amber' : (conTotals.accounts ? 'green' : 'gray')}`;
+    statusChip.className = 'pill gray';
     statusChip.textContent = conTotals.accounts
-      ? (conTotals.active ? `● ${conTotals.accounts} account${conTotals.accounts === 1 ? '' : 's'}` : `✓ ${conTotals.accounts} settled`)
-      : 'No accounts';
+      ? (conTotals.active ? `${conTotals.accounts} ${conTotals.accounts === 1 ? 'account' : 'accounts'}` : `All ${conTotals.accounts} settled`)
+      : 'No accounts yet';
   }
 
   const countAll = $('con-filter-count-all');
@@ -158,7 +159,7 @@ function conAccountRowHtml(bookId, bookTitle, r, nested, bookAccent) {
   const jump = `${on.click('openBookConsignment', bookId)} data-keys`;
   const titleCell = nested
     ? `<td class="con-nested-spacer" aria-hidden="true"></td>`
-    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" ${jump}><span class="con-group-dot" style="background:${bookAccent || 'var(--os-ink-hover)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
+    : `<td><span class="con-row-book-title" role="button" tabindex="0" title="View ${escapeHtml(bookTitle)} consignment" ${jump}>${bookCoverHtml(bookId)}<span class="con-group-dot" style="background:${bookAccent || 'var(--os-ink-hover)'};" aria-hidden="true"></span><strong class="con-book-title-text">${escapeHtml(bookTitle)}</strong></span></td>`;
 
   const storeCell = nested
     ? `<td class="con-nested-store-cell"><div class="con-tree-guide" aria-hidden="true"></div><span class="store-name-cell store-jump-link" role="button" tabindex="0" title="Manage ${escapeHtml(r.store)} in ${escapeHtml(bookTitle)}" ${jump}>${escapeHtml(r.store)}</span></td>`
@@ -176,7 +177,7 @@ function conAccountRowHtml(bookId, bookTitle, r, nested, bookAccent) {
     + `<td class="r tnum">${r.returned ?? 0}</td>`
     + `<td class="r outstanding-cell tnum">${outstandingDisplay}</td>`
     + `<td class="col-sellthrough"><div class="con-sellthrough-wrap"><div class="con-row-progress con-row-progress-link" role="button" tabindex="0" title="${r.pct}% sold-through (${r.sold} of ${r.sent}) — view ${escapeHtml(bookTitle)} consignment" ${jump}><div class="con-row-progress-bar" style="width:${r.pct}%;"></div></div><span class="con-row-pct tnum">${r.pct}%</span></div></td>`
-    + `<td>${r.isActive ? '<span class="pill amber">● Active</span>' : '<span class="pill gray">✓ Settled</span>'}</td>`
+    + `<td>${r.isActive ? '<span class="pill green">Active</span>' : '<span class="pill gray">Settled</span>'}</td>`
     + `</tr>`;
 }
 
@@ -271,7 +272,7 @@ export function renderConsignmentTable() {
       + `<td colspan="2" class="con-group-lead-cell">`
       + `<div class="con-group-lead-wrap">`
       + `<span class="con-group-chevron${isCollapsed ? '' : ' open'}" aria-hidden="true">▸</span>`
-      + `<span class="con-group-dot" style="background:${b.accent};" aria-hidden="true"></span>`
+      + `${bookCoverHtml(b.id)}<span class="con-group-dot" style="background:${b.accent};" aria-hidden="true"></span>`
       + `<strong class="con-group-title">${escapeHtml(b.title)}</strong>`
       + `<button type="button" class="con-group-jump-btn" title="Open ${escapeHtml(b.title)} consignment ledger" ${on.click(['$stop'], ['openBookConsignment', String(b.id)])} aria-label="Open ${escapeHtml(b.title)} consignment">Manage</button>`
       + `</div>`
@@ -281,7 +282,7 @@ export function renderConsignmentTable() {
       + `<td class="r tnum">${b.totals.returned}</td>`
       + `<td class="r outstanding-cell tnum">${outstandingDisplay}</td>`
       + `<td class="col-sellthrough"><div class="con-sellthrough-wrap"><div class="con-row-progress" title="${pct}% sold-through (${b.totals.sold} of ${b.totals.sent})"><div class="con-row-progress-bar" style="width:${pct}%;"></div></div><span class="con-row-pct tnum">${pct}%</span></div></td>`
-      + `<td><span class="pill ${b.totals.active ? 'amber' : 'gray'}">${b.totals.active ? '● ' : '✓ '}${statusLabel}</span></td>`
+      + `<td><span class="pill ${b.totals.active ? 'green' : 'gray'}">${statusLabel}</span></td>`
       + `</tr>`;
 
     if (isCollapsed) return headerRow;

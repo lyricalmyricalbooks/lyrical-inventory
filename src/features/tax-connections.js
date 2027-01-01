@@ -604,7 +604,7 @@ async function testShippoConnectionHandler() {
     }
     showToast(`⚠ Shippo connection failed: ${err.message}`, 'err');
   } finally {
-    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test connection'; }
   }
 }
 
@@ -648,7 +648,7 @@ async function testZonosConnectionHandler() {
     }
     showToast(`⚠ Zonos error: ${err.message}`, 'err');
   } finally {
-    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test connection'; }
   }
 }
 
@@ -807,7 +807,7 @@ async function testCanadaPostConnectionHandler() {
     sayWhyItFailed(statusEl, customerNumber, err);
     showToast(`⚠ Canada Post error: ${err.message}`, 'err');
   } finally {
-    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test Connection'; }
+    if (testBtn) { testBtn.disabled = false; testBtn.textContent = 'Test connection'; }
   }
 }
 
@@ -941,7 +941,7 @@ async function testChitChatsConnectionHandler() {
     statusEl.textContent = `⚠ Error: ${err.message}`;
   } finally {
     testBtn.disabled = false;
-    testBtn.innerHTML = 'Test Connection';
+    testBtn.innerHTML = 'Test connection';
   }
 }
 

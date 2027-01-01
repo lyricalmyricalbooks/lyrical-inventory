@@ -39,7 +39,7 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
   describe('#3 Tax Season Pre-Flight Audit Modal & Readiness Score', () => {
     it('defines #m-tc-preflight modal with preflight checklist and actions in index.html', () => {
       expect(html).toContain('id="m-tc-preflight"');
-      expect(html).toContain('Tax Season Audit Pre-Flight Check');
+      expect(html).toContain('Ready for tax time?');
       expect(html).toContain('id="tc-preflight-content"');
       expect(html).toContain('id="tc-preflight-export-btn"');
     });

@@ -44,6 +44,11 @@
 .pos-pay-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }
 .pos-pay-opt { cursor: pointer }
 .pos-pay-opt[data-pay="Stripe QR"] { grid-column: 1 / -1 }
+@media (min-width: 769px) {
+  .pos-pay-seg { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .pos-pay-seg > .pos-pay-opt { grid-column: span 2; padding-inline: 6px }
+  .pos-pay-seg > .pos-pay-opt:nth-child(n + 4) { grid-column: span 3 }
+}
 .pos-card-top > .bn-cover { display: none }
 @media (min-width: 769px) {
   .pos-card-top { display: flex; gap: 16px; margin-bottom: 16px }
@@ -103,6 +108,7 @@
   .fm-line-minus { width: 44px; height: 44px; border-radius: var(--os-r-pill); color: var(--os-ink); cursor: pointer}
 }
 :where(.pos-checkout-ccy select) { flex: 0 1 auto; max-width: 140px }
+@media (min-width: 769px) { .pos-checkout-ccy select { flex: 1; max-width: none } }
 .pos-cart-empty kbd, .pos-search-empty kbd { font-size: 12.5px; padding: 1px 5px; border: 1px solid var(--os-hair); border-radius: var(--os-r-field); background: var(--os-inset); color: var(--os-second); --on: var(--os-tile) }
 .pos-search-empty strong { color: var(--os-ink) }
 .pos-oversell-note strong { font-weight: 700 }

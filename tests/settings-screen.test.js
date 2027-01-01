@@ -67,7 +67,7 @@ describe('Settings', () => {
     await app.settle();
     expect(app.cloud.settings.taxCenter.settings.shippoKey).toBe('shippo_live_abc12345');
     app.window.switchTab('shipping');
-    expect($('ship-key-status-text').textContent).toMatch(/Configured/);
+    expect($('ship-key-status-text').textContent).toMatch(/configured/);
     // No second box to type it into on the Shipping screen any more.
     expect($('ship-api-key-input')).toBeNull();
   });

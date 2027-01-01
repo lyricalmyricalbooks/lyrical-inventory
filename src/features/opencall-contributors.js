@@ -267,17 +267,17 @@ export function renderOcEditModalContent(cId) {
     <div class="card" style="width:94%;max-width:500px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcEditModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
-      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✎ Edit Contributor</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">✎ Edit contributor</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Update artist details and internal notes.</div>
       
       <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
         <div>
-          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Artist Name</label>
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Artist name</label>
           <input id="oc-edit-name" type="text" value="${escapeHtml(c.name || '')}" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
         <div>
-          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Email Address</label>
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Email address</label>
           <input id="oc-edit-email" type="email" value="${escapeHtml(c.email || '')}" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;">
         </div>
         
@@ -292,7 +292,7 @@ export function renderOcEditModalContent(cId) {
         </div>
         
         <div>
-          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Internal Notes</label>
+          <label style="font-size:12.5px;color:var(--os-muted);font-weight:600;display:block;margin-bottom:4px;">Internal notes</label>
           <textarea id="oc-edit-notes" rows="3" style="width:100%;padding:8px 12px;font-size:14px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);box-sizing:border-box;font-family:inherit;resize:vertical;">${escapeHtml(c.notes || '')}</textarea>
         </div>
         
@@ -304,7 +304,7 @@ export function renderOcEditModalContent(cId) {
       
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button class="btn" ${on.click('closeOcEditModal')}>Cancel</button>
-        <button class="btn gold" ${on.click('saveOcContributor', String(c.id))}>Save Changes</button>
+        <button class="btn gold" ${on.click('saveOcContributor', String(c.id))}>Save changes</button>
       </div>
     </div>`);
 }

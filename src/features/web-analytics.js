@@ -1,4 +1,4 @@
-// The Web Analytics page: the shop's visitor figures, shown from the analytics
+// The Web analytics page: the shop's visitor figures, shown from the analytics
 // service's own shared page (Umami or Plausible), with five figures on top when
 // the service answers.
 import { exposeToPage } from '../lib/actions.js';
@@ -177,7 +177,7 @@ export function renderWebAnalytics() {
     renderUmamiStats(url);
   } else {
     if (statusBadge) {
-      statusBadge.textContent = 'Not Connected';
+      statusBadge.textContent = 'Not connected';
       statusBadge.className = 'sheets-badge off';
     }
     if (connectedView) connectedView.style.display = 'none';
@@ -221,10 +221,10 @@ export async function saveAnalyticsUrl() {
   showToast('Connecting...');
   try {
     await keepUrl(url);
-    showToast('✓ Web Analytics connected');
+    showToast('✓ Web analytics connected');
     renderWebAnalytics();
   } catch (e) {
-    console.error('Failed to save Web Analytics settings', e);
+    console.error('Failed to save Web analytics settings', e);
     showToast('Failed to save settings to cloud', 'err');
   }
 }
@@ -232,10 +232,10 @@ export async function saveAnalyticsUrl() {
 export async function disconnectAnalytics() {
   try {
     await keepUrl('');
-    showToast('✓ Web Analytics disconnected');
+    showToast('✓ Web analytics disconnected');
     renderWebAnalytics();
   } catch (e) {
-    console.error('Failed to clear Web Analytics settings', e);
+    console.error('Failed to clear Web analytics settings', e);
     showToast('Failed to disconnect in cloud', 'err');
   }
 }

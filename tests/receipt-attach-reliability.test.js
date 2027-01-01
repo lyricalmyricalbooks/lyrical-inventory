@@ -138,7 +138,7 @@ describe('submitTaxExpense reliability', () => {
 
     const btn = document.getElementById('tc-submit-exp-btn');
     expect(btn.disabled).toBe(false);
-    expect(btn.textContent).toBe('Log Business Expense');
+    expect(btn.textContent).toBe('Log business expense');
   });
 });
 

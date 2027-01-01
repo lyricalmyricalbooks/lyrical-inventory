@@ -103,7 +103,7 @@ describe('the shops', () => {
     expect($('ns-name').value).toBe('');
 
     app.window.populateAddStoreDirectory();
-    expect(document.querySelector('#add-store-quick-chips .chip-status.gray').textContent).toBe('In book');
+    expect(document.querySelector('#add-store-quick-chips .chip-status.gray').textContent).toBe('Has this book');
     app.main.states.other.stores = [];
   });
 

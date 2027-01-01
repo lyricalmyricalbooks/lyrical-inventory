@@ -401,7 +401,7 @@ function receiptFinderDependencies() {
     },
     saveLedger: async () => { const saved = await saveTaxCenter(); renderTaxCenter(); return saved !== false; },
     onBankUpdated: () => { void checkSubscriptionsLive({ force: true, syncBanks: false }); },
-    // "Find the receipt" on a bank charge: open the Gmail finder (Email Receipt Import) with
+    // "Find the receipt" on a bank charge: open the Gmail finder (Email receipts) with
     // the shop and the days around the charge filled in, and search. A receipt
     // filed from there replaces the bank's row (bank-check.js).
     findBankReceipt: openGmailFinder,
@@ -455,7 +455,7 @@ async function saveCostReceipts({ row, book }, refs, fields = {}) {
 }
 
 /**
- * Open the Gmail finder (Receipts › Email Receipt Import) with a search filled
+ * Open the Gmail finder (Receipts › Email receipts) with a search filled
  * in and run it: the shop's name and the days around the cost. Used by "Find
  * the receipt" on bank charges and on Checks cards. False when it couldn't open.
  */

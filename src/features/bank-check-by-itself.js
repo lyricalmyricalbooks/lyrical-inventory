@@ -202,7 +202,7 @@ export async function findAllReceipts() {
   const shops = [...new Set(receipts.map(r => (shopWords(r.line.description) || r.name).split(' ').slice(0, 2).join(' ')).filter(Boolean))].slice(0, 20);
   const near = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   const opened = await bank.deps.findBankReceipt({ query: `{${shops.map(s => `"${s.replace(/["{}]/g, '')}"`).join(' ')}}`, from: near(from, -5), to: near(to, 3) });
-  if (!opened) { bank.message = 'Could not open the Gmail finder. Open the Gmail Finder tab and search for the shop there.'; render(); }
+  if (!opened) { bank.message = 'Could not open the Gmail finder. Open the Gmail finder tab and search for the shop there.'; render(); }
 }
 
 export async function askAiForLeftovers(force = false) {

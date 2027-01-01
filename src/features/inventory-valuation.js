@@ -234,11 +234,11 @@ function setInventoryAdjustmentMode(mode) {
   if ($('wo-nrv-wrap')) $('wo-nrv-wrap').style.display = valuation ? '' : 'none';
   if ($('wo-nrv')) $('wo-nrv').required = valuation;
   if ($('wo-total-label')) $('wo-total-label').textContent = valuation
-    ? 'Current-year tax adjustment:'
-    : 'Cost basis removed:';
+    ? 'Comes off your stock’s value'
+    : 'What those copies cost to make';
   if ($('wo-submit')) $('wo-submit').textContent = valuation
-    ? 'Record valuation adjustment'
-    : 'Record physical disposal';
+    ? 'Save the new value'
+    : 'Take them out of stock';
   const reason = $('wo-reason');
   if (reason) reason.value = valuation ? 'Obsolete edition or title' : 'Damaged or defective inventory';
   onWriteOffBookChange();
@@ -291,8 +291,8 @@ function recalcWriteOffValue() {
   if ($('wo-total-deduction')) $('wo-total-deduction').textContent = `${taxAdjustment < 0 ? '−' : ''}$${Math.abs(taxAdjustment).toFixed(2)} CAD`;
   if ($('wo-stock-effect')) {
     $('wo-stock-effect').textContent = _inventoryAdjustmentMode === 'valuation'
-      ? `Physical stock stays at ${item.totalUnsold} unsold copies. This is a non-cash Tax Centre adjustment.`
-      : `${quantity} publisher-held ${quantity === 1 ? 'copy' : 'copies'} will be permanently removed from inventory.`;
+      ? `All ${item.totalUnsold} unsold copies stay in stock. No money moves.`
+      : `${quantity} ${quantity === 1 ? 'copy comes' : 'copies come'} out of your stock for good.`;
   }
 }
 

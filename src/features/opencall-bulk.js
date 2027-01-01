@@ -122,8 +122,8 @@ function whoAndWhat({ retryMode, proj, stage, resendMode, eligible }) {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', true)}>Select All</button>
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', false)}>Deselect All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', true)}>Select all</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkSelectAll', false)}>Deselect all</button>
         <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-recipient-count">${eligible.length} recipient${eligible.length !== 1 ? 's' : ''}</span>
       </div>` +
     eligible.map(c => `
@@ -226,7 +226,7 @@ function drawBulkWindow({ modal, stage, eligible, notReady, listHtml, tmpl, dl, 
       <div style="margin-bottom:16px;padding:10px 12px;background:rgba(255,255,255,0.02);border:1px dashed var(--os-hair);border-radius:var(--os-r-field);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span style="font-size:12.5px;color:var(--os-muted);font-weight:600;">Test Send</span>
         <input id="oc-bulk-test-email" type="email" placeholder="your@email.com" style="flex:1;min-width:140px;padding:6px 10px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-hair);border-radius:var(--os-r-field);">
-        <button class="btn sm" ${on.click('sendOcBulkTestEmail')} ${tmpl ? '' : 'disabled'} title="Send the template to yourself using sample data">📨 Send Test</button>
+        <button class="btn sm" ${on.click('sendOcBulkTestEmail')} ${tmpl ? '' : 'disabled'} title="Send the template to yourself using sample data">📨 Send test</button>
       </div>
 
       <!-- Progress Bar (Initially Hidden) -->
@@ -524,8 +524,8 @@ export function renderOcBulkRemoveModalContent() {
 
   const listHtml = eligible.length > 0
     ? `<div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', true)}>Select All</button>
-        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', false)}>Deselect All</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', true)}>Select all</button>
+        <button type="button" style="font-size:12.5px;padding:2px 8px;background:transparent;border:1px solid var(--os-hair);color:var(--os-muted);border-radius:var(--os-r-field);cursor:pointer;" ${on.click('ocBulkRemoveSelectAll', false)}>Deselect all</button>
         <span style="font-size:12.5px;color:var(--os-muted);margin-left:auto;align-self:center;" id="oc-bulk-remove-count">0 selected</span>
       </div>
       <div id="oc-bulk-remove-list" style="max-height:300px;overflow-y:auto;border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px;background:var(--os-inset);display:flex;flex-direction:column;gap:2px;">
@@ -542,7 +542,7 @@ export function renderOcBulkRemoveModalContent() {
     <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcBulkRemoveModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
-      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-text-bad);margin-bottom:4px;">✕ Bulk Remove Contributors</div>
+      <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-text-bad);margin-bottom:4px;">✕ Remove contributors</div>
       <div style="font-size:13px;color:var(--os-muted);margin-bottom:18px;">Select contributors to remove from the "${escapeHtml(proj.title)}" open call.</div>
 
       <!-- Search Box inside Modal -->
@@ -559,7 +559,7 @@ export function renderOcBulkRemoveModalContent() {
       
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
         <button class="btn" ${on.click('closeOcBulkRemoveModal')}>Cancel</button>
-        <button class="btn danger-btn" id="oc-bulk-remove-btn-submit" ${on.click('executeOcBulkRemove')} disabled>✕ Remove Selected</button>
+        <button class="btn danger-btn" id="oc-bulk-remove-btn-submit" ${on.click('executeOcBulkRemove')} disabled>✕ Remove selected</button>
       </div>
     </div>`);
 
@@ -615,7 +615,7 @@ export async function executeOcBulkRemove() {
     return;
   }
 
-  const ok = await confirmDialog(`Are you sure you want to remove ${selectedIds.length} contributor${selectedIds.length !== 1 ? 's' : ''}? This action cannot be undone.`, { danger: true, okLabel: 'Remove' });
+  const ok = await confirmDialog(`They leave this open call for good. This can't be undone.`, { title: `Remove ${selectedIds.length} ${selectedIds.length === 1 ? 'contributor' : 'contributors'}?`, danger: true, okLabel: 'Remove' });
   if (!ok) return;
 
   // ⚡ Bolt Optimization: Replace O(N) Array.includes with O(1) Set.has inside filter loop

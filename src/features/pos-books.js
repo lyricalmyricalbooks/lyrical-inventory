@@ -42,7 +42,7 @@ function openPosBookModal(id) {
   editingPosBookId = id || null;
   const book = id ? posExtraBooks[id] : null;
   $('pb-modal-title').textContent = book ? `Edit · ${book.title}` : 'Add a book for the table';
-  $('pb-save-btn').textContent = book ? 'Save changes' : 'Add to POS';
+  $('pb-save-btn').textContent = book ? 'Save changes' : 'Add to the table';
   $('pb-title').value = book?.title || '';
   $('pb-author').value = book?.author || '';
   $('pb-price').value = book?.listPrice ?? 40;
@@ -145,7 +145,7 @@ async function savePosBook() {
   const id = editingPosBookId || _posSlugId(title);
 
   await keepPosBook(id, { title, author: ($('pb-author')?.value || '').trim(), listPrice, currency, accent, stripeLink: link });
-  showToast(editingPosBookId ? '✓ POS-only book updated' : '✓ POS-only book added');
+  showToast(editingPosBookId ? '✓ Book for the table updated' : '✓ Book for the table added');
   editingPosBookId = null;
   closeM('pos-book');
   renderPOS();
@@ -156,7 +156,7 @@ function removeCurrentPosBook() { if (editingPosBookId) window.removePosBook(edi
 async function removePosBook(id, { asked = false } = {}) {
   const book = posExtraBooks[id];
   if (!book) return;
-  if (!asked && !(await confirmDialog(`Remove POS-only book "${book.title}"?\n\nIt will disappear from the POS, the sales tracker, and the QR sheet. Its isolated sales tally is discarded.`, { danger: true, okLabel: 'Remove' }))) return;
+  if (!asked && !(await confirmDialog(`Remove "${book.title}" from the table?\n\nIt will disappear from the POS, the sales tracker, and the QR sheet. Its isolated sales tally is discarded.`, { danger: true, okLabel: 'Remove' }))) return;
 
   await syncCatalog();
 
@@ -164,7 +164,7 @@ async function removePosBook(id, { asked = false } = {}) {
   delete till.cart[id];
   try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only remove failed', e); }
   if (editingPosBookId === id) { editingPosBookId = null; closeM('pos-book'); }
-  showToast('POS-only book removed');
+  showToast('Book taken off the table');
   renderPOS();
 }
 

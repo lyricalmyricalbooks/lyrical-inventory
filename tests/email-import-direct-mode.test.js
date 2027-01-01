@@ -10,7 +10,7 @@ const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 const styles = readStyles();
 
 test('email importer has a separate Gmail no-AI mode and a scrollable results list', () => {
-  expect(html).toMatch(/id="email-tab-direct"[\s\S]*?Gmail Import/);
+  expect(html).toMatch(/id="email-tab-direct"[\s\S]*?Gmail import/);
   expect(html).toMatch(/id="email-panel-direct"/);
   expect(html).toMatch(/No AI reads this mail/);
   expect(html).toContain(`data-action='["handleEmailImportPrimaryAction"]'`);

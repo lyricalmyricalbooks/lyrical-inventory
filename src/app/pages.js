@@ -137,7 +137,7 @@ const SHELL_TAB_LABELS = {
   consignment: 'Bookshops', history: 'History', expenses: 'Expenses',
   pos: 'Sell', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
-  myqr: 'My QR Code', webanalytics: 'Web Analytics', shipping: 'Shipping',
+  myqr: 'My QR Code', webanalytics: 'Web analytics', shipping: 'Shipping',
   booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
 };
 

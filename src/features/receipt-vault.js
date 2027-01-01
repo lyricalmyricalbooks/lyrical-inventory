@@ -219,7 +219,7 @@ function _tcRenderReceiptStorage() {
   }
 }
 
-// ── Receipts Vault Visual Gallery & Lightbox ────────────────────────────────
+// ── Receipts vault Visual Gallery & Lightbox ────────────────────────────────
 let _tcVaultViewMode = 'overview';
 let _tcGallerySearch = '';
 let _tcGalleryCategory = 'all';
@@ -458,7 +458,7 @@ async function _tcRenderLightboxContent() {
   const titleEl = $('tc-lightbox-title');
   const metaEl = $('tc-lightbox-meta');
   const counterEl = $('tc-lightbox-counter');
-  if (titleEl) titleEl.textContent = item.desc || 'Receipt Preview';
+  if (titleEl) titleEl.textContent = item.desc || 'Receipt preview';
   if (metaEl) {
     metaEl.innerHTML = `
       <span>📅 ${escapeHtml(item.date || '—')}</span> &nbsp;·&nbsp;

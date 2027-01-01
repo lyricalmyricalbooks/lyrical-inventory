@@ -294,7 +294,7 @@ export function renderUnifiedPostPurchasePanel({
         </div>
         <div class="ship-bought-actions">
           ${openBtnHtml}
-          ${cleanTrack ? `<button class="btn sm tag" type="button" data-action="ship.copyTracking" data-tracking="${escapeHtml(cleanTrack)}">📋 Copy Tracking</button>` : ''}
+          ${cleanTrack ? `<button class="btn sm tag" type="button" data-action="ship.copyTracking" data-tracking="${escapeHtml(cleanTrack)}">📋 Copy tracking</button>` : ''}
           ${trackUrl ? `<a class="btn sm tag" href="${escapeHtml(trackUrl)}" target="_blank" rel="noopener noreferrer">🔍 Track</a>` : ''}
           <button class="card-x" type="button" data-action="ship.dismissPostPurchase" aria-label="Dismiss">✕</button>
         </div>

@@ -38,13 +38,13 @@ export function startEmailInboxWatcher() {
     }
     _emailInboxSeen = ids;
     screens.updateEmailInboxBadge();
-    // If the owner is already looking at the Email Receipt Import tab, refresh
+    // If the owner is already looking at the Email receipts tab, refresh
     // the loaded drafts live.
     if (_emailImportTabVisible()) loadGmailInboxDrafts();
   });
 }
 
-// The Email Receipt Import page no longer hides itself when the owner
+// The Email receipts page no longer hides itself when the owner
 // switches to a different Tax Centre sub-tab (it's an inline page now, not a
 // dialog that gets dismissed) — so the section's own display, not the
 // workspace div inside it, is what says whether the owner is looking at it.

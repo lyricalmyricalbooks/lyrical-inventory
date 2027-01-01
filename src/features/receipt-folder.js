@@ -158,7 +158,7 @@ async function getAllFilesInReceiptFolder(dirHandle) {
 async function batchScanAndRelinkReceipts() {
   let handle = await loadReceiptFolderHandle();
   if (!handle) {
-    const connect = await confirmDialog('No receipt folder connected. Connect your local receipt folder to scan and re-link files now?', { okLabel: 'Connect Folder', cancelLabel: 'Cancel', title: 'Batch Re-link Receipts' });
+    const connect = await confirmDialog('No receipt folder connected. Connect your local receipt folder to scan and re-link files now?', { okLabel: 'Connect folder', cancelLabel: 'Cancel', title: 'Batch Re-link Receipts' });
     if (connect) {
       handle = await setupReceiptFolder();
       if (!handle) return;

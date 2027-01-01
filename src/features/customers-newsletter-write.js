@@ -180,7 +180,7 @@ export async function editCampaignDraft(id) {
   $('c-replyto').value = camp.replyTo || CAMPAIGN_REPLY_TO;
   $('c-body').value = camp.body;
 
-  $('campaign-wizard-title').textContent = 'Edit Campaign Draft';
+  $('campaign-wizard-title').textContent = 'Edit the newsletter';
   $('campaign-wizard-card').style.display = 'block';
   updateCampaignPreview();
   window.scrollTo({ top: $('campaign-wizard-card').offsetTop - 20, behavior: 'smooth' });

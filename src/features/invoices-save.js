@@ -352,7 +352,7 @@ export async function regenerateStripeLinkFromView() {
   if (!inv) return;
   const settings = getInvoiceSettings();
   if (!settings.stripeKey) {
-    if (await confirmDialog('No Stripe key configured yet. Open Invoice Settings to add one?', { okLabel: 'Open settings' })) {
+    if (await confirmDialog('Invoices need a Stripe key before they can carry a pay link. You add it once, in Invoice settings.', { title: 'Connect Stripe first', okLabel: 'Open settings' })) {
       closeM('invoice-view');
       setTimeout(openInvoiceTemplateSettings, 80);
     }

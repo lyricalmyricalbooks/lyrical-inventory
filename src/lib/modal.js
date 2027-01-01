@@ -35,7 +35,7 @@ export function configureModals({ prepareOpen, onStackChange } = {}) {
 // open over. Esc and the phone's back gesture both close this one.
 let _openStack = [];
 
-// The Fair Print Kit, the POS sub-panels and the Email Receipt Import page
+// The Fair Print Kit, the POS sub-panels and the Email receipts page
 // reuse the overlay markup but sit inline in the page, never over it.
 function isInlineWorkspace(el) {
   return el.classList.contains('fk-workspace') || el.classList.contains('email-import-workspace') || !!el.closest('.pos-subpanel');
@@ -134,7 +134,7 @@ export function closeM(id) {
     try { _modalReturnFocus.focus(); } catch { }
   }
   _modalReturnFocus = null;
-  // The Fair Print Kit, the POS sub-panels, and the Email Receipt Import page
+  // The Fair Print Kit, the POS sub-panels, and the Email receipts page
   // reuse the overlay markup but are laid out inline rather than floating over
   // the page. Hiding them here would blank the panel the owner is working in,
   // so they opt out of the close animation and the display:none that follows it.
@@ -223,6 +223,11 @@ export async function attemptCloseModal(id) {
   }
   closeM(id);
   return true;
+}
+
+/** What a question is called when nobody named it: the thing its button does ("Delete trip?"), not a bare "Are you sure?". */
+function questionTitle({ title, okLabel }) {
+  return title || (okLabel && !/^(ok|yes|continue|confirm)\b/i.test(okLabel) ? `${okLabel}?` : 'Are you sure?');
 }
 
 // Both call shapes below are supported, because both are in use and the
@@ -337,7 +342,7 @@ export function confirmDialog(message, opts = {}) {
     return Promise.resolve(window.confirm(args.message));
   }
   renderConfirmBody(body, args);
-  if (titleEl) titleEl.textContent = args.title || 'Are you sure?';
+  if (titleEl) titleEl.textContent = questionTitle(args);
   ok.textContent = args.okLabel || 'Confirm';
   cancel.textContent = args.cancelLabel || 'Cancel';
   ok.classList.toggle('danger-btn', args.danger);

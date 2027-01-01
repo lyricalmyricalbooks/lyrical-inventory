@@ -150,7 +150,7 @@ describe('posCartEmptyHtml', () => {
 describe('posSyncCheckoutAvailability', () => {
   const mountButtons = () => {
     document.body.innerHTML = `
-      <button id="pos-checkout-btn">Complete Sale</button>
+      <button id="pos-checkout-btn">Complete sale</button>
       <button id="pos-sale-qr-btn">Pay by QR</button>`;
     return {
       checkout: document.getElementById('pos-checkout-btn'),

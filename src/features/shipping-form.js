@@ -129,7 +129,7 @@ export function renderShippingHealthStrip() {
   if (indicator) indicator.style.background = anyCarrier ? 'var(--os-text-good)' : 'var(--os-text-bad)';
   if (statusText) {
     statusText.textContent = anyCarrier
-      ? 'Shipping Connections Configured'
+      ? 'Shipping connections configured'
       : 'Connect a carrier in Settings › Shipping';
   }
   if (setupGroup) setupGroup.style.display = shippoKey ? 'none' : 'flex';
@@ -181,7 +181,7 @@ export function renderShippingWalkthroughSteps() {
   const steps = [
     { num: 1, label: 'Order & Address', sub: destReady ? city : 'Pick order or type address', done: destReady },
     { num: 2, label: 'Box & Weight', sub: parcelReady ? `${qtyVal}× · ${weightVal} ${weightUnit}` : 'Set size & weight', done: parcelReady },
-    { num: 3, label: 'Get Rates', sub: hasRates ? 'Rates loaded' : 'Compare carriers', done: hasRates },
+    { num: 3, label: 'Get rates', sub: hasRates ? 'Rates loaded' : 'Compare carriers', done: hasRates },
     { num: 4, label: 'Buy & Print', sub: bought ? (_lastBoughtLabelState.trackingNumber || 'Label ready') : 'Select a rate', done: bought },
   ];
   const currentIdx = steps.findIndex(s => !s.done);

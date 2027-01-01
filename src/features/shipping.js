@@ -171,8 +171,8 @@ async function backfillShipping() {
     }
     if (!parsed || !parsed.ok) throw new Error(parsed?.error || 'Server returned failure');
   } catch (e) {
-    addLog(log, `❌ Backfill scan failed: ${e.message}`, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Backfill shipping info'; }
+    addLog(log, `❌ The search for addresses failed: ${e.message}`, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Find missing addresses'; }
     return;
   }
 
@@ -249,14 +249,14 @@ async function backfillShipping() {
   screens.renderHist();
 
   if (updated > 0) {
-    addLog(log, `✓ Backfilled shipping info on ${updated} order(s).`, 'ok');
+    addLog(log, `✓ Filled in the address on ${updated} ${updated === 1 ? 'order' : 'orders'}.`, 'ok');
     showToast(`✓ Updated ${updated} order${updated === 1 ? '' : 's'}`);
   } else {
     addLog(log, `📭 No orders updated. ${stillMissing} order(s) still missing info — Gmail email may be older than the ${daysBack}-day scan window or has no parseable address.`, 'warn');
     showToast('No orders updated', 'warn');
   }
 
-  if (btn) { btn.disabled = false; btn.textContent = 'Backfill shipping info'; }
+  if (btn) { btn.disabled = false; btn.textContent = 'Find missing addresses'; }
 }
 
 function _toggleShippingPanel() { }  // no-op, kept for safety

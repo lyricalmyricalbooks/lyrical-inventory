@@ -721,7 +721,7 @@ async function searchEmail(id) {
   const day = (offset) => (Number.isFinite(at) ? new Date(at + offset * 86400000).toISOString().slice(0, 10) : '');
   if (typeof window.switchTab === 'function') window.switchTab('receipts');
   const opened = await receipts.call('openGmailFinder', { query: f.search.query, from: day(-7), to: day(3) });
-  if (!opened) showToast('Could not open the Gmail finder. Open Receipts › Email Receipt Import and search for the shop there.', 'warn', 5000);
+  if (!opened) showToast('Could not open the Gmail finder. Open Receipts › Email receipts and search for the shop there.', 'warn', 5000);
 }
 
 function applyCategory(id) {

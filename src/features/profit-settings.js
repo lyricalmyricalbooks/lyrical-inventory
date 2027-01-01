@@ -311,7 +311,7 @@ function psRenderSummary(book, cur, productionCost) {
   // ── Validation
   const warnings = [];
   if (productionCost <= 0 && tiers.some(t => (t.label || '').toLowerCase().includes('break'))) {
-    warnings.push('A “break-even” stage caps at the production cost, but this book’s production cost is 0. Set it in <b>Book Catalog → Edit</b> so the cap works.');
+    warnings.push('A “break-even” stage caps at the production cost, but this book’s production cost is 0. Set it in <b>Book catalog → Edit</b> so the cap works.');
   }
   if (tiers.some(t => { const p = parseFloat(t.artistPct); return isNaN(p) || p < 0 || p > 100; })) {
     warnings.push('Every artist % should be between 0 and 100.');

@@ -76,7 +76,7 @@ function openTaxSeasonPreflightModal() {
         <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--os-r-field);background:${hasRateErrors ? 'rgba(180,40,40,.08)' : 'var(--os-inset)'};border:1px solid ${hasRateErrors ? 'var(--os-text-bad)' : 'var(--os-hair)'};">
           <span style="font-size:16px;line-height:1.2;">${hasRateErrors ? '⚠️' : '✓'}</span>
           <div style="flex:1;font-size:13px;">
-            <strong>${hasRateErrors ? 'Foreign Currency Exchange Rates Incomplete' : 'Foreign Currency Rates Verified'}</strong>
+            <strong>${hasRateErrors ? 'Foreign Currency Exchange Rates Incomplete' : 'Foreign currency rates verified'}</strong>
             <div style="color:var(--os-second);margin-top:2px;">${hasRateErrors ? `${rateWarnings.length || 'Some'} book(s) or entries use fallback 1.0 FX rate. Refresh rates to ensure tax totals match CRA/IRS filings.` : 'All foreign transactions properly converted to CAD base currency.'}</div>
           </div>
         </div>

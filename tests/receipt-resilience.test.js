@@ -334,7 +334,7 @@ describe('viewing a receipt when the folder has moved', () => {
     const h = harness({ folderFile: null, cached: null, handle: grantedHandle });
     await h.run('a.jpg');
     expect(h.opened).toEqual([]);
-    expect(h.dialogs).toEqual(['Receipt Not Found']);
+    expect(h.dialogs).toEqual(['Receipt not found']);
   });
 
   it('falls back rather than failing when permission was not granted', async () => {

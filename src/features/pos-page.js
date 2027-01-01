@@ -92,7 +92,7 @@ function posBookCardHtml(book) {
       : `${listPrice} → ${posFormat(converted, till.currency)} ${till.currency}`;
   const posOnly = isPosOnlyBook(book.id);
   const badge = posOnly
-    ? `<span style="display:inline-block;font-size:12.5px;font-weight:700;color:var(--os-ink);background:var(--os-inset);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:2px 6px;margin-bottom:6px;">POS-only</span>`
+    ? `<span style="display:inline-block;font-size:12.5px;font-weight:700;color:var(--os-ink);background:var(--os-inset);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:2px 6px;margin-bottom:6px;">Fairs only</span>`
     : '';
   const soldNote = (posOnly && book.sold)
     ? `<div style="font-size:12.5px;color:var(--os-text-good);margin-top:3px;">${book.sold} sold${book.revenue ? ' · ' + posFormat(book.revenue, sourceCode) : ''}</div>`
@@ -106,7 +106,7 @@ function posBookCardHtml(book) {
   const editControls = posOnly
     ? `<div class="pos-card-actions">
            <button class="btn sm pos-card-btn" ${on.click('openPosBookModal', String(book.id))} aria-label="Edit or view QR">✎ Edit / QR</button>
-           <button class="btn sm danger-btn pos-card-btn pos-card-btn-danger" ${on.click('removePosBook', String(book.id))} title="Remove POS-only book" aria-label="Remove POS-only book">✕</button>
+           <button class="btn sm danger-btn pos-card-btn pos-card-btn-danger" ${on.click('removePosBook', String(book.id))} title="Remove this book" aria-label="Remove this book">✕</button>
          </div>`
     : '';
   const isActiveClass = `${qty > 0 ? ' is-active' : ''}${stockView.pill === 'red' ? ' is-out' : ''}`;
@@ -123,7 +123,7 @@ function posBookCardHtml(book) {
         </div>
         <div>
           <div class="pos-qty-wrapper">
-            <button class="pos-qty-btn" aria-label="Decrease quantity" ${on.click('posUpdateQty', String(book.id), -1)}>-</button>
+            <button class="pos-qty-btn" aria-label="Decrease quantity" ${on.click('posUpdateQty', String(book.id), -1)}>−</button>
             <span class="pos-qty-val"${qty > 0 ? ' style="color:var(--os-ink);"' : ''}>${qty}</span>
             <button class="pos-qty-btn" aria-label="Increase quantity" ${on.click('posUpdateQty', String(book.id), 1)}>+</button>
           </div>
@@ -185,10 +185,10 @@ export function renderPOS() {
     draw(grid, `<div class="pos-search-empty">No books match <strong>&ldquo;${escapeHtml(till.search)}&rdquo;</strong>.<span class="pos-search-empty-hint">Clear the search to see every book.</span></div>`);
   } else {
     draw(grid, booksArr.map(posBookCardHtml).join('') + (allowPosOnly && !till.search ? `
-      <button type="button" class="card pos-card pos-add-tile" ${on.click('openPosBookModal')} aria-label="Add POS-only book">
+      <button type="button" class="card pos-card pos-add-tile" ${on.click('openPosBookModal')} aria-label="Add a book for the table">
         <div class="pos-add-tile-icon" aria-hidden="true">＋</div>
-        <div class="pos-add-tile-title">Add POS-only book</div>
-        <div class="pos-add-tile-sub">Guest / consignment titles. Stays out of your catalog &amp; ledger.</div>
+        <div class="pos-add-tile-title">Add a book for the table</div>
+        <div class="pos-add-tile-sub">For a guest author or a one-off. It stays out of your books and stock.</div>
       </button>
     ` : ''));
   } // end search-filter else

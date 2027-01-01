@@ -195,7 +195,7 @@ async function useReceiptPhoto() {
       showToast('⚠ Could not save photo locally — will retry on submit', 'err', 4000);
       if (preview) preview.textContent = `📷 Captured: ${file.name} (${(file.size / 1024).toFixed(0)} KB) — local save failed; will retry on submit.`;
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '✓ Use Photo'; }
+      if (btn) { btn.disabled = false; btn.textContent = '✓ Use photo'; }
     }
     closeReceiptCameraModal();
     return;

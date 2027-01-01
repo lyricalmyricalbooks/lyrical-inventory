@@ -248,7 +248,7 @@ export function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
           <div style="border-top:1px solid var(--os-hair);padding-top:6px;word-break:break-all;"><strong>Subject:</strong> ${escapeHtml(subject)}</div>
         </div>
         
-        <div style="font-size:11px;color:var(--os-muted);font-weight:600;text-align:left;">Email Body Preview</div>
+        <div style="font-size:11px;color:var(--os-muted);font-weight:600;text-align:left;">Email body preview</div>
         <div style="background:#ffffff;color:#000000;border:1px solid var(--os-hair);border-radius:6px;padding:20px;min-height:180px;overflow-y:auto;font-family:'Inter',sans-serif;font-size:14px;line-height:1.6;text-align:left;box-shadow:inset 0 1px 3px rgba(0,0,0,0.05);">
           <iframe sandbox="" referrerpolicy="no-referrer" title="Email body preview" srcdoc="${escapeHtml(body)}" style="width:100%;min-height:180px;border:0;background:#ffffff;"></iframe>
         </div>
@@ -271,8 +271,8 @@ export function openOcEmailPreviewModal(cId, stageKey, subject, body, c) {
       
       <div class="row-between" style="border-top:1px solid var(--os-hair);padding:14px 20px;background:var(--os-inset);justify-content:flex-end;gap:8px;">
         <button class="btn" ${on.click('closeOcEmailPreviewModal')}>Cancel</button>
-        <button class="btn" ${on.click('ocPreviewModalEditInWizard', String(cId), String(stageKey))}>Edit in Wizard</button>
-        <button id="oc-preview-send-btn" class="btn gold" ${on.click('ocPreviewModalSend', String(cId), String(stageKey))} style="font-weight:700;">Send Email</button>
+        <button class="btn" ${on.click('ocPreviewModalEditInWizard', String(cId), String(stageKey))}>Edit in wizard</button>
+        <button id="oc-preview-send-btn" class="btn gold" ${on.click('ocPreviewModalSend', String(cId), String(stageKey))} style="font-weight:700;">Send email</button>
       </div>
     </div>
   `;
@@ -290,9 +290,9 @@ export async function ocPreviewModalSend(cId, stageKey) {
   const c = proj.contributors.find(x => x.id === cId);
   if (!c || !c.email) return;
 
-  // Safety gate: confirm the real send so a stray click on "Send Email" can't
+  // Safety gate: confirm the real send so a stray click on "Send email" can't
   // fire a live message. Danger-styled so Cancel is focused.
-  const stageLabelMap = { selectionSent: 'Selection Notice', cmykSent: 'Request Files', preorderSent: 'Pre-order Info', nudge: 'reminder' };
+  const stageLabelMap = { selectionSent: 'Selection Notice', cmykSent: 'Request files', preorderSent: 'Pre-order Info', nudge: 'reminder' };
   const okToSend = await confirmDialog(
     `Send this ${stageLabelMap[stageKey] || 'pipeline'} email to ${c.name || c.email} <${c.email}> now?\n\nIt goes to a real inbox and can't be unsent.`,
     { title: 'Confirm send', okLabel: 'Send email', cancelLabel: 'Cancel', danger: true }
@@ -343,7 +343,7 @@ export async function ocPreviewModalSend(cId, stageKey) {
   } finally {
     if (sendBtn) {
       sendBtn.disabled = false;
-      sendBtn.textContent = 'Send Email';
+      sendBtn.textContent = 'Send email';
     }
   }
 }

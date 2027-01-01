@@ -101,7 +101,7 @@ export async function removeLedgerEntry(type, bid, id) {
   if (type === 'sale' && (states[bid]?.hist || []).some(h => String(h.id ?? h.num) === String(id) && h.webOrderId)) {
     showToast(WEBSITE_SALE_LOCKED, 'warn', 5000); return;
   }
-  if (!(await confirmDialog('Are you sure you want to permanently delete this entry from the ledger?', { okLabel: 'Delete entry', danger: true }))) return;
+  if (!(await confirmDialog('It comes out of your records and your tax figures for good.', { title: 'Delete this entry?', okLabel: 'Delete entry', danger: true }))) return;
   let reopenedDebt = false;
 
   if (type === 'businessExpense') {
@@ -188,7 +188,7 @@ export async function submitTaxExpense() {
 
   const submitBtn = $('tc-submit-exp-btn');
   if (submitBtn?.disabled) return;
-  const oldText = submitBtn ? submitBtn.textContent : 'Log Business Expense';
+  const oldText = submitBtn ? submitBtn.textContent : 'Log business expense';
   if (submitBtn) submitBtn.disabled = true;
 
   try {
@@ -198,7 +198,7 @@ export async function submitTaxExpense() {
     if (fileInput && fileInput.files.length > 0) {
       const file = fileInput.files[0];
       // Webcam captures are written to the local folder immediately on
-      // "Use Photo", so reuse that path instead of writing the same bytes
+      // "Use photo", so reuse that path instead of writing the same bytes
       // a second time (which would create a duplicate file).
       const pendingCam = receipts.module()?.getPendingWebcamReceipt();
       if (pendingCam && pendingCam.name === file.name && pendingCam.size === file.size) {

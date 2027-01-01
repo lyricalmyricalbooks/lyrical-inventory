@@ -48,7 +48,7 @@ function mountDestinationForm(values = {}) {
   document.body.innerHTML = `
     ${DEST_FIELDS.map(f => `<input id="st-${f}">`).join('')}
     <select id="st-country"><option value="US">US</option><option value="CA">CA</option><option value="GB">GB</option></select>
-    <button id="ship-verify-btn">🔍 Verify Address</button>
+    <button id="ship-verify-btn">🔍 Verify address</button>
     <div id="ship-dest-verify-panel" class="addr-verify" hidden></div>
   `;
   Object.entries(values).forEach(([field, value]) => {
@@ -278,7 +278,7 @@ describe('destination address verifier — guard rails', () => {
 
     const button = document.getElementById('ship-verify-btn');
     expect(button.disabled).toBe(false);
-    expect(button.innerHTML).toContain('Verify Address');
+    expect(button.innerHTML).toContain('Verify address');
   });
 });
 

@@ -47,7 +47,7 @@ export function renderEditExpenseReceipts() {
       name = base;
       viewLink = `<a href="#" class="edit-exp-receipt-link" ${on.click(['$prevent'], ['viewLocalReceipt', fn])}>${escapeHtml(base)}</a>`;
     } else {
-      name = receiptRefName(r) || 'Remote Receipt';
+      name = receiptRefName(r) || 'Remote receipt';
       const href = followableUrl(r);
       // Unfollowable and unescaped before: a stored value with a quote in it
       // broke out of the attribute, and one with no usable scheme rendered a
@@ -82,7 +82,7 @@ export async function relinkEditExpenseReceipt(idx) {
       ? `Enter the correct relative filename or path in your connected receipts folder:\n(e.g., "Business/2026-06-03_receipt.jpg" or "receipt_123.pdf")`
       : 'Enter the correct web address for this receipt, or a filename in your connected receipts folder.',
     currentValue,
-    { title: 'Relink Receipt File', okLabel: 'Update Link', cancelLabel: 'Cancel' }
+    { title: 'Relink receipt file', okLabel: 'Update link', cancelLabel: 'Cancel' }
   );
 
   if (newPath !== null && newPath.trim()) {
@@ -179,8 +179,8 @@ export function openEditExpense(type, bid, id) {
   const badge = $('edit-exp-modal-type-badge');
   if (badge) {
     badge.textContent = type === 'bookExpense'
-      ? `${BOOKS[bid]?.title || 'Book'} · Book Expense`
-      : 'Business Expense';
+      ? `${BOOKS[bid]?.title || 'Book'} · Book expense`
+      : 'Business expense';
   }
   const tripGroup = $('edit-exp-trip-group');
   if (tripGroup) tripGroup.hidden = type !== 'businessExpense';

@@ -18,7 +18,7 @@ import { _buildDuplicateExpenseIndex, _isLikelyDuplicateExpense } from './receip
 import { _shippoMatchForReview, _shippoPickHtml, _subscriptionMatch, _subscriptionPickHtml } from './receipt-review.js';
 import { writePersistedEmailReceiptDrafts } from './receipt-waiting.js';
 
-// ── Paste & Upload panel ─────────────────────────────────────────────
+// ── Paste or upload panel ─────────────────────────────────────────────
 // Files live on the hidden file input so the extraction path keeps reading
 // them from one place. Dropping or pasting ADDS to what is already there —
 // replacing it silently lost the first batch when a second file was dropped —

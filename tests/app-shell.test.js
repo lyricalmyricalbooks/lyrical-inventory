@@ -141,6 +141,6 @@ describe('Web Analytics', () => {
     expect($('webanalytics-status-badge').textContent).toBe('Connected');
     await app.window.disconnectAnalytics();
     expect(localStorage.getItem('lm-analytics-url')).toBeNull();
-    expect($('webanalytics-status-badge').textContent).toBe('Not Connected');
+    expect($('webanalytics-status-badge').textContent).toBe('Not connected');
   });
 });

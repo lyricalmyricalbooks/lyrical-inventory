@@ -362,7 +362,7 @@ function renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, posta
   if (h.pendingAuth) {
     const actionCell = window.IS_PUBLISHER
       ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'sales', String(h._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'sales', String(h._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
-      : `<span class="chip-status amber">Awaiting Publisher</span>`;
+      : `<span class="chip-status amber">Waiting for the publisher</span>`;
     return `<tr class="hist-row is-awaiting"><td class="mono mono-num">${escapeHtml(h.num)}</td><td>${formatChannelBadge(h.chan)} <span class="chip-status amber">Submitted</span></td><td class="r mono-num" data-phone-qty="${escapeHtml(copiesLabel(h.qty))}">-${h.qty}</td><td class="r mono-num">${fmt(h.price, cur)}</td><td class="r mono-num money-cell">${fmt(h.qty * h.price, cur)}</td><td class="r mono-num">?</td><td style="font-size:13px;color:var(--os-muted);">${escapeHtml(h.notes) || '—'}</td><td style="font-size:13px;color:var(--os-muted);"><span class="chip-status gray">Artist</span></td><td style="font-size:13px;color:var(--os-muted);">${fmtD(h.date)}</td><td>${actionCell}</td></tr>`;
   }
   const voided = h.voided ? ' voided' : '';

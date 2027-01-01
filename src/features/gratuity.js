@@ -154,7 +154,7 @@ async function backfillGratuityExpenses() {
     screens.renderExpenses();
     screens.updateDash();
     renderTaxCenter();
-    showToast(`✓ Backfilled ${added} and fixed ${patched} past gratuity expenses`);
+    showToast(`Added ${added} gratuity expense${added === 1 ? '' : 's'} and corrected ${patched}`);
   } else {
     showToast('All past gratuities are already accounted for properly');
   }
