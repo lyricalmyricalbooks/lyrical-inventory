@@ -48,13 +48,11 @@ describe('the calendar', () => {
   });
   it('keeps the keyboard on a day that can be picked', () => {
     openCalendar(field('<input type="date" value="2027-01-01" min="2026-12-30" max="2027-01-01">'));
-    const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-    press('ArrowRight');
-    expect(document.activeElement).toBe(day('2027-01-01'));
-    press('PageUp');
-    expect(document.activeElement).toBe(day('2026-12-30'));
-    press('ArrowRight');
-    expect(document.activeElement).toBe(day('2026-12-31'));
+    const here = () => /** @type {any} */ (document.querySelector('.bn-cal [data-day][tabindex="0"]')); // the one day that takes the keyboard
+    const press = (key) => { here().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); return [here().dataset.day, here().disabled]; };
+    expect(press('ArrowRight')).toEqual(['2027-01-01', false]);
+    expect(press('PageUp')).toEqual(['2026-12-30', false]);
+    expect(press('ArrowRight')).toEqual(['2026-12-31', false]);
   });
   it('offers no Clear where a date is needed, and leaves a phone its own wheel', () => {
     openCalendar(field('<input type="date" required>'));
