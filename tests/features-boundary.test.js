@@ -133,8 +133,14 @@ const MAIN_IMPORT_BUDGET = {
   'money-links.js': 0,
   // The review inbox is a window over receipts.js and shipping.js, which hold its
   // data. From main.js it needs only the DOM lookup, the role check, the toast,
-  // and the call that repaints the landing page after something is filed.
-  'review-inbox.js': 4,
+  // (the call that repaints the landing page comes from todo-screens.js).
+  'review-inbox.js': 3,
+  // Set at extraction, when the to-do list and the notification history left main.js. They import one way: todo-actions >
+  // todo-screens > notifications-panel > attention, which works out what needs doing.
+  'attention.js': 9,
+  'notifications-panel.js': 4,
+  'todo-screens.js': 6,
+  'todo-actions.js': 11,
   // Set at creation. The website link writes website orders into the ledger
   // through the same five calls a hand-entered sale and a void use
   // (writeOrderToLedger, voidHistEntry, unvoidHistEntry, recomputeAfters,
@@ -263,7 +269,7 @@ const MAIN_IMPORT_BUDGET = {
   'letterhead.js': 2,
   'profit-settings.js': 5,
   'book-payments.js': 7,
-  'settings-home.js': 9,
+  'settings-home.js': 8,
   // Set at extraction: a late invoice is chased through the books' own save,
   // and the test book is left out; the rest is $ / sheetsUrl / showToast / today.
   'payment-reminders.js': 6,
@@ -436,18 +442,6 @@ const exportsOf = (src) => new Set([
   ...[...src.matchAll(/^export (?:const|let|function|async function) ([A-Za-z_$][\w$]*)/gm)].map(m => m[1]),
 ]);
 
-// Files the page never loads at start-up: some other feature brings them in when they are first needed.
-const startUpFiles = (() => {
-  const seen = new Set();
-  const visit = (file) => {
-    if (seen.has(file) || !file.endsWith('.js') || !fs.existsSync(file)) return;
-    seen.add(file);
-    for (const m of fs.readFileSync(file, 'utf8').matchAll(/^(?:import|export)\b[^;'"(]*?(?:from\s*)?'(\.[^']*)'/gm)) visit(path.resolve(path.dirname(file), m[1]));
-  };
-  visit(path.resolve(featureDir, '../main.js'));
-  return seen;
-})();
-
 describe('feature modules are the only home of what they own', () => {
   featureFiles.forEach(file => {
     describe(`src/features/${file}`, () => {
@@ -466,31 +460,11 @@ describe('feature modules are the only home of what they own', () => {
         expect(duplicated).toEqual([]);
       });
 
-      // A screen loaded on demand has no static import on purpose: one would pull it back into the first download.
-      // tests/lazy-screens.test.js checks its wiring; here, that something still asks for it.
-      const onDemand = !startUpFiles.has(path.join(featureDir, file));
-
-      it('has everything main.js still uses imported back', () => {
-        if (onDemand) {
-          const asks = new RegExp(`(?:import\\(|from )'\\./(?:features/)?${file.replace('.', '\\.')}'`);
-          expect(asks.test(mainJs) || featureFiles.some(other => other !== file && asks.test(fs.readFileSync(path.join(featureDir, other), 'utf8')))).toBe(true);
-          return;
-        }
-        // exposeLegacyInlineHandlers lists handlers as shorthand properties, so
-        // a name main.js references but never imported is a build error. This
-        // guards the inverse: that the import block is real and non-empty.
-        // New composed features may belong to another feature rather than
-        // main.js. Check the actual owner without introducing a needless cycle.
-        const parent = { 'receipt-finder.js': 'receipts.js', 'fair-kit.js': 'fair-setup.js', 'store-next-step.js': 'bookshops.js' }[file];
-        const owner = parent ? fs.readFileSync(path.join(featureDir, parent), 'utf8') : mainJs;
-        const prefix = parent ? './' : './features/';
-        const m = owner.match(
-          new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'${prefix}${file.replace('.', '\\.')}'`));
-        expect(m).not.toBeNull();
-        const imported = m[1].split(',').map(s => s.trim()).filter(Boolean);
-        expect(imported.length).toBeGreaterThan(0);
-        // Everything imported must actually be exported by that module.
-        expect(imported.filter(n => !exported.includes(n))).toEqual([]);
+      // Something has to ask for it: the app's own wiring or another screen, at start-up or (tests/lazy-screens.test.js) when
+      // it is first opened. That each name asked for exists is checked for every file below.
+      it('is asked for by the rest of the app', () => {
+        const asks = new RegExp(`(?:import\\(|from )'\\./(?:features/)?${file.replace('.', '\\.')}'`);
+        expect(asks.test(mainJs) || featureFiles.some(other => other !== file && asks.test(fs.readFileSync(path.join(featureDir, other), 'utf8')))).toBe(true);
       });
     });
   });
@@ -517,6 +491,16 @@ describe('cross-module imports resolve', () => {
 
   const sources = Object.fromEntries(
     featureFiles.map(f => [f, fs.readFileSync(path.join(featureDir, f), 'utf8')]));
+
+  it('main.js: every name it takes from a feature is exported there', () => {
+    const missing = [];
+    for (const m of mainJs.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\/features\/([\w.-]+)'/g)) {
+      const exported = exportsOf(sources[m[2]] || '');
+      m[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)
+        .forEach(n => { if (!exported.has(n)) missing.push(`${n} from ${m[2]}`); });
+    }
+    expect(missing).toEqual([]);
+  });
 
   featureFiles.forEach(file => {
     const src = sources[file];

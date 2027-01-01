@@ -21,7 +21,8 @@ import {
   receiptKey,
   summarizeReviewQueue,
 } from '../lib/review-queue.js';
-import { $, isAuthor, refreshAttentionSurfaces, showToast } from '../main.js';
+import { $, isAuthor, showToast } from '../main.js';
+import { refreshAttentionSurfaces } from './todo-screens.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { receipts, waitingReceipts } from './receipts-door.js';
 import { subscriptionDoubleEntries } from './tax-records.js';

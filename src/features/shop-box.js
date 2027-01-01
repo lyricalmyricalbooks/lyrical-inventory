@@ -2,7 +2,8 @@
 // to check it, and the line on the To-do list. What goes in it is worked out by
 // lib/shop-topup.js. Loaded once the books are in. The count only changes when
 // the owner presses Send books; postage is a step of its own afterwards.
-import { isAuthor, refreshAttentionSurfaces, saveState, showToast, today } from '../main.js';
+import { isAuthor, saveState, showToast, today } from '../main.js';
+import { refreshAttentionSurfaces } from './todo-screens.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { registerActions } from '../lib/actions.js';
 import { fmtD } from '../lib/dates.js';

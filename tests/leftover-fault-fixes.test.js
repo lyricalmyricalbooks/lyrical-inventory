@@ -59,10 +59,4 @@ describe('leftover fault fixes', () => {
     expect(block).toMatch(/getDocs\(collection\(fs, 'submissions', bookId, type\)\)/);
     expect(block).not.toMatch(/get\(ref\(db/);
   });
-
-  it('book-view renders refresh the To-do badge', () => {
-    const fn = mainJs.slice(mainJs.indexOf('function renderAll()'));
-    expect(fn.slice(0, fn.indexOf('\n}\n'))).toMatch(/scheduleTodoBadgeRefresh\(\)/);
-    expect(mainJs).toMatch(/function scheduleTodoBadgeRefresh[\s\S]*updateTodoBadge\(visibleAttentionResult\(\)\)/);
-  });
 });

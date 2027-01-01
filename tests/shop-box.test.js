@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ BOOKS: {}, states: {}, saved: [], said: [], sent: [] }));
 vi.mock('../src/main.js', () => ({
-  isAuthor: () => false, refreshAttentionSurfaces: vi.fn(), renderLedger: vi.fn(), renderStores: vi.fn(),
+  isAuthor: () => false, renderLedger: vi.fn(), renderStores: vi.fn(),
   saveState: id => h.saved.push(id), showToast: text => h.said.push(text), today: () => '2026-12-31',
 }));
+vi.mock('../src/features/todo-screens.js', () => ({ refreshAttentionSurfaces: vi.fn() }));
 vi.mock('../src/core/store.js', () => ({ BOOKS: h.BOOKS, states: h.states, activeBook: 'harbour' }));
 vi.mock('../src/features/dashboard.js', () => ({ updateDash: vi.fn() }));
 vi.mock('../src/features/consignment-moves.js', () => ({

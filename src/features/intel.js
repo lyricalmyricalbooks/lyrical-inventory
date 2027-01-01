@@ -15,13 +15,13 @@
 import { AI_OFF, aiOff } from '../lib/ai-switch.js';
 import {
   TAX_CENTER,
-  attentionInput,
   isAuthor,
   isPublisherSession,
   saveCatalogWithDeletions,
   saveState,
   showToast,
 } from '../main.js';
+import { attentionInput } from './attention.js';
 import { BOOKS, states } from '../core/store.js';
 import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
 import { coverHtml } from './bento.js';

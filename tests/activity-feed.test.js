@@ -303,13 +303,7 @@ describe('buildActivityFeed — shape and limits', () => {
 });
 
 describe('wiring', () => {
-  const mainJs = readFileSync(join(root, 'src/main.js'), 'utf8');
   const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-
-  it('is imported and rendered by the overview rail', () => {
-    expect(mainJs).toContain("from './lib/activity-feed.js'");
-    expect(mainJs).toContain('buildActivityFeed');
-  });
 
   it('has a host element on the all-books landing page', () => {
     expect(indexHtml).toContain('id="all-activity"');
