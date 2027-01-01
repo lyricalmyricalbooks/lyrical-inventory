@@ -67,10 +67,11 @@ function settingsHomeGroups() {
         { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
           status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
         { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
+        { title: 'BookNet', sub: 'The file that tells bookshops and libraries about your books', status: 'Open', tone: 'plain', screen: 'booknet' },
       ],
     },
     {
-      label: 'Connections & Cloud',
+      label: 'Connections',
       rows: [
         { title: 'Cloud services', sub: 'Google sign-in, Sheet access and service checks', ...cloudServicesRowStatus(), part: 'cloudservices' },
         { title: 'Google Sheet', sub: cloudSheetRoute ? 'Sync status, full rebuild, and sync log' : 'A copy of every sale and expense',

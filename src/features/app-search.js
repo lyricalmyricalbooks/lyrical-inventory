@@ -49,12 +49,15 @@ function isOpen() {
   return !!el && el.style.display !== 'none' && !el.classList.contains('closing');
 }
 
-/** Every page in the side menu that this shop shows, under its own name. */
+// Pages that open from Settings, so the side menu doesn't name them.
+const SETTINGS_PAGES = [{ tab: 'booknet', title: 'BookNet' }, { tab: 'backups', title: 'Backups' }];
+
+/** Every page in the side menu that this shop shows, under its own name, then the ones inside Settings. */
 function menuPages() {
   return [...document.querySelectorAll('#pub-sidebar .snav')].flatMap((b) => {
     const tab = pageOpenedBy(b);
     return tab && b.style.display !== 'none' && !b.hidden ? [{ tab, title: b.querySelector('.snav-label')?.textContent }] : [];
-  });
+  }).concat(SETTINGS_PAGES);
 }
 
 function results(text) {
