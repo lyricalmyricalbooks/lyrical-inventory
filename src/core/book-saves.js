@@ -278,6 +278,14 @@ export async function saveState(bookId) {
 /** Settles once the running save of this book has reached the cloud, or waits on this device. @param {string} bookId */
 export const whenSaved = (bookId) => saveRuns.get(bookId) || Promise.resolve();
 
+/**
+ * The app is closing. A save still on its way is only in memory, so on a slow line a sale closed straight after was gone.
+ * Leave a copy waiting on this device: if the cloud got the save after all, sending it again joins up without a second row.
+ */
+function keepRunningSaves() {
+  for (const bookId of saveRuns.keys()) if (states[bookId]) queueSync(bookId, states[bookId], screenBaseFor(bookId));
+}
+
 /** True while a save of this book is running (the live listener stands aside). @param {string} bookId */
 const saveInFlight = (bookId) => saveRuns.has(bookId);
 
@@ -439,6 +447,7 @@ export function forgetBookSync(bookId) {
 /** Once, as the app starts. */
 export function startSaving() {
   whenChangesWait(sendWaitingChanges);
+  window.addEventListener('pagehide', keepRunningSaves);
   // Called by saveBook once a three-way merge has produced a combined state, before
   // any of it is written. stock, revenue, per-channel stats and each history row's
   // running balance are all derived from hist/ledger, so after rows from two

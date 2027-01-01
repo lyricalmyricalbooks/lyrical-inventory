@@ -117,4 +117,15 @@ await rig.run(async () => {
   const again = Object.assign(await open('phone', phone.context), { name: 'phone' });
   await settled(sales, [again, tablet]);
   await addsUp(start, sales, [again, tablet], { takenBack: [first] });
+
+  step('A phone sells on a very slow line and is closed before the save arrives');
+  cloud.slowLine('phone', true);
+  await again.sell(BOOK, TITLE, 1);
+  sales.push(await latest(again));
+  await again.page.close({ runBeforeUnload: false });
+  cloud.slowLine('phone', false);
+  check(inCloud(sales.at(-1)) === 0, 'its sale is only on that phone');
+  const third = Object.assign(await open('phone', phone.context), { name: 'phone' });
+  await settled(sales, [third, tablet]);
+  await addsUp(start, sales, [third, tablet], { takenBack: [first] });
 });

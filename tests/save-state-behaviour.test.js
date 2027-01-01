@@ -129,6 +129,25 @@ describe('saving while offline', () => {
   });
 });
 
+describe('closing the app while a save is on its way', () => {
+  it('leaves the sale waiting on this device, and adds nothing when no save is running', async () => {
+    const sent = [];
+    app.cloud.saveImpl = () => new Promise((done) => { sent.push(done); });
+    recordSale();
+    const saved = app.main.saveState(BOOK);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(app.waiting.syncQueue.map((c) => c.state.hist[0].num)).toEqual(['S-1']);
+    expect(Object.keys(localStorage).some((k) => k.startsWith('lm-sync-queue') && localStorage.getItem(k).includes('S-1'))).toBe(true);
+    app.cloud.saveImpl = () => ({ ok: true });
+    sent.forEach((done) => done({ ok: true }));
+    await saved;
+    await new Promise((r) => setTimeout(r, 20)); // the copy that waited is sent too
+    await app.resetBook(BOOK, {});
+    window.dispatchEvent(new Event('pagehide'));
+    expect(app.waiting.syncQueue).toHaveLength(0);
+  });
+});
+
 describe('when the cloud copy could not be verified ({ ok: false })', () => {
   beforeEach(() => {
     app.cloud.saveImpl = () => ({ ok: false, reason: 'server-read-failed' });

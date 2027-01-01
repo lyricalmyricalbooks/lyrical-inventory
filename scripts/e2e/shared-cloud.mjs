@@ -10,6 +10,8 @@ export function createSharedCloud() {
   let stocked = false;
   /** The next save from a device: 'before' never arrives, 'after' arrives but its answer doesn't. */
   const dropNext = new Map();
+  /** Devices whose line is so slow that nothing they send gets there. */
+  const stuck = new Set();
 
   const answers = {
     get: (path) => docs.get(path) || null,
@@ -40,9 +42,10 @@ export function createSharedCloud() {
     async connect(context, page, name) {
       pages.add(page);
       page.on('close', () => pages.delete(page));
-      if (!context.__hasSharedCloud) await context.exposeFunction('__sharedCloudServer', (ask, what) => answers[ask](what, name));
+      if (!context.__hasSharedCloud) await context.exposeFunction('__sharedCloudServer', (ask, what) => (stuck.has(name) ? new Promise(() => {}) : answers[ask](what, name)));
       context.__hasSharedCloud = true;
     },
+    slowLine(name, slow) { if (slow) stuck.add(name); else stuck.delete(name); },
     dropNextSave(name, when) { dropNext.set(name, when); },
     /** Still waiting to drop a save: nothing was sent since. */
     stillToDrop: (name) => dropNext.has(name),
