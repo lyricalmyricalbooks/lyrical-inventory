@@ -1,4 +1,11 @@
+# Codex looks for AGENTS.md by default; this repository keeps every rule in CLAUDE.md.
+# Read only when Codex trusts this folder.
+project_doc_fallback_filenames = ["CLAUDE.md"]
 sandbox_mode = "workspace-write"
-approval_policy = "never"
+# The sandbox keeps .git read-only, so Codex has to ask before it can commit. "never" refuses it outright.
+approval_policy = "on-request"
+# Pushing and opening a pull request need the internet.
+[sandbox_workspace_write]
+network_access = true
 [shell_environment_policy]
 inherit = "core"

@@ -97,9 +97,8 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > The owner's Google Sheet only runs the new script once they paste it in and redeploy, so say so in the PR and the reply ("paste the vNN Sheet script"); until then the connection card shows it as out of date.
 
 ## Pull Requests
-- When asked for "a new pull request", "new PR", or similar: **create it immediately** from the current branch.
-- Don't look into merge status or git history first, or ask questions.
-- **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
+- **Every finished change gets a pull request, without being asked** (every AI tool; unless the owner wants it kept local). If your tool can't, say so in the reply.
+- **Exception — merged branch:** if the current branch's PR is already merged, restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
 - Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. Add `lint:contrast` and `lint:tokens` for style changes, and `build` + `check:size` for build config or entry points.
 - **The server keeps copies of a few `src/lib/` files** (listed in `scripts/sync-functions-shared.mjs`). After editing one, run `node scripts/sync-functions-shared.mjs`; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
 - **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.
