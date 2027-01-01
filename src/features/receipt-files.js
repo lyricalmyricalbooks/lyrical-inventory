@@ -1,4 +1,5 @@
 /** Where a receipt's file is kept: this device, the receipt folder and the cloud, and opening it again. */
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { followableUrl } from '../lib/receipt-links.js';
@@ -579,7 +580,7 @@ export function renderReceiptFolderAlert() {
     el.innerHTML = '';
     return;
   }
-  el.innerHTML = `<div class="tc-folder-alert-inner">`
+  draw(el, `<div class="tc-folder-alert-inner">`
     + `<span class="tc-folder-alert-icon">⚠️</span>`
     + `<div class="tc-folder-alert-text">`
     + `<strong>Your receipts folder can't be found.</strong> It was probably moved or renamed. `
@@ -587,7 +588,7 @@ export function renderReceiptFolderAlert() {
     + `</div>`
     + `<button class="btn sm gold" type="button" ${on.click('setupReceiptFolder')}>Reconnect Folder</button>`
     + `<button class="card-x" type="button" ${on.click('closeReceiptFolderAlert')} aria-label="Close this warning" title="Close until you next open the app">✕</button>`
-    + `</div>`;
+    + `</div>`);
   el.style.display = '';
 }
 
@@ -597,16 +598,16 @@ export async function renderReceiptCacheStatus() {
   if (!el) return;
   const { count, bytes, previews } = cacheStats(await listCachedReceiptMeta());
   if (!count) {
-    el.innerHTML = `<div class="tc-cache-bar"><span class="tc-cache-badge">On this device</span> <span class="tc-cache-desc">No copies saved here yet. Use “Keep copies on this device” below so receipts still open without internet.</span></div>`;
+    draw(el, `<div class="tc-cache-bar"><span class="tc-cache-badge">On this device</span> <span class="tc-cache-desc">No copies saved here yet. Use “Keep copies on this device” below so receipts still open without internet.</span></div>`);
     el.style.display = '';
     return;
   }
-  el.innerHTML = `<div class="tc-cache-bar is-cached">`
+  draw(el, `<div class="tc-cache-bar is-cached">`
     + `<span class="tc-cache-badge">On this device</span> `
     + `<span class="tc-cache-desc"><strong>${count} receipt${count === 1 ? '' : 's'}</strong> (${escapeHtml(formatCacheSize(bytes))}) saved on this device`
     + (previews ? ` · ${previews} stored as compact previews` : '')
     + ` — these open even without internet.</span>`
-    + `</div>`;
+    + `</div>`);
   el.style.display = '';
 }
 

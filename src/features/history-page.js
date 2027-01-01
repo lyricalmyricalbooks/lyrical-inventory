@@ -13,6 +13,7 @@ import { IN_PERSON_CHANNELS } from '../lib/channel-mix.js';
 import { reconcileConsignmentMirrors } from '../lib/consignment.js';
 import { bookCurrencyCode, detectCurrencyMismatch } from '../lib/currency-migration.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { buildOrderTimeline, inventoryBreakdown, isVoidStale } from '../lib/inventory.js';
 import { saleTrail } from '../lib/money-trail.js';
@@ -126,7 +127,7 @@ function renderHistSearchBar({ visible, described, query }) {
 
   const status = $('hist-search-status');
   if (status) {
-    status.innerHTML = `<strong class="mono-num">${escapeHtml(described.headline)}</strong> <span class="ledger-filter-detail">${escapeHtml(described.detail)}</span>`;
+    draw(status, `<strong class="mono-num">${escapeHtml(described.headline)}</strong> <span class="ledger-filter-detail">${escapeHtml(described.detail)}</span>`);
   }
 }
 
@@ -226,7 +227,7 @@ function renderHistFilterBar(chanFilter, matchCount) {
   if (!filterBar) return;
   if (chanFilter !== null) {
     filterBar.style.display = '';
-    filterBar.innerHTML = `<div class="hist-filter-chip"><span class="ch-dot" style="background:${channelColor(chanFilter)}"></span>Showing <strong>${escapeHtml(chanLabel(chanFilter))}</strong> orders · ${matchCount} found<button ${on.click('clearHistChanFilter')} title="Clear filter" aria-label="Clear filter">✕ Clear</button></div>`;
+    draw(filterBar, `<div class="hist-filter-chip"><span class="ch-dot" style="background:${channelColor(chanFilter)}"></span>Showing <strong>${escapeHtml(chanLabel(chanFilter))}</strong> orders · ${matchCount} found<button ${on.click('clearHistChanFilter')} title="Clear filter" aria-label="Clear filter">✕ Clear</button></div>`);
   } else {
     filterBar.style.display = 'none';
     filterBar.innerHTML = '';
@@ -266,7 +267,7 @@ function renderHistReconciliationPanel(s, book, chanFilter, inScope, bookCode) {
       : '';
 
     recon.style.display = '';
-    recon.innerHTML = `
+    draw(recon, `
       <ul class="count-pills" aria-label="Where this book's copies are">
         <li class="count-pill"><b>${distributedCount}</b> Sold or sent out</li>
         <li class="count-pill"><b>${printedCount}</b> Printed</li>
@@ -275,7 +276,7 @@ function renderHistReconciliationPanel(s, book, chanFilter, inScope, bookCode) {
       ${warn}
       ${curWarn}
       ${histFeeNoteHtml(s)}
-    `;
+    `);
   } else {
     recon.style.display = 'none';
     recon.innerHTML = '';
@@ -498,14 +499,14 @@ export function renderHist() {
     ? `<tr class="hist-more-row"><td colspan="10" style="text-align:center;padding:.9rem;"><button class="btn sm" ${on.click('showMoreHist')}>Show ${Math.min(HIST_PAGE, moreCount)} more</button> <button class="btn sm" ${on.click('showAllHist')}>Show all ${combined.length}</button> <span style="color:var(--os-muted);font-size:13px;margin-left:8px;">showing ${shownRows.length} of ${combined.length}</span></td></tr>`
     : '';
 
-  $('hist-body').innerHTML = combined.length
+  draw($('hist-body'), combined.length
     ? shownRows.map((row) => renderHistRowHtml(row, { cur, bookCode, book, formatChannelBadge, postage })).join('') + moreRow
     : searchOn
       ? `<tr class="hist-empty-row"><td colspan="10">${histNoSearchMatchHtml(describedSearch)}</td></tr>`
       // Counted off the unfiltered timeline, not the stale-void-hidden one — a
       // book whose only orders are old voids still has orders on record, so it
       // must not be told this is a brand-new, never-sold book.
-      : `<tr class="hist-empty-row"><td colspan="10">${histEmptyStateHtml(chanFilter, fullTimeline.length + pendingSales.length)}</td></tr>`;
+      : `<tr class="hist-empty-row"><td colspan="10">${histEmptyStateHtml(chanFilter, fullTimeline.length + pendingSales.length)}</td></tr>`);
 
   scheduleHistVoidSweep(fullTimeline);
 }

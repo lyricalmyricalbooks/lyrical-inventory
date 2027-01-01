@@ -1,5 +1,6 @@
 /** Settings for the AI readers and the carriers: saving the keys, testing them, and the status pills. */
 import { isCloudRoute } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { _geminiClearRest } from '../lib/gemini-quota.js';
 import { escapeHtml } from '../lib/html.js';
 import { testZonosConnection } from '../lib/zonos.js';
@@ -177,11 +178,11 @@ function renderCanadaPostMigrationNote() {
   const where = _cpMigrationNotice === 'test' ? 'Sandbox keys' : 'Live keys';
   const other = _cpMigrationNotice === 'test' ? 'Live keys' : 'Sandbox keys';
   host.classList.add('is-shown');
-  host.innerHTML = `
+  draw(host, `
     <strong>Your existing Canada Post key moved into “${where}”.</strong>
     <span>There is a separate box for each environment now. It went where it did because that is what the
     Sandbox switch was set to — if that key is really your ${other.toLowerCase().replace(' keys', '')} one,
-    move it across before you ship.</span>`;
+    move it across before you ship.</span>`);
 }
 
 /**
@@ -576,7 +577,7 @@ async function testShippoConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing…'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--os-second);">Testing connection to Shippo API…</span>';
+    draw(statusEl, '<span style="color:var(--os-second);">Testing connection to Shippo API…</span>');
   }
 
   try {
@@ -590,7 +591,7 @@ async function testShippoConnectionHandler() {
     const isTestKey = apiKey.startsWith('shippo_test_');
     const modeLabel = isTestKey ? 'Test mode (shippo_test_)' : 'Live mode';
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Shippo (${escapeHtml(modeLabel)})</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`;
+      draw(statusEl, `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Shippo (${escapeHtml(modeLabel)})</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`);
     }
     showToast(`✓ Shippo connected (${modeLabel})`);
     if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
@@ -599,7 +600,7 @@ async function testShippoConnectionHandler() {
     await saveTaxCenter().catch(() => {});
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(err.message)}</span>`;
+      draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(err.message)}</span>`);
     }
     showToast(`⚠ Shippo connection failed: ${err.message}`, 'err');
   } finally {
@@ -621,14 +622,14 @@ async function testZonosConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing...'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--os-second);">Testing connection to Zonos GraphQL API...</span>';
+    draw(statusEl, '<span style="color:var(--os-second);">Testing connection to Zonos GraphQL API...</span>');
   }
 
   try {
     const result = await testZonosConnection(apiKey);
     if (result.ok) {
       if (statusEl) {
-        statusEl.innerHTML = `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Zonos API successfully!</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`;
+        draw(statusEl, `<span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Zonos API successfully!</span> <span style="color:var(--os-muted);font-size:12.5px;">(${new Date().toLocaleTimeString()})</span>`);
       }
       showToast('✓ Connected to Zonos API successfully');
       if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
@@ -637,13 +638,13 @@ async function testZonosConnectionHandler() {
       await saveTaxCenter().catch(() => {});
     } else {
       if (statusEl) {
-        statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(result.error || 'Check API key')}</span>`;
+        draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Connection failed: ${escapeHtml(result.error || 'Check API key')}</span>`);
       }
       showToast(`⚠ Zonos connection failed: ${result.error || 'Check key'}`, 'err');
     }
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>`;
+      draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>`);
     }
     showToast(`⚠ Zonos error: ${err.message}`, 'err');
   } finally {
@@ -675,7 +676,7 @@ async function diagnoseCanadaPostHandler() {
   // on a key that looks correct, so surface them before any network call.
   const inspection = inspectCanadaPostCredentials({ apiKey, apiSecret, customerNumber });
   if (inspection.findings.length && statusEl) {
-    statusEl.innerHTML = `
+    draw(statusEl, `
       <div style="padding:10px 12px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.55;">
         <strong>Found a problem with what is typed in:</strong>
         <ul style="margin:6px 0 0;padding-left:18px;">
@@ -683,9 +684,9 @@ async function diagnoseCanadaPostHandler() {
         </ul>
         <div style="margin-top:6px;color:var(--os-muted);">Checking with Canada Post anyway…</div>
       </div>
-    `;
+    `);
   } else if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--os-second);">Trying your key against both Canada Post gateways… this takes a few seconds.</span>';
+    draw(statusEl, '<span style="color:var(--os-second);">Trying your key against both Canada Post gateways… this takes a few seconds.</span>');
   }
 
   if (btn) { btn.disabled = true; btn.textContent = 'Diagnosing...'; }
@@ -721,7 +722,7 @@ async function diagnoseCanadaPostHandler() {
       : '';
 
     if (statusEl) {
-      statusEl.innerHTML = `
+      draw(statusEl, `
         <div style="padding:10px 12px;background:${tone.bg};border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.55;">
           <strong style="color:${tone.label};">${escapeHtml(result.headline)}</strong>
           ${findings}
@@ -731,12 +732,12 @@ async function diagnoseCanadaPostHandler() {
             <table class="tnum" style="margin-top:5px;font-size:10.5px;border-collapse:collapse;">${rows}</table>
           </details>
         </div>
-      `;
+      `);
     }
     showToast(result.ok ? '✓ Canada Post connection works' : '⚠ ' + result.headline, result.ok ? 'ok' : 'warn');
   } catch (err) {
     if (statusEl) {
-      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Diagnosis failed: ${escapeHtml(err.message)}</span>`;
+      draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Diagnosis failed: ${escapeHtml(err.message)}</span>`);
     }
     showToast(`⚠ Diagnosis failed: ${err.message}`, 'err');
   } finally {
@@ -774,7 +775,7 @@ async function testCanadaPostConnectionHandler() {
   const isOnlineWeb = typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http') && !window.location.hostname.includes('localhost');
   if (!sheetsUrl && isOnlineWeb) {
     if (statusEl) {
-      statusEl.innerHTML = `
+      draw(statusEl, `
         <div style="padding:10px 12px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:11.5px;color:var(--os-second);line-height:1.5;">
           <strong>Setup Required: Google Sheets Web App Connection</strong><br>
           Canada Post Web Services does not permit direct cross-origin requests from web browsers. Requests must be securely routed through your Google Sheet backend.<br>
@@ -782,7 +783,7 @@ async function testCanadaPostConnectionHandler() {
             Please open the <strong>Settings</strong> tab ➔ <strong>Connect your Google Sheet</strong>, paste your Web App URL, and ensure it is deployed with the latest code.
           </div>
         </div>
-      `;
+      `);
     }
     showToast('⚠ Connect your Google Sheet in Settings first to proxy Canada Post requests', 'warn');
     return;
@@ -790,7 +791,7 @@ async function testCanadaPostConnectionHandler() {
 
   if (testBtn) { testBtn.disabled = true; testBtn.textContent = 'Testing...'; }
   if (statusEl) {
-    statusEl.innerHTML = '<span style="color:var(--os-second);">Connecting to Canada Post Web Services...</span>';
+    draw(statusEl, '<span style="color:var(--os-second);">Connecting to Canada Post Web Services...</span>');
   }
 
   try {
@@ -809,7 +810,7 @@ async function testCanadaPostConnectionHandler() {
         const notes = [...audit.errors, ...audit.warnings]
           .map(n => `<div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">${escapeHtml(n)}</div>`)
           .join('');
-        statusEl.innerHTML = `
+        draw(statusEl, `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="color:var(--os-text-good);font-weight:600;">✓ Connected to Canada Post! (${result.servicesCount} services quoted)</span>
             ${modePill}
@@ -818,7 +819,7 @@ async function testCanadaPostConnectionHandler() {
           </div>
           <div style="color:var(--os-muted);font-size:12.5px;margin-top:3px;">Labels will be billed to customer number <span class="tnum">${escapeHtml(audit.customerNumber || '—')}</span>.</div>
           ${notes}
-        `;
+        `);
       }
       showToast(`✓ Connected to Canada Post — ${audit.environment.label}`);
       if (!TAX_CENTER.settings) TAX_CENTER.settings = {};
@@ -889,7 +890,7 @@ async function testCanadaPostConnectionHandler() {
           </div>
         `;
       }
-      statusEl.innerHTML = `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`;
+      draw(statusEl, `<span style="color:var(--os-text-bad);font-weight:600;">⚠ Error: ${escapeHtml(err.message)}</span>${extraHint}`);
     }
     showToast(`⚠ Canada Post error: ${err.message}`, 'err');
   } finally {

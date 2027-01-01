@@ -4,6 +4,7 @@ import {
   resolveCanadaPostCredentials, validateCanadaPostAccount, validateDeclarationId,
 } from '../lib/carriers/canadapost.js';
 import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { assessLiveShippingReadiness, inspectZonosAccountKey } from '../lib/shipping-readiness.js';
 import {
@@ -249,7 +250,7 @@ function renderLiveReadinessChecklist(hostId = 'cp-live-readiness') {
       + `<span class="cp-ready-note">Labels bought here are real and charged to your account.${warned ? ` ${warned} thing${warned === 1 ? '' : 's'} worth a look below.` : ''}</span>`;
   }
 
-  host.innerHTML = `
+  draw(host, `
     <div class="cp-ready-head">${headline}
       <button class="card-x" type="button" ${on.click('closeLiveReadinessChecklist', String(hostId))} aria-label="Close checklist">✕</button>
     </div>
@@ -265,7 +266,7 @@ function renderLiveReadinessChecklist(hostId = 'cp-live-readiness') {
         </li>
       `).join('')}
     </ul>
-  `;
+  `);
   host.style.display = 'block';
   return readiness;
 }
@@ -384,7 +385,7 @@ function renderShippoIncotermHint() {
   }
   const incoterm = resolveShippoIncoterm(destCountry);
   if (destCountry === 'US' && incoterm !== 'DDP') {
-    hint.innerHTML = '<strong style="color:var(--os-text-bad);">Canada Post rejects DDU labels to the US.</strong> Rates will still be quoted, but the purchase will fail — leave this on Auto or DDP for US destinations.';
+    draw(hint, '<strong style="color:var(--os-text-bad);">Canada Post rejects DDU labels to the US.</strong> Rates will still be quoted, but the purchase will fail — leave this on Auto or DDP for US destinations.');
   } else if (incoterm === 'DDP') {
     hint.textContent = 'DDP: duties and taxes are billed to you, not collected from the buyer on delivery.';
   } else {
@@ -426,7 +427,7 @@ async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {})
   const isEnabled = TAX_CENTER.settings?.zonosEnabled !== false;
 
   card.style.display = 'block';
-  card.innerHTML = `
+  draw(card, `
     <div class="zonos-duty-header">
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="zonos-duty-icon">🌐</span>
@@ -435,7 +436,7 @@ async function calculateZonosDutiesHandler({ shippingAmount, carrierName } = {})
       <span class="pill gold" style="animation:pulse-glow 1.5s infinite ease-in-out;">Calculating...</span>
     </div>
     <div style="font-size:13px;color:var(--os-muted);margin-top:8px;">Fetching real-time landed cost quote from Zonos GraphQL API for destination (${escapeHtml(stCountryCode)})...</div>
-  `;
+  `);
 
   const finalShippingAmount = typeof shippingAmount === 'number' ? shippingAmount : 15.00;
 
@@ -543,7 +544,7 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
     }
   }
 
-  card.innerHTML = `
+  draw(card, `
     <div class="zonos-duty-header">
       <div>
         <div class="zonos-duty-title">
@@ -594,7 +595,7 @@ function renderZonosDutyCard(calc, { stCountryCode, qty, unitValue, hsCode, erro
     ` : ''}
 
     ${errorNote ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:6px;font-style:italic;">Note: Using verified offline table (${escapeHtml(errorNote)})</div>` : ''}
-  `;
+  `);
 }
 
 export {

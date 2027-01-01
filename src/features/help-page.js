@@ -4,6 +4,7 @@
 import { isAuthor } from '../core/session.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { helpMatches, helpQueryWords, helpTabOpenFor } from '../lib/help-guide.js';
 import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
@@ -121,7 +122,7 @@ function renderHelpTopics(page, searching) {
   const secs = [...page.querySelectorAll('.help-sec[id]:not([hidden])')];
   nav.hidden = searching || secs.length < 3;
   if (nav.hidden) return;
-  nav.innerHTML = secs.map((sec) => `<button type="button" class="help-tool-btn" data-jump="${escapeHtml(sec.id)}">${sec.querySelector('.help-sec-title')?.innerHTML || ''}</button>`).join('');
+  draw(nav, secs.map((sec) => `<button type="button" class="help-tool-btn" data-jump="${escapeHtml(sec.id)}">${sec.querySelector('.help-sec-title')?.innerHTML || ''}</button>`).join(''));
 }
 
 function visibleHelpQuestions() {

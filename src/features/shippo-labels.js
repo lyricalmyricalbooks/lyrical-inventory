@@ -15,6 +15,7 @@ import {
   isAmbiguousShippoError, notePendingShippo,
 } from '../lib/carriers/shippo-recovery.js';
 import { shippoCarrierToken, shippoQuoteProblem } from '../lib/carriers/shippo-rules.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
@@ -280,7 +281,7 @@ export function renderUnifiedPostPurchasePanel({
       : '');
 
   host.style.display = 'block';
-  host.innerHTML = `
+  draw(host, `
     <div class="ship-bought-card ${isTest ? 'is-test' : 'is-live'}">
       <div class="ship-bought-head">
         <div>
@@ -301,7 +302,7 @@ export function renderUnifiedPostPurchasePanel({
       ${orderNumber ? `<p class="ship-bought-note">Order <strong>${escapeHtml(orderNumber)}</strong> marked shipped locally. Remember to paste the tracking number in Big Cartel if you notify buyers there.</p>` : ''}
       ${nextOrderCardHtml(orderNumber)}
     </div>
-  `;
+  `);
 }
 
 async function buyShippoLabelOnce(rateId, provider, serviceName, amount, currency) {

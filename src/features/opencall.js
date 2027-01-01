@@ -19,6 +19,7 @@ import { askScript, tellScript } from '../data/sheet-script.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { _isCustomerSuppressed, mailingListHas, openCampaignWizard, suggestEmailTypo, switchCustomersSubTab } from './customers.js';
+import { draw } from '../lib/draw.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { escapeHtml, hasHtmlTag } from '../lib/html.js';
 import { fmtDateTime, fmtLongDate } from '../lib/dates.js';
@@ -148,7 +149,7 @@ function ocUpdateTmplPreview() {
   const bodyEl = $('oc-preview-body');
   if (subEl) subEl.textContent = resolvedSub;
   if (bodyEl) {
-    bodyEl.innerHTML = resolvedBody;
+    draw(bodyEl, resolvedBody);
   }
 }
 
@@ -305,7 +306,7 @@ function renderOcBulkModalContent(retryMode = false) {
     .replace(/\{\{project\}\}/g, proj.title)
     .replace(/\{\{date\}\}/g, dl) : '';
 
-  modal.innerHTML = `
+  draw(modal, `
     <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcBulkModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
@@ -397,7 +398,7 @@ function renderOcBulkModalContent(retryMode = false) {
         <button class="btn" ${on.click('closeOcBulkModal')}>Cancel</button>
         <button class="btn gold" id="oc-bulk-send-btn" ${on.click('sendOcBulkEmails', false)} ${eligible.length > 0 ? '' : 'disabled'}>✉ Send ${eligible.length > 0 ? eligible.length + ' Email' + (eligible.length !== 1 ? 's' : '') : 'Emails'}</button>
       </div>
-    </div>`;
+    </div>`);
   // Ticked-rows mode starts with only some boxes checked — sync the count/button.
   if (_ocBulkPreselect && eligible.length) ocBulkUpdateCount();
 }
@@ -530,14 +531,14 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
 
   // Show progress UI
   $('oc-bulk-progress-container').style.display = 'block';
-  $('oc-bulk-actions').innerHTML = `
+  draw($('oc-bulk-actions'), `
     <button class="btn" id="oc-bulk-cancel-btn" ${on.click('cancelOcBulkSend')} style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
-  `;
+  `);
 
   const consoleEl = $('oc-bulk-console');
-  consoleEl.innerHTML = simulate
+  draw(consoleEl, simulate
     ? `<div style="color:#fbbf24;margin-bottom:4px;">[SIMULATION] Starting dry run · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''}</div>`
-    : `<div style="color:#6b8cff;margin-bottom:4px;">Starting bulk send · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''} · ${delayMs > 0 ? delayMs / 1000 + 's delay' : 'no delay'}${replyTo ? ' · reply-to: ' + escapeHtml(replyTo) : ''}</div>`;
+    : `<div style="color:#6b8cff;margin-bottom:4px;">Starting bulk send · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''} · ${delayMs > 0 ? delayMs / 1000 + 's delay' : 'no delay'}${replyTo ? ' · reply-to: ' + escapeHtml(replyTo) : ''}</div>`);
 
   // Append each line (insertAdjacentHTML) rather than `innerHTML +=`, which
   // re-read and rebuilt the whole log once per recipient.
@@ -616,10 +617,10 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
   const retryBtn = (_ocBulkFailedIds.length > 0 && !simulate)
     ? `<button class="btn" ${on.click('sendOcBulkEmails', true)} style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
     : '';
-  $('oc-bulk-actions').innerHTML = `
+  draw($('oc-bulk-actions'), `
     ${retryBtn}
     <button class="btn gold" ${on.click('closeOcBulkModal')}>Done</button>
-  `;
+  `);
 }
 
 function cancelOcBulkSend() {
@@ -687,7 +688,7 @@ function renderOcBulkRemoveModalContent() {
       `).join('') + `</div>`
     : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">No contributors found in this project.</div>';
 
-  modal.innerHTML = `
+  draw(modal, `
     <div class="card" style="width:94%;max-width:500px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcBulkRemoveModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
@@ -710,7 +711,7 @@ function renderOcBulkRemoveModalContent() {
         <button class="btn" ${on.click('closeOcBulkRemoveModal')}>Cancel</button>
         <button class="btn danger-btn" id="oc-bulk-remove-btn-submit" ${on.click('executeOcBulkRemove')} disabled>✕ Remove Selected</button>
       </div>
-    </div>`;
+    </div>`);
 
   if (eligible.length > 0) {
     ocBulkRemoveUpdateCount();
@@ -948,7 +949,7 @@ function renderOpenCall() {
   const sched = _ocScheduleCache();
   const lastScannedVal = activeProj.lastScanned || null;
 
-  body.innerHTML = `
+  draw(body, `
     <div class="oc-layout oc-shell">
       ${ocTopbarHtml_(activeProj, { total, done, pct, sched, lastScannedVal })}
       ${ocAddOpen ? ocAddPanelHtml_() : ''}
@@ -984,7 +985,7 @@ function renderOpenCall() {
         ${ocTemplatesEditorHtml_(activeProj)}
         ${ocAutomationHtml_(sched, lastScannedVal)}
       </div>
-    </div>`;
+    </div>`);
 
   renderOcList();
 
@@ -1234,7 +1235,7 @@ function renderOcList() {
 
   if (!list.length) {
     const filtered = ocSearchQuery.trim() || ocFilterStage;
-    listEl.innerHTML = `
+    draw(listEl, `
       <div class="oc-empty-state">
         <div class="oc-empty-icon">${filtered ? '🔍' : '🎨'}</div>
         <div class="oc-empty-title">${filtered ? 'Nobody matches' : 'No contributors yet'}</div>
@@ -1247,7 +1248,7 @@ function renderOcList() {
             : `<button type="button" class="btn gold" ${on.click('ocToggleAddPanel', true)}>＋ Add contributors</button>
                <button type="button" class="btn" ${on.click('openOcImportGmailModal')}>📨 Import from Gmail</button>`}
         </div>
-      </div>`;
+      </div>`);
     if (panelEl) { panelEl.hidden = true; panelEl.innerHTML = ''; }
     return;
   }
@@ -1263,7 +1264,7 @@ function renderOcList() {
     return `<th scope="col" class="oc-col-stage"><button type="button" class="oc-stage-head ${isOn ? 'is-on' : ''}" aria-pressed="${isOn}" ${on.click('ocFilterByStage', String(isOn ? '' : st.key))} title="${escapeHtml(tip)}"><span class="oc-stage-num">${i + 1}</span>${escapeHtml(st.label)}</button></th>`;
   }).join('');
 
-  listEl.innerHTML = `
+  draw(listEl, `
     <div class="tbl-wrap oc-ledger-scroll">
       <table class="tbl oc-ledger-tbl">
         <caption class="sr-only">Contributors and where each one is in the five steps</caption>
@@ -1275,14 +1276,14 @@ function renderOcList() {
         </tr></thead>
         <tbody>${list.map(c => ocRowHtml_(c, c.id === active.id, withReply.has(c.id))).join('')}</tbody>
       </table>
-    </div>`;
+    </div>`);
 
   if (panelEl) {
     // A background reply check can redraw the panel mid-sentence: put the
     // cursor back where it was in the reply box.
     const typing = document.activeElement?.id === `oc-reply-${active.id}` ? document.activeElement : null;
     const caret = typing ? [typing.selectionStart, typing.selectionEnd] : null;
-    panelEl.innerHTML = ocPanelHtml_(active);
+    draw(panelEl, ocPanelHtml_(active));
     panelEl.hidden = false;
     if (caret) {
       const box = $(`oc-reply-${active.id}`);
@@ -1309,12 +1310,12 @@ function ocRenderTabs_(all) {
   if (!tabsEl) return;
   if (!all.length) { tabsEl.innerHTML = ''; return; }
   const counts = ocFilterCounts(all, { isSuppressed: _isCustomerSuppressed });
-  tabsEl.innerHTML = OC_VIEW_DEFS.map(t => {
+  draw(tabsEl, OC_VIEW_DEFS.map(t => {
     const n = counts[t.key] || 0;
     const isOn = ocFilterStage === t.key;
     return `<button type="button" class="oc-view ${isOn ? 'is-on' : ''} ${n && t.tone ? `is-${t.tone}` : ''}" aria-pressed="${isOn}"
       ${on.click('ocFilterByStage', String(isOn && t.key ? '' : t.key))} title="${escapeHtml(t.tip)}"><span class="oc-view-label">${t.label}</span><span class="oc-view-num">${n}</span></button>`;
-  }).join('');
+  }).join(''));
 }
 
 // What the current filter means, for the line above the rows.
@@ -1336,7 +1337,7 @@ function ocRenderListHead_(list = ocVisibleContributors_(), total = ocList().len
   const allVisibleSelected = list.length > 0 && selectedVisible === list.length;
   const q = ocSearchQuery.trim();
   const filterLabel = ocFilterLabel_(ocFilterStage);
-  headEl.innerHTML = _ocSelected.size ? `
+  draw(headEl, _ocSelected.size ? `
     <div class="oc-selbar" role="region" aria-label="Ticked contributors">
       <label class="oc-check"><input type="checkbox" ${allVisibleSelected ? 'checked' : ''} ${on.change('ocSelectAllVisible', now('checked'))} aria-label="Tick everyone shown"></label>
       <strong>${_ocSelected.size} ticked</strong>
@@ -1351,7 +1352,7 @@ function ocRenderListHead_(list = ocVisibleContributors_(), total = ocList().len
       <label class="oc-check"><input type="checkbox" ${on.change('ocSelectAllVisible', now('checked'))} ${list.length ? '' : 'disabled'} aria-label="Tick everyone shown"></label>
       <span>${list.length === total ? `Showing all ${total}` : `Showing ${list.length} of ${total}`}${filterLabel ? ` · ${escapeHtml(filterLabel)}` : ''}${q ? ` matching “${escapeHtml(q)}”` : ''}</span>
       ${(ocFilterStage || q) ? `<button type="button" class="oc-text-link" ${on.click('ocClearFilters')}>Clear filters</button>` : ''}
-    </div>`;
+    </div>`);
 }
 
 // Which pipeline email this artist is ready for right now (the same gating
@@ -1710,7 +1711,7 @@ async function ocLoadLatestEmails_(c, force = false) {
   if (!threadId || !hasBackend('gmail', sheetsUrl)) return;
   const paint = (cached, note) => {
     const box = $(`oc-latest-${c.id}`);
-    if (box) box.innerHTML = ocLatestEmailsHtml_(c, cached, note);
+    if (box) draw(box, ocLatestEmailsHtml_(c, cached, note));
   };
   const cached = _ocThreadCache.get(threadId);
   if (cached && !force && Date.now() - cached.at < OC_THREAD_FRESH_MS) return;
@@ -2196,7 +2197,7 @@ async function ocLoadSenderAliases() {
     const aliases = Array.isArray(info.aliases) ? info.aliases : [];
     writeJson('lm-oc-alias-cache', aliases);
     const dl = $('oc-alias-options');
-    if (dl) dl.innerHTML = aliases.map(a => `<option value="${escapeHtml(a)}"></option>`).join('');
+    if (dl) draw(dl, aliases.map(a => `<option value="${escapeHtml(a)}"></option>`).join(''));
     if (aliases.length) {
       showToast(`✓ Loaded ${aliases.length} alias${aliases.length === 1 ? '' : 'es'}. Default sender: ${info.primary || 'your Gmail'}`);
     } else {
@@ -2241,12 +2242,12 @@ function removeOcPhotoChip(idx) {
 function renderOcPhotoChips() {
   const container = $('oc-photo-chips');
   if (!container) return;
-  container.innerHTML = _ocNewContributorPhotos.map((p, idx) => `
+  draw(container, _ocNewContributorPhotos.map((p, idx) => `
     <span class="oc-photo-chip">
       📷 ${escapeHtml(p)}
       <span class="oc-photo-chip-remove" ${on.click('removeOcPhotoChip', idx)} title="Remove photo">✕</span>
     </span>
-  `).join('');
+  `).join(''));
 }
 
 /** The field for a new photo's file name, in place of its Add button (or back). */
@@ -2626,7 +2627,7 @@ function checkOcEmailTypo(val) {
     _lastOcCorrection = correction;
     suggestEl.style.display = 'inline-block';
     suggestEl.className = 'email-suggest-correction';
-    suggestEl.innerHTML = `Did you mean <strong style="text-decoration:underline;">${escapeHtml(correction)}</strong>?`;
+    draw(suggestEl, `Did you mean <strong style="text-decoration:underline;">${escapeHtml(correction)}</strong>?`);
   } else {
     _lastOcCorrection = '';
     suggestEl.style.display = 'none';
@@ -3377,7 +3378,7 @@ function renderOcImportGmailModal() {
     }).join('')
     : '<div style="font-size:13px;color:var(--os-muted);font-style:italic;padding:10px 0;">Run a search to find submission emails. New contributors are matched by sender; anyone already in this project is skipped.</div>';
 
-  modal.innerHTML = `
+  draw(modal, `
     <div class="card" style="width:94%;max-width:620px;max-height:90vh;overflow-y:auto;padding:24px;position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcImportGmailModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       <div style="font-family:var(--os-font);font-size:20px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">📨 Import Submissions from Gmail</div>
@@ -3401,7 +3402,7 @@ function renderOcImportGmailModal() {
         <button class="btn" ${on.click('closeOcImportGmailModal')}>Close</button>
         <button class="btn gold" id="oc-sub-import-btn" ${on.click('ocImportGmailConfirm')} ${_ocSubmissionResults.length ? '' : 'disabled'}>Import Selected</button>
       </div>
-    </div>`;
+    </div>`);
 }
 
 /** The emails a Gmail search finds, one for each sender who isn't in this project yet. */
@@ -3533,13 +3534,13 @@ async function ocToggleInlineThread(cId, threadId, title) {
 
   container.style.display = 'block';
   container.dataset.currentThreadId = threadId;
-  container.innerHTML = `
+  draw(container, `
     <div style="display:flex;align-items:center;gap:6px;color:var(--os-muted);font-style:italic;padding:8px 0;">
       <span class="spinner"></span> Loading ${title}...
-    </div>`;
+    </div>`);
 
   if (!hasBackend('gmail', sheetsUrl)) {
-    container.innerHTML = `<div style="color:var(--os-text-bad);padding:4px 0;">Connect Google Sheets first to preview Gmail threads.</div>`;
+    draw(container, `<div style="color:var(--os-text-bad);padding:4px 0;">Connect Google Sheets first to preview Gmail threads.</div>`);
     return;
   }
 
@@ -3553,7 +3554,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
     if (data.error) throw new Error(data.error);
 
     if (!data.messages || data.messages.length === 0) {
-      container.innerHTML = `<div style="color:var(--os-muted);font-style:italic;padding:4px 0;">No messages found in this thread.</div>`;
+      draw(container, `<div style="color:var(--os-muted);font-style:italic;padding:4px 0;">No messages found in this thread.</div>`);
       return;
     }
 
@@ -3579,17 +3580,17 @@ async function ocToggleInlineThread(cId, threadId, title) {
         </div>`;
     }).join('');
 
-    container.innerHTML = `
+    draw(container, `
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--os-hair);padding-bottom:6px;margin-bottom:10px;">
         <strong style="color:var(--os-ink-hover);font-size:12.5px;">✉ ${title} Preview</strong>
         <button class="btn sm" ${on.click('ocHideInlineThread', String(cId))} style="padding:0 8px;height:20px;font-size:12.5px;margin:0;">Hide</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         ${msgsHtml}
-      </div>`;
+      </div>`);
   } catch (err) {
     console.error('Failed to fetch Gmail thread:', err);
-    container.innerHTML = `<div style="color:var(--os-text-bad);padding:4px 0;">✕ Error: ${escapeHtml(err.message)}</div>`;
+    draw(container, `<div style="color:var(--os-text-bad);padding:4px 0;">✕ Error: ${escapeHtml(err.message)}</div>`);
   }
 }
 
@@ -3627,7 +3628,7 @@ function renderOcEditModalContent(cId) {
   const c = proj.contributors.find(x => x.id === cId);
   if (!c) return;
 
-  modal.innerHTML = `
+  draw(modal, `
     <div class="card" style="width:94%;max-width:500px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcEditModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
       
@@ -3670,7 +3671,7 @@ function renderOcEditModalContent(cId) {
         <button class="btn" ${on.click('closeOcEditModal')}>Cancel</button>
         <button class="btn gold" ${on.click('saveOcContributor', String(c.id))}>Save Changes</button>
       </div>
-    </div>`;
+    </div>`);
 }
 
 async function ocClearUndeliverable(cId) {

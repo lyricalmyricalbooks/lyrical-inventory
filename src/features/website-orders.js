@@ -24,6 +24,7 @@ import { askScript } from '../data/sheet-script.js';
 import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay, today } from '../lib/calendar-day.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
@@ -172,9 +173,9 @@ function setWebScanning(on) {
   _webScanning = !!on;
   if (!on) return;
   const strip = $('web-orders-status');
-  if (strip) strip.innerHTML = webScanStatusHtml({ scanning: true });
+  if (strip) draw(strip, webScanStatusHtml({ scanning: true }));
   const list = $('orders-list');
-  if (list) list.innerHTML = webOrdersSkeletonHtml(3);
+  if (list) draw(list, webOrdersSkeletonHtml(3));
 }
 
 export function renderOrders() {
@@ -217,18 +218,18 @@ export function renderOrders() {
   }
   const strip = $('web-orders-status');
   if (strip) {
-    strip.innerHTML = webScanStatusHtml({
+    draw(strip, webScanStatusHtml({
       newCount: readyCount,
       appliedCount,
       lastScan: mem.lastScan || null,
-    });
+    }));
   }
 
   if (!visible.length) {
     const msg = hiddenCount > 0
       ? `<div class="empty-state web-empty success"><div class="e-icon">✅</div><strong>Everything is up to date</strong><span>All ${hiddenCount} found order(s) are already applied or hidden. Scan again to check for newer receipts.</span></div>`
       : `<div class="empty-state web-empty"><div class="e-icon">📬</div><strong>No orders found for this book</strong><span>Make sure Google Sheets is connected, then press Scan Gmail at the top of this screen.</span></div>`;
-    list.innerHTML = msg;
+    draw(list, msg);
     $('apply-all-btn').disabled = true;
     setApplyAllHint(hiddenCount > 0 ? 'Nothing new to apply. Scan Gmail again for newer receipts.' : 'Scan Gmail first to find new orders.');
     return;
@@ -236,7 +237,7 @@ export function renderOrders() {
 
   const expanded = new Set([...list.querySelectorAll('.phone-order-details[open]')].map(el => el.dataset.order));
   const postage = linkablePostageExpenses();
-  list.innerHTML = visible.map(o => {
+  draw(list, visible.map(o => {
     const done = isApplied(o);
     const cancelled = isCancelled(o);
     const addrParts = [o.shipAddr1, o.shipCity, o.shipProvince, o.shipCountry].filter(Boolean);
@@ -298,7 +299,7 @@ export function renderOrders() {
         </div>
       </div>
     </div>`;
-  }).join('');
+  }).join(''));
 
   if (hiddenCount > 0 && !showAll) {
     list.innerHTML += `<div class="orders-hidden-note">${hiddenCount} already-applied or hidden order(s) hidden.</div>`;

@@ -2,6 +2,7 @@
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
 import { resetCategoryAutofill } from './tax-entries.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { followableUrl } from '../lib/receipt-links.js';
@@ -55,11 +56,11 @@ function renderExpFileList() {
   const list = $('exp-file-list'), dz = $('exp-dropzone'), title = $('exp-dropzone-title');
   const n = _expReceiptPicks.length;
   if (list) {
-    list.innerHTML = _expReceiptPicks.map((f, i) => `<div class="dz-file">
+    draw(list, _expReceiptPicks.map((f, i) => `<div class="dz-file">
       <div class="dz-thumb" aria-hidden="true">${/pdf/i.test(f.type || f.name) ? '📄' : '🧾'}</div>
       <div class="dz-fname" title="${escapeHtml(f.name)}">${n > 1 ? `${i + 1}. ` : ''}${escapeHtml(f.name)}</div>
       <button class="dz-remove" type="button" title="Remove this receipt" aria-label="Remove receipt ${escapeHtml(f.name)}" ${on.click('expFileClear', now('event'), i)}>×</button>
-    </div>`).join('');
+    </div>`).join(''));
   }
   if (dz) {
     dz.style.display = n >= MAX_RECEIPT_PICKS ? 'none' : 'flex';
@@ -444,11 +445,11 @@ function _renderExpenseReceiptsModal() {
   const body = $('exp-receipts-list'), sub = $('exp-receipts-sub'), addBtn = $('exp-receipts-add-btn');
   const exp = (getState().expenses || []).find(x => x.id === _openReceiptsExpenseId);
   if (!body) return;
-  if (!exp) { body.innerHTML = '<div class="empty-state">This expense is no longer in the ledger.</div>'; return; }
+  if (!exp) { draw(body, '<div class="empty-state">This expense is no longer in the ledger.</div>'); return; }
   if (sub) sub.textContent = `${exp.desc || 'Expense'} · ${fmtD(exp.date) ?? ''} · ${fmt(exp.origAmount ?? exp.amount, exp.origCurrency || exp.currency)}`;
   const refs = receiptRefsOf(exp);
   if (addBtn) addBtn.disabled = refs.length >= MAX_RECEIPT_PICKS;
-  body.innerHTML = refs.length ? refs.map((r, i) => {
+  draw(body, refs.length ? refs.map((r, i) => {
     const name = receiptRefName(r);
     const open = isLocalReceipt(r)
       ? `<button type="button" class="btn sm" ${on.click('viewLocalReceipt', localRefPath(r))}>Open</button>`
@@ -458,7 +459,7 @@ function _renderExpenseReceiptsModal() {
       <div class="exp-receipt-name"><strong>${refs.length > 1 ? `${i + 1}. ` : ''}${escapeHtml(name)}</strong><span>${isLocalReceipt(r) ? 'In your receipts folder' : (isOurCloudReceipt(r) ? 'Saved in the cloud' : 'Linked file')}</span></div>
       <div class="exp-receipt-actions">${open}<button type="button" class="btn sm danger-btn" ${on.click('removeReceiptFromExpense', i)} aria-label="Remove receipt ${escapeHtml(name)}">Remove</button></div>
     </div>`;
-  }).join('') : '<div class="exp-receipts-empty">No receipts on this expense yet.</div>';
+  }).join('') : '<div class="exp-receipts-empty">No receipts on this expense yet.</div>');
   _hydrateReceiptThumbs(body);
 }
 

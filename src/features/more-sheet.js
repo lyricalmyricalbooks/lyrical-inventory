@@ -1,6 +1,7 @@
 // The phone's bar along the bottom, and the sheet behind its More button.
 import { renderBookChips } from './book-menu.js';
 import { exposeToPage, pageOpenedBy, pressPasses } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { moreIconFor, moreIconHtml } from '../lib/more-icons.js';
 
 // The phone bottom nav holds four everyday destinations (Sell raised in the
@@ -43,7 +44,7 @@ function iconiseMoreTile(button) {
   const stamp = button.querySelector('.snav-ic');
   if (!name || !stamp) return;
   stamp.removeAttribute('data-ink');
-  stamp.innerHTML = moreIconHtml(name);
+  draw(stamp, moreIconHtml(name));
 }
 
 export function openMoreSheet() {

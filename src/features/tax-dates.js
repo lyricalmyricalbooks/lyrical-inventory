@@ -3,6 +3,7 @@
 // To-do list asks it for what is due. The rules are in src/lib/tax-dates.js.
 import { authorSlips } from './author-slips.js';
 import { stockWorthAt } from './stock-count.js';
+import { draw } from '../lib/draw.js';
 import { taxDates, taxReminders, taxYear } from '../lib/tax-dates.js';
 import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -71,7 +72,7 @@ function renderTodayTax() {
   el.hidden = !first;
   if (!first) { el.innerHTML = ''; return; }
   const more = rest.length ? `<small>And ${rest.length} more in To-do</small>` : '';
-  el.innerHTML = `<button type="button" class="today-tax is-${first.status}" data-fix="taxcenter" data-fix-tab="yearend"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-tax"/></svg><span><strong>${first.name}</strong><small>${first.due}</small></span>${more}</button>`;
+  draw(el, `<button type="button" class="today-tax is-${first.status}" data-fix="taxcenter" data-fix-tab="yearend"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-tax"/></svg><span><strong>${first.name}</strong><small>${first.due}</small></span>${more}</button>`);
 }
 
 export { datesFor, markTaxDone, remindersNow, renderTodayTax };

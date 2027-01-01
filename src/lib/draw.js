@@ -1,0 +1,117 @@
+// Drawing markup on the page without rebuilding what has not changed.
+//
+//   draw(el, `<ul>…</ul>`)     in place of   el.innerHTML = `<ul>…</ul>`
+//
+// The page ends up exactly as if everything inside had been thrown away and made again, but the parts that came out the
+// same stay as they were: a list keeps its place, a picture doesn't load twice, and a field somebody is in keeps its
+// cursor. Anything that looks or reads differently, down to a tick or a half-typed number, is replaced.
+//
+// Because what stays is the same element, a listener put on something *inside* `el` by hand would be added twice. Name
+// what a button does in the markup instead (src/lib/actions.js), or listen on `el` itself.
+
+const FIELDS = 'input, select, textarea';
+/** A row is replaced whole: its "Details" button and labels (src/lib/phone-layout.js) are made from all of its cells. */
+const WHOLE = new Set(['TR', 'INPUT', 'SELECT', 'TEXTAREA', 'svg']);
+
+let keepTyped = false;
+
+/**
+ * Redraw a page nobody asked to see redrawn: another device sold a copy. What is being typed or ticked stays.
+ * @param {() => void} render
+ */
+export function refreshing(render) {
+  const before = keepTyped;
+  keepTyped = true;
+  try { render(); } finally { keepTyped = before; }
+}
+
+/** @param {any} field what it holds now, beyond its markup */
+const held = (field) => (field.type === 'checkbox' || field.type === 'radio' ? field.checked
+  : field.type === 'file' ? field.files.length : field.tagName === 'SELECT' ? field.selectedIndex : field.value);
+
+function sameFields(/** @type {any} */ now, /** @type {any} */ next) {
+  if (keepTyped) return true;
+  if (now.matches(FIELDS)) return held(now) === held(next);
+  const a = now.querySelectorAll(FIELDS);
+  const b = next.querySelectorAll(FIELDS);
+  for (let i = 0; i < a.length; i++) if (held(a[i]) !== held(b[i])) return false;
+  return true;
+}
+
+// What src/lib/phone-layout.js adds to a table row once it is on the page. It is no reason to draw the row again.
+const ADDED = new Set(['role', 'data-phone-label']);
+const ADDED_CLASS = /^(phone-.*|is-selectable|has-label-button)$/;
+const isAdded = (/** @type {any} */ node) => node.nodeType === 1 && node.classList.contains('phone-record-toggle');
+const ownClasses = (/** @type {Element} */ el) => [...el.classList].filter((name) => !ADDED_CLASS.test(name)).join(' ');
+const ownAttributes = (/** @type {Element} */ el) => [...el.attributes]
+  .filter(({ name, value }) => !ADDED.has(name) && name !== 'class' && !(name === 'id' && value.startsWith('phone-record-field-')));
+
+function sameRowPart(/** @type {any} */ now, /** @type {any} */ next) {
+  if (now.nodeType !== next.nodeType || now.nodeName !== next.nodeName) return false;
+  if (now.nodeType !== 1) return now.nodeValue === next.nodeValue;
+  const attributes = ownAttributes(now);
+  if (attributes.length !== ownAttributes(next).length || ownClasses(now) !== ownClasses(next)
+    || attributes.some(({ name, value }) => next.getAttribute(name) !== value)) return false;
+  const children = [...now.childNodes].filter((child) => !isAdded(child));
+  return children.length === next.childNodes.length && children.every((child, i) => (
+    now.nodeName === 'TR' ? sameRowPart(child, next.childNodes[i]) : child.isEqualNode(next.childNodes[i])));
+}
+
+function same(/** @type {any} */ now, /** @type {any} */ next) {
+  const alike = now.isEqualNode(next) || (now.nodeName === 'TR' && next.nodeName === 'TR' && sameRowPart(now, next));
+  return alike && (now.nodeType !== 1 || sameFields(now, next));
+}
+
+/** Somebody is in the middle of typing in there. */
+const beingTyped = (/** @type {any} */ node) => {
+  const at = /** @type {any} */ (node.ownerDocument.activeElement);
+  return keepTyped && node.contains(at) && at.matches(FIELDS) && at.value !== (at.defaultValue ?? at.value);
+};
+
+/** The same box with something else in it, so only the inside needs drawing. */
+const sameBox = (/** @type {any} */ now, /** @type {any} */ next) => now.nodeType === 1 && now.nodeName === next.nodeName
+  && !WHOLE.has(now.nodeName) && now.cloneNode(false).isEqualNode(next.cloneNode(false));
+
+/** @param {Element} el @param {Element} next */
+function drawInside(el, next) {
+  const was = [...el.childNodes];
+  const will = [...next.childNodes];
+  let start = 0;
+  while (start < was.length && start < will.length && same(was[start], will[start])) start++;
+  let wasEnd = was.length;
+  let willEnd = will.length;
+  while (wasEnd > start && willEnd > start && same(was[wasEnd - 1], will[willEnd - 1])) { wasEnd--; willEnd--; }
+  const after = was[wasEnd] || null;
+  for (let i = start; i < Math.max(wasEnd, willEnd); i++) {
+    const now = i < wasEnd ? was[i] : null;
+    const then = i < willEnd ? will[i] : null;
+    if (now && beingTyped(now) && !(then && sameBox(now, then))) continue;
+    if (!then) now?.remove();
+    else if (!now) el.insertBefore(then, after);
+    else if (same(now, then)) continue;
+    else if (sameBox(now, then)) drawInside(/** @type {Element} */ (now), /** @type {Element} */ (then));
+    else el.replaceChild(then, now);
+  }
+}
+
+/** @type {Document | undefined} A page that is never shown, so pictures in the markup don't load before they are needed. */
+let aside;
+
+/**
+ * Put `html` inside `el`, touching only what is different from what is there.
+ * @param {Element} el @param {string} html
+ */
+export function draw(el, html) {
+  if (!el.firstElementChild || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') { el.innerHTML = html; return; }
+  aside ??= document.implementation.createHTMLDocument('');
+  const next = aside.importNode(el, false);
+  next.innerHTML = html;
+  const at = /** @type {any} */ (el.ownerDocument.activeElement);
+  const place = at && at !== el && el.contains(at) && at.id ? { id: at.id, tag: at.tagName } : null;
+  drawInside(el, next);
+  // The field somebody is in had to be replaced: put them back in the new one.
+  if (place && !el.contains(at)) {
+    const again = /** @type {HTMLElement | null} */ (el.querySelector(`#${CSS.escape(place.id)}`));
+    if (again?.tagName === place.tag && !again.hasAttribute('data-on-focus')) again.focus({ preventScroll: true });
+  }
+}

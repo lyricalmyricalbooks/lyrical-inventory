@@ -10,6 +10,7 @@
 // why "Show them again" on either list restores both.
 
 import { BOOKS, states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { runLedgerChecks, foldFields, quietKey } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
 import { registerActions } from '../lib/actions.js';
@@ -361,16 +362,16 @@ function renderLedgerChecks() {
     : '';
 
   if (!open.length) {
-    host.innerHTML = undoBar + `<div class="empty-state sys-empty">
+    draw(host, undoBar + `<div class="empty-state sys-empty">
         <div class="e-icon" aria-hidden="true">✓</div>
         <strong>Nothing looks wrong</strong>
         <span>No costs or sales entered twice, no amounts or dates that look like typing slips, and no price changes the books missed.
           This checks again every time you open it.</span>
-      </div>${hiddenNote}`;
+      </div>${hiddenNote}`);
     return;
   }
 
-  host.innerHTML = undoBar + summaryHtml(open) + filterHtml(open) + GROUPS.map(g => groupHtml(g, list)).join('') + hiddenNote;
+  draw(host, undoBar + summaryHtml(open) + filterHtml(open) + GROUPS.map(g => groupHtml(g, list)).join('') + hiddenNote);
 }
 
 /** How many things, and how sure, before any card: the page's answer to "is something wrong?". */

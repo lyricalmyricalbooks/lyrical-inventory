@@ -9,6 +9,7 @@ import { carrierQuoteDisclosure } from '../lib/carriers/quote-disclosure.js';
 import { describePendingShippoTx, findPendingShippoBlock } from '../lib/carriers/shippo-recovery.js';
 import { shippoLabelExtras, toShippoParcel } from '../lib/carriers/shippo-rules.js';
 import { normalizeCountryCode, resolveCountryCode } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion, clearFieldErrors, confirmDialog, validateFields } from '../lib/modal.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
@@ -102,7 +103,7 @@ export function renderShippingChargePrediction(rates) {
     ? `${prediction.canadaPostCount} Canada Post option${prediction.canadaPostCount === 1 ? '' : 's'} returned by Shippo.`
     : 'No Canada Post rate returned; prediction used your selected fallback.';
 
-  card.innerHTML = `
+  draw(card, `
     <div class="shipping-prediction-topline">
       <div>
         <div class="shipping-prediction-label">Recommended website charge</div>
@@ -116,7 +117,7 @@ export function renderShippingChargePrediction(rates) {
       <div><strong>Fastest option</strong><span>${fastest ? `${escapeHtml(fastest.provider || 'Carrier')} · ${fastest.estimated_days || '?'} day${parseInt(fastest.estimated_days) === 1 ? '' : 's'}` : 'No transit estimate returned'}</span></div>
     </div>
     <div class="shipping-prediction-note">${escapeHtml(canadaPostNote)} Use this as a pricing recommendation before publishing customer-facing flat rates.</div>
-  `;
+  `);
   card.style.display = 'block';
 }
 
@@ -275,15 +276,15 @@ export function renderShippoRateReadiness() {
   screens.renderShippingWalkthroughSteps();
   const { missing } = shippoRateFormState();
   if (!missing.length) {
-    host.innerHTML = '<span class="pill green">✓ Ready to quote</span>'
-      + '<span class="ship-readiness-note">Sender, recipient and parcel are all filled in.</span>';
+    draw(host, '<span class="pill green">✓ Ready to quote</span>'
+      + '<span class="ship-readiness-note">Sender, recipient and parcel are all filled in.</span>');
     return;
   }
   const names = missing.map(r => r.label ?? 'A required detail');
   const shown = names.slice(0, 3).join(' · ');
   const rest = names.length > 3 ? ` · +${names.length - 3} more` : '';
-  host.innerHTML = `<span class="pill amber">● ${missing.length} still needed</span>`
-    + `<span class="ship-readiness-note">${escapeHtml(shown + rest)}</span>`;
+  draw(host, `<span class="pill amber">● ${missing.length} still needed</span>`
+    + `<span class="ship-readiness-note">${escapeHtml(shown + rest)}</span>`);
 }
 
 /**
@@ -613,7 +614,7 @@ export async function calculateShippoRates() {
     console.error(err);
     if (loading) loading.style.display = 'none';
     if (list) {
-      list.innerHTML = `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-weight:600; font-size:14px;">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`;
+      draw(list, `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-weight:600; font-size:14px;">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`);
       list.style.display = 'flex';
     }
   }

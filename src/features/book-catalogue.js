@@ -7,6 +7,7 @@ import { forgetProfitBook } from './profit-settings.js';
 import { queueSheetsRename } from './sheets-bridge.js';
 import { on } from '../lib/actions.js';
 import { hexToRgba } from '../lib/color.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { sheetTabKey } from '../lib/sheet-sync.js';
@@ -124,28 +125,28 @@ export function renderCatalogList() {
   const regularBooks = BOOK_LIST.filter(b => !isTestBook(b));
 
   if (regularBooks.length === 0) {
-    container.innerHTML = `
+    draw(container, `
       <div class="empty-state sys-empty" style="padding:32px; text-align:center;">
         <div class="e-icon" aria-hidden="true">📚</div>
         <strong style="color:var(--os-ink); font-size:14px;">No books yet</strong>
         <p>Add your first title to start counting stock and sales.</p>
         <button class="btn gold lg" ${on.click('openAddBookModal')}>+ Add your first book</button>
-      </div>`;
+      </div>`);
   } else {
-    container.innerHTML = regularBooks.map(catalogCardHtml).join('');
+    draw(container, regularBooks.map(catalogCardHtml).join(''));
   }
 
   if (testContainer) {
     if (testBooks.length === 0) {
-      testContainer.innerHTML = `
+      draw(testContainer, `
         <div class="empty-state" style="padding:16px;text-align:center;">
           <div class="e-icon" aria-hidden="true">🧪</div>
           <strong style="color:var(--os-ink);font-size:13px;">No test books</strong>
           <p>Put “test” in a book’s title to keep it here.</p>
           <button type="button" class="btn sm" ${on.click('openAddBookModal')}>+ Add a test book</button>
-        </div>`;
+        </div>`);
     } else {
-      testContainer.innerHTML = testBooks.map(catalogCardHtml).join('');
+      draw(testContainer, testBooks.map(catalogCardHtml).join(''));
     }
   }
 }

@@ -6,6 +6,7 @@ import { exposeToPage, on, registerActions } from '../lib/actions.js';
 import { expensesInSettleUp } from '../lib/artist-settlement.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml, safeHttpUrl } from '../lib/html.js';
 import { authorExpensesOwed } from '../lib/money-totals.js';
 import { fmt, fmtD } from '../lib/money.js';
@@ -51,7 +52,7 @@ export function renderPendingExpenses() {
   const open = _allPendingFor === activeBook;
   const foldable = pending.length > PENDING_PREVIEW + 2; // never a tap for one or two more
   const more = foldable ? `<button type="button" class="btn sm" style="place-self:center;margin-block:var(--space-2) var(--space-4);" data-action="pending.all" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${pending.length}`}</button>` : '';
-  list.innerHTML = (foldable && !open ? pending.slice(0, PENDING_PREVIEW) : pending).map(e => `
+  draw(list, (foldable && !open ? pending.slice(0, PENDING_PREVIEW) : pending).map(e => `
     <div class="pending-card">
       <div>
         <div class="pending-card-head">
@@ -65,7 +66,7 @@ export function renderPendingExpenses() {
         ${settle.ids.has(String(e.id)) ? settleHtml + (settle.publisherPays ? payHtml : '') : payHtml}
         <button class="btn gold" ${on.click('markExpenseReceived', e.id)}>✓ Mark received</button>
       </div>
-    </div>`).join('') + more;
+    </div>`).join('') + more);
 }
 
 /** Let the page's buttons reach this. */

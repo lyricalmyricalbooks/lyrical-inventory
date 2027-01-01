@@ -1,6 +1,7 @@
 // Day and night mode: the Appearance buttons, and following the device while
 // the choice is "Auto". The choice itself lives in lib/theme.js.
 import { exposeToPage, on } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import {
   THEME_LABELS, THEME_PREFERENCES, applyThemeToDocument, nextThemePreference, normalizeThemePreference, oppositeThemePreference,
@@ -28,13 +29,13 @@ function renderThemeControls() {
     // Built once; afterwards only its state changes, so a click never destroys
     // the button the person is still using.
     if (!group.children.length) {
-      group.innerHTML = THEME_PREFERENCES.map((pref) => `
+      draw(group, THEME_PREFERENCES.map((pref) => `
         <button type="button" class="theme-seg-opt" role="radio"
                 data-theme-opt="${pref}" ${on.click('setThemePreference', pref)}
                 title="${THEME_SUB_COPY[pref]}">
           <span class="tso-ico" aria-hidden="true">${THEME_OPTION_ICONS[pref]}</span
           ><span class="tso-txt">${THEME_LABELS[pref]}</span>
-        </button>`).join('');
+        </button>`).join(''));
     }
     group.querySelectorAll('[data-theme-opt]').forEach((btn) => {
       const chosen = btn.dataset.themeOpt === themePreference;

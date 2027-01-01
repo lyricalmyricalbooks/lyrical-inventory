@@ -1,5 +1,6 @@
 /** Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting. */
 import { costIconHtml } from './bento.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -309,7 +310,7 @@ export function renderReceiptProblemPanel() {
     return;
   }
   const groups = summarizeReceiptProblems(_lastReceiptProblems);
-  el.innerHTML = `<div class="tc-problem-head">`
+  draw(el, `<div class="tc-problem-head">`
     + `<span class="tc-problem-icon">⚠️</span>`
     + `<div><strong>${_lastReceiptProblems.length} receipt${_lastReceiptProblems.length === 1 ? '' : 's'} could not be moved:</strong></div>`
     + `</div>`
@@ -317,7 +318,7 @@ export function renderReceiptProblemPanel() {
       `<li><strong>${g.count}×</strong> ${escapeHtml(g.reason)}</li>`).join('')}</ul>`
     + `<div class="tc-problem-action">`
     + `<button class="btn sm" type="button" ${on.click('copyReceiptDiagnostic')}>📋 Copy diagnostic report</button>`
-    + `</div>`;
+    + `</div>`);
   el.style.display = '';
 }
 
@@ -417,7 +418,7 @@ export function openCloudReceiptsModal() {
     countEl.textContent = bits.length ? bits.join(' · ') : 'Nothing stored outside your folder';
   }
 
-  body.innerHTML = rows.length
+  draw(body, rows.length
     ? rows.map(r => {
       const links = r.urls.map((u, i) => {
         const external = isExternalLink(u);
@@ -441,7 +442,7 @@ export function openCloudReceiptsModal() {
         <div class="cloud-receipt-side">${links}</div>
       </div>`;
     }).join('')
-    : '<div class="cloud-receipt-empty">Every receipt is already filed in your folder.</div>';
+    : '<div class="cloud-receipt-empty">Every receipt is already filed in your folder.</div>');
 
   openM('cloud-receipts');
 }

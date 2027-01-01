@@ -12,6 +12,7 @@ import { calculateBreakEven } from '../lib/breakeven.js';
 import { sumMoney } from '../lib/cents.js';
 import { chanLabel, channelColor } from '../lib/channel-colors.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { fmtWhole } from '../lib/money.js';
@@ -67,7 +68,7 @@ function catalogueEmptyHtml() {
 export function showCatalogueSkeleton() {
   const list = $('all-books-list');
   if (!list || list.dataset.loaded === '1') return;
-  list.innerHTML = catalogueSkeletonHtml();
+  draw(list, catalogueSkeletonHtml());
 }
 
 // ── ALL BOOKS OVERVIEW
@@ -122,7 +123,7 @@ export function renderPhoneBooks(allBooksVisible) {
       .map(([chan, t]) => ({ name: chanLabel(chan), pct: grand > 0 ? Math.round((t.revenue || 0) / grand * 100) : 0, color: channelColor(chan), rev: t.revenue || 0 }))
       .sort((x, y) => y.rev - x.rev);
   }
-  el.innerHTML = phoneBooksHtml({
+  draw(el, phoneBooksHtml({
     books,
     totals: {
       revenueText: [...revenueByCur].filter(([, v]) => v > 0).map(([c, v]) => fmtWhole(v, c)).join(' + '),
@@ -132,7 +133,7 @@ export function renderPhoneBooks(allBooksVisible) {
     mix,
     sort: storageGet(PHONE_BOOKS_SORT_KEY, 'revenue'),
     channelsOpen: phoneChannelsOpen,
-  });
+  }));
 }
 
 export function cyclePhoneBooksSort() {
@@ -155,9 +156,9 @@ function renderAllBooksStrips(allBooksVisible) {
   // later boot step calls it again.
   list.dataset.loaded = '1';
   if (!allBooksVisible.length) {
-    list.innerHTML = catalogueEmptyHtml();
+    draw(list, catalogueEmptyHtml());
   } else {
-    list.innerHTML = allBooksVisible.map(book => {
+    draw(list, allBooksVisible.map(book => {
     const s = states[book.id] || defaultState(book);
     const owedNow = storesOwedTotals([{ stores: s.stores, currency: book.currency }], book.currency);
     const owed = owedNow.byCurrency.reduce((n, b) => n + b.amount, 0);
@@ -197,7 +198,7 @@ function renderAllBooksStrips(allBooksVisible) {
           <span>Open</span>        </button>
       </div>
     </div>`;
-    }).join('');
+    }).join(''));
   }
 }
 

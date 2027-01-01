@@ -3,6 +3,7 @@
 // (visibleAttentionResult in main.js), so the count here, the badge in the menu
 // and the To-do page always agree. "See all" opens the list in place; when only
 // one thing waits, its own button sits on the line instead.
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { isUrgent } from '../lib/attention-signals.js';
 import { registerActions } from '../lib/actions.js';
@@ -64,13 +65,13 @@ function renderNeedsYou(result, { tab = '', hidden = false, rowHtml, fixHtml }) 
   const button = single
     ? fixHtml({ ...line.fix, label: 'Look at it' }, 'btn needs-you-btn')
     : `<button type="button" class="btn needs-you-btn" data-action="needsYou.toggle" aria-expanded="${open}" aria-controls="needs-you-list">${open ? 'Close' : 'See all'}</button>`;
-  host.innerHTML = `<div class="needs-you-line">
+  draw(host, `<div class="needs-you-line">
       <span class="needs-you-dot" aria-hidden="true"></span>
       <strong class="needs-you-count">${escapeHtml(line.count)}</strong>
       <span class="needs-you-sum">${escapeHtml(line.summary)}</span>
       ${button}
     </div>
-    <div class="needs-you-list" id="needs-you-list"${open && !single ? '' : ' hidden'}>${open && !single ? line.rows.map(rowHtml).join('') : ''}</div>`;
+    <div class="needs-you-list" id="needs-you-list"${open && !single ? '' : ' hidden'}>${open && !single ? line.rows.map(rowHtml).join('') : ''}</div>`);
 }
 
 /** Wired once by main.js, which knows how to draw the line again. */

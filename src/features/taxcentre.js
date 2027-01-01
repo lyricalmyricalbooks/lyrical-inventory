@@ -7,6 +7,7 @@
  */
 import { states } from '../core/store.js';
 import { openArtistPayoutEditor, renderExpenseRules, showGstFields } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { _warmGeminiModelCache } from '../lib/gemini-quota.js';
 import { loadReceiptFolderHandle } from './receipts.js';
 import { renderShippingReconciliationWorklist } from './shipping-orders.js';
@@ -146,7 +147,7 @@ function _tcRenderStatusHeaders() {
   if (_zonosStatusEl && TAX_CENTER.settings?.zonosLastTestAt) {
     const last = new Date(TAX_CENTER.settings.zonosLastTestAt);
     if (!isNaN(last)) {
-      _zonosStatusEl.innerHTML = `<span class="tc-status-ok">✓ API connection active</span> <span class="tc-status-meta">(tested ${last.toLocaleDateString()} ${last.toLocaleTimeString()})</span>`;
+      draw(_zonosStatusEl, `<span class="tc-status-ok">✓ API connection active</span> <span class="tc-status-meta">(tested ${last.toLocaleDateString()} ${last.toLocaleTimeString()})</span>`);
     }
   }
 
@@ -169,7 +170,7 @@ function _tcRenderStatusHeaders() {
   if (_cpStatusEl && TAX_CENTER.settings?.cpLastTestAt) {
     const last = new Date(TAX_CENTER.settings.cpLastTestAt);
     if (!isNaN(last)) {
-      _cpStatusEl.innerHTML = `<span class="tc-status-ok">✓ API connection active</span> <span class="tc-status-meta">(tested ${last.toLocaleDateString()} ${last.toLocaleTimeString()})</span>`;
+      draw(_cpStatusEl, `<span class="tc-status-ok">✓ API connection active</span> <span class="tc-status-meta">(tested ${last.toLocaleDateString()} ${last.toLocaleTimeString()})</span>`);
     }
   }
 
@@ -183,7 +184,7 @@ function _tcRenderStatusHeaders() {
     const inlineAuthBtn = $('tc-exp-storage-auth-btn');
     const setInline = (text, color, showAuth) => {
       if (inlineStatus) {
-        inlineStatus.innerHTML = text;
+        draw(inlineStatus, text);
         inlineStatus.style.color = color || 'var(--os-muted)';
       }
       if (inlineAuthBtn) inlineAuthBtn.style.display = showAuth ? '' : 'none';

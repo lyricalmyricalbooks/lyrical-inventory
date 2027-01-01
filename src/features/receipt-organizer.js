@@ -1,5 +1,6 @@
 /** Loose scans in the receipt folder: reading them and filing each one with its expense. */
 import { TAX_CATEGORIES, TC_CATEGORIES } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -65,7 +66,7 @@ async function openReceiptOrganizer() {
   _organizerSource = null;
   _organizerDest = null;
   const body = $('organizer-body');
-  if (body) body.innerHTML = '<div class="organizer-empty">Choose the folder your receipts are in to begin. Nothing is changed until you say so.</div>';
+  if (body) draw(body, '<div class="organizer-empty">Choose the folder your receipts are in to begin. Nothing is changed until you say so.</div>');
   const status = $('organizer-status');
   if (status) status.textContent = '';
   const runBtn = $('organizer-run-btn');
@@ -169,11 +170,11 @@ function renderOrganizerTable() {
   const body = $('organizer-body');
   if (!body) return;
   if (!_organizerPlans.length) {
-    body.innerHTML = '<div class="organizer-empty">Nothing to show yet.</div>';
+    draw(body, '<div class="organizer-empty">Nothing to show yet.</div>');
     return;
   }
 
-  body.innerHTML = `<table class="organizer-table"><thead><tr>
+  draw(body, `<table class="organizer-table"><thead><tr>
       <th>File</th><th>Goes to</th><th>Matched expense</th><th></th>
     </tr></thead><tbody>${_organizerPlans.map((p, i) => {
     const dest = p.meta.date && p.meta.cat
@@ -190,7 +191,7 @@ function renderOrganizerTable() {
         <td data-label="Matched expense">${matched}</td>
         <td><label class="organizer-skip"><input type="checkbox" ${p.skip ? 'checked' : ''} ${on.change('toggleOrganizerSkip', i, now('checked'))}> Skip</label></td>
       </tr>`;
-  }).join('')}</tbody></table>`;
+  }).join('')}</tbody></table>`);
 }
 
 function toggleOrganizerSkip(index, skip) {

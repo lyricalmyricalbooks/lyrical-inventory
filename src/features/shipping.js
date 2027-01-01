@@ -19,6 +19,7 @@
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { askScript } from '../data/sheet-script.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines, wireHandLabel } from '../lib/hand-label.js';
 import { activeBook, BOOK_LIST, BOOKS, getAllStores, getBook, getState, states } from '../core/store.js';
 import { _prefersReducedMotion, closeM, openM } from '../lib/modal.js';
@@ -333,7 +334,7 @@ function updateShippedStatusUI(h) {
   if (!status || !toggleBtn) return;
   if (h.shipped) {
     status.style.display = '';
-    status.innerHTML = `✓ Shipped${h.shippedDate ? ' on ' + fmtD(h.shippedDate) : ''}`;
+    draw(status, `✓ Shipped${h.shippedDate ? ' on ' + fmtD(h.shippedDate) : ''}`);
     toggleBtn.style.display = '';
     toggleBtn.textContent = 'Mark as not shipped';
   } else {

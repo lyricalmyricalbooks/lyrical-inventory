@@ -4,6 +4,7 @@ import { cleanBankData, mergeBankData } from '../lib/bank-sort.js';
 import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
 import { on, registerActions, registeredActions } from '../lib/actions.js';
 import { subscriptionFromSeries } from '../lib/bank-recurring.js';
+import { draw } from '../lib/draw.js';
 import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
 import { checkSubscriptionsLive, readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import { runLiveSubscriptionPass, undoSubscriptionLogEntry } from '../lib/subscription-monitor.js';
@@ -290,7 +291,7 @@ function _tcRenderRecurringMonitorBar(subs, monitorState, sugResult) {
   const checkedStr = _tcFormatRelativeCheckTime(monitorState?.lastCheckedAt);
   const errNote = lastErr ? ` · <span class="rec-dim">${escapeHtml(lastErr)}</span>` : '';
 
-  el.innerHTML = `
+  draw(el, `
     <div class="rec-monitor-left">
       <span class="rec-monitor-dot${dotCls}" aria-hidden="true"></span>
       <div>
@@ -298,7 +299,7 @@ function _tcRenderRecurringMonitorBar(subs, monitorState, sugResult) {
         <div class="rec-monitor-meta">${escapeHtml(counts.join(' · '))} · ${escapeHtml(sourceNames.join(' + '))} · Last checked ${escapeHtml(checkedStr)}${errNote}</div>
       </div>
     </div>
-    <button type="button" class="btn sm" data-action="tc.rec.checkNow"${_tcMonitorBusy ? ' disabled' : ''}>${_tcMonitorBusy ? 'Checking…' : 'Check now'}</button>`;
+    <button type="button" class="btn sm" data-action="tc.rec.checkNow"${_tcMonitorBusy ? ' disabled' : ''}>${_tcMonitorBusy ? 'Checking…' : 'Check now'}</button>`);
 }
 
 function _tcRenderRecurringLog(logEntries) {
@@ -315,14 +316,14 @@ function _tcRenderRecurringLog(logEntries) {
   el.hidden = false;
 
   if (!active.length && !_tcLogHistoryExpanded) {
-    el.innerHTML = `
+    draw(el, `
       <div class="rec-log-head" style="border-bottom:none;">
         <div class="rec-log-head-left">
           <strong>Recent app adjustments</strong>
           <span class="rec-meta rec-dim">${history.length} reviewed in history</span>
         </div>
         <button type="button" class="btn sm" data-action="tc.rec.toggleLogHistory">Show history (${history.length})</button>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -340,7 +341,7 @@ function _tcRenderRecurringLog(logEntries) {
       </div>
     </div>`).join('');
 
-  el.innerHTML = `
+  draw(el, `
     <div class="rec-log-head">
       <div class="rec-log-head-left">
         <strong>Recent app adjustments</strong>
@@ -348,7 +349,7 @@ function _tcRenderRecurringLog(logEntries) {
       </div>
       ${history.length ? `<button type="button" class="btn sm" data-action="tc.rec.toggleLogHistory">${_tcLogHistoryExpanded ? 'Hide history' : `Show history (${history.length})`}</button>` : ''}
     </div>
-    <div class="rec-log-list">${rowsHtml}</div>`;
+    <div class="rec-log-list">${rowsHtml}</div>`);
 }
 
 function _tcRenderRecurringSignals(sub) {
@@ -365,7 +366,7 @@ function _tcRenderRecurringSignals(sub) {
   const parts = [];
   if (bankMatch) parts.push(`<strong>Bank link:</strong> ${escapeHtml(bankMatch)}`);
   if (senders.length) parts.push(`<strong>Email senders:</strong> ${senders.map(escapeHtml).join(', ')}`);
-  el.innerHTML = `<div>${parts.join(' · ')}</div><button type="button" class="btn sm" data-action="tc.rec.clearSignals" data-sub-id="${escapeHtml(sub.id)}">Clear learned links</button>`;
+  draw(el, `<div>${parts.join(' · ')}</div><button type="button" class="btn sm" data-action="tc.rec.clearSignals" data-sub-id="${escapeHtml(sub.id)}">Clear learned links</button>`);
 }
 
 function _tcFindSuggestion(id) {
@@ -696,7 +697,7 @@ function _tcRenderRecurringSuggestions(result) {
     ? `From bank checks through ${escapeHtml(result.bankCoverageDate)} and attached receipts`
     : 'From attached receipts and ledger history';
 
-  el.innerHTML = `
+  draw(el, `
     <div class="rec-sug-head">
       <div class="rec-sug-head-left">
         <span class="rec-sug-title">Suggested adjustments</span>
@@ -722,7 +723,7 @@ function _tcRenderRecurringSuggestions(result) {
           </div>
         </div>
       `).join('')}
-    </div>`;
+    </div>`);
   el.hidden = false;
 }
 
@@ -737,14 +738,14 @@ function _tcRenderSubscriptionDoublesNote(subs) {
   const doubles = subs.length && !_tcDoublesNoteClosed ? findSubscriptionDoubles(subs, TAX_CENTER.businessExpenses || []) : [];
   if (!doubles.length) { el.hidden = true; el.innerHTML = ''; return; }
   const n = doubles.length;
-  el.innerHTML = `<div class="rec-alert-inner">
+  draw(el, `<div class="rec-alert-inner">
       <span class="rec-alert-icon" aria-hidden="true">📑</span>
       <div class="rec-alert-text"><strong>${n === 1 ? 'One cost looks' : `${n} costs look`} counted twice.</strong>
         A receipt was filed as its own expense for a charge a subscription already counts.</div>
       <button type="button" class="btn sm gold" ${on.click('tcReviewSubscriptionDoubles')}>Review ${n === 1 ? 'it' : 'them'}</button>
       <button class="card-x" type="button" ${on.click('tcCloseSubscriptionDoublesNote')} aria-label="Close this note"
         title="Close for now — ${n === 1 ? 'it stays' : 'they stay'} in the Review inbox, and this note comes back next time the app opens">✕</button>
-    </div>`;
+    </div>`);
   el.hidden = false;
 }
 

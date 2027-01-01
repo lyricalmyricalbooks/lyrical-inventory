@@ -21,6 +21,7 @@ import {
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { downloadBlob } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { roundCents } from '../lib/money.js';
@@ -73,11 +74,11 @@ function showArchivedCanadaPostLabels() {
   out.style.display = 'block';
 
   if (!labels.length) {
-    out.innerHTML = `
+    draw(out, `
       <div style="font-size:12.5px;color:var(--os-muted);line-height:1.5;">
         No labels stored on this device yet. Every label you buy from here is kept automatically,
         so you can reprint it later even with no internet.
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -104,14 +105,14 @@ function showArchivedCanadaPostLabels() {
       </button>
     </div>` : '';
 
-  out.innerHTML = `
+  draw(out, `
     <div style="font-size:12.5px;font-weight:700;color:var(--os-ink);margin-bottom:4px;">
       ${labels.length} label${labels.length === 1 ? '' : 's'} stored on this device
     </div>
     <div style="font-size:12.5px;color:var(--os-muted);margin-bottom:4px;">These reprint without internet — the postage is already paid.</div>
     ${manifestBanner}
     ${rows}
-  `;
+  `);
 }
 
 /**
@@ -242,9 +243,9 @@ function renderCanadaPostLabelArtifact(artifact, context) {
   if (artifact && artifact.kind === 'pdf') {
     _cpLabelObjectUrl = URL.createObjectURL(artifact.blob);
     container.classList.add('is-pdf');
-    container.innerHTML = `<iframe id="cp-label-frame" class="cp-label-frame" src="${_cpLabelObjectUrl}" title="Official Canada Post shipping label"></iframe>`;
+    draw(container, `<iframe id="cp-label-frame" class="cp-label-frame" src="${_cpLabelObjectUrl}" title="Official Canada Post shipping label"></iframe>`);
     status.className = 'cp-label-status is-official';
-    status.innerHTML = `<span aria-hidden="true">✓</span><span><strong>Official Canada Post label.</strong> Print at 100% scale on 4&quot; × 6&quot; stock or plain paper, and tape it flat over the whole parcel face.</span>`;
+    draw(status, `<span aria-hidden="true">✓</span><span><strong>Official Canada Post label.</strong> Print at 100% scale on 4&quot; × 6&quot; stock or plain paper, and tape it flat over the whole parcel face.</span>`);
     if (printBtn) printBtn.disabled = false;
     if (downloadBtn) downloadBtn.disabled = false;
     return;
@@ -254,22 +255,22 @@ function renderCanadaPostLabelArtifact(artifact, context) {
 
   if (!artifact) {
     status.className = 'cp-label-status is-warn';
-    status.innerHTML = `<span aria-hidden="true">⚠</span><span>There is nothing stored for this shipment to show.</span>`;
-    container.innerHTML = `
+    draw(status, `<span aria-hidden="true">⚠</span><span>There is nothing stored for this shipment to show.</span>`);
+    draw(container, `
       <div class="cp-label-empty">
         <div class="cp-label-empty-icon" aria-hidden="true">🏷️</div>
         <strong>No label to display</strong>
         <p>This shipment has no stored label details. If you bought it on another device, download it from your Canada Post account.</p>
-      </div>`;
+      </div>`);
     if (printBtn) printBtn.disabled = true;
     if (downloadBtn) downloadBtn.disabled = true;
     return;
   }
 
   // The drawn copy. Say so before anyone reaches for the printer.
-  container.innerHTML = generateCanadaPostLabelSvg(context);
+  draw(container, generateCanadaPostLabelSvg(context));
   status.className = 'cp-label-status is-warn';
-  status.innerHTML = `
+  draw(status, `
     <span aria-hidden="true">⚠</span>
     <span style="flex:1;">
       <strong>This is a reference copy — Canada Post will not accept it at the counter.</strong>
@@ -281,7 +282,7 @@ function renderCanadaPostLabelArtifact(artifact, context) {
         <span aria-hidden="true">🔄</span>
         <span>Retry PDF Download</span>
       </button>
-    ` : ''}`;
+    ` : ''}`);
   if (printBtn) {
     printBtn.disabled = true;
     printBtn.textContent = 'Preview only (not mailable)';
@@ -821,7 +822,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
       if (labelPanel) {
         labelPanel.style.display = 'block';
 
-        labelPanel.innerHTML = `
+        draw(labelPanel, `
           <div class="cp-purchased-panel"${isSim ? ' style="border-color:var(--os-text-warn);"' : ''}>
             ${isSim ? `
               <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;padding:10px 14px;background:var(--os-tile);border:1px solid var(--os-text-warn);border-radius:var(--os-r-field);">
@@ -953,7 +954,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
               </div>
             ` : ''}
           </div>
-        `;
+        `);
       }
 
       setLastBoughtLabel({ carrier: 'canadapost', trackingNumber: result.trackingPin || '', orderNumber: selectedOrderNumber || '' });

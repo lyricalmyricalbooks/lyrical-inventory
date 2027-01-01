@@ -4,6 +4,7 @@ import { orderLines } from '../core/order-lookup.js';
 import { readShippingFieldsFromReceipt } from './receipts.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { anyAiReady } from '../lib/claude-chat.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { fmt, fmtD } from '../lib/money.js';
@@ -132,7 +133,7 @@ function renderPostageMatchWorklist() {
     host.addEventListener('focusin', fill);
   }
 
-  host.innerHTML = expenses.map(expense => {
+  draw(host, expenses.map(expense => {
     const key = postageExpenseKey(expense);
     const reference = String(expense.ref || '').replace(/^shippo:/, '');
     const recipient = postageRecipientName(expense);
@@ -203,7 +204,7 @@ function renderPostageMatchWorklist() {
         <button type="button" class="btn sm ghost" ${on.click('dismissPostageExpense', String(key))} title="Hide this receipt from the list; it stays in your ledger" aria-label="Hide this receipt from the list; it stays in your ledger">✕</button>
       </div>
     </div>`;
-  }).join('');
+  }).join(''));
 }
 
 // Re-rank as the owner types a surname, so the suggestion tracks what they are

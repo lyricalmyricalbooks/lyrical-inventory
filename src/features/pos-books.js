@@ -20,6 +20,7 @@ import { copyTextWithFallback } from '../lib/clipboard.js';
 import { BOOKS } from '../core/store.js';
 import { posCart, renderPOS } from './pos.js';
 import { createStripePaymentLinkForBook } from './stripe-links.js';
+import { draw } from '../lib/draw.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { setSelectCurrency } from '../lib/money.js';
 import { hexToRgba } from '../lib/color.js';
@@ -76,7 +77,7 @@ function renderPosBookModalQR() {
   const note = $('pb-qr-note');
   wrap.innerHTML = '';
   if (!url) {
-    wrap.innerHTML = '<div style="color:var(--os-muted);font-size:12.5px;text-align:center;padding:1rem;">Add or generate a payment link to preview its QR.</div>';
+    draw(wrap, '<div style="color:var(--os-muted);font-size:12.5px;text-align:center;padding:1rem;">Add or generate a payment link to preview its QR.</div>');
     if (note) note.textContent = '';
     return;
   }

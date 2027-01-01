@@ -1,4 +1,5 @@
 /** Downloading every receipt as one ZIP. */
+import { draw } from '../lib/draw.js';
 import { closeM, openM } from '../lib/modal.js';
 import { toCsv } from '../lib/csv.js';
 import { downloadBlob } from '../lib/download.js';
@@ -197,8 +198,8 @@ function openExportReceiptsModal() {
   const sel = $('tc-export-year');
   if (sel) {
     const years = receiptExportYears();
-    sel.innerHTML = `<option value="">All years</option>`
-      + years.map(y => `<option value="${y}">${y}</option>`).join('');
+    draw(sel, `<option value="">All years</option>`
+      + years.map(y => `<option value="${y}">${y}</option>`).join(''));
     // Default to the most recent year with receipts — the usual reason to
     // export is the tax year just finished.
     if (years.length) sel.value = years[0];

@@ -15,6 +15,7 @@
 import { AI_OFF, aiOff } from '../lib/ai-switch.js';
 import { attentionInput } from './attention.js';
 import { BOOKS, states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { bulkModes, previewBulk } from '../lib/intel-bulk.js';
 import { coverHtml } from './bento.js';
 import { recognizedRevenueOf } from './dashboard.js';
@@ -659,10 +660,10 @@ function renderIntel({ keep = false } = {}) {
   }
 
   const rail = $i('intel-rail');
-  if (rail) rail.innerHTML = intelRailHtml();
+  if (rail) draw(rail, intelRailHtml());
 
   const modelSwitch = $i('intel-model-switch');
-  if (modelSwitch) modelSwitch.innerHTML = intelModelSwitchHtml();
+  if (modelSwitch) draw(modelSwitch, intelModelSwitchHtml());
 
   const gate = $i('intel-disclosure');
   const accepted = disclosureAccepted();
@@ -692,9 +693,9 @@ function renderIntel({ keep = false } = {}) {
   const clear = $i('intel-clear');
   if (clear) clear.hidden = INTEL_MESSAGES.length === 0;
 
-  thread.innerHTML = INTEL_MESSAGES.length
+  draw(thread, INTEL_MESSAGES.length
     ? INTEL_MESSAGES.map(intelMessageHtml).join('') + (intelPending ? intelPendingHtml() : '')
-    : (intelPending ? intelPendingHtml() : intelEmptyHtml());
+    : (intelPending ? intelPendingHtml() : intelEmptyHtml()));
 
   if (keep) {
     thread.scrollTop = top;

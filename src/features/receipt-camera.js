@@ -1,6 +1,7 @@
 /** Taking a picture of a receipt with the camera. */
 import { BOOKS } from '../core/store.js';
 import { _editingExpense } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { on } from '../lib/actions.js';
@@ -181,7 +182,7 @@ async function useReceiptPhoto() {
         _pendingWebcamReceipt = { name: file.name, size: file.size, url: localUrl };
         if (preview) {
           const relPath = localUrl.replace('local://', '');
-          preview.innerHTML = `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" ${on.click(['$prevent'], ['viewLocalReceipt', String(relPath)])} style="color:var(--os-ink);text-decoration:underline;">View receipt</a>`;
+          draw(preview, `📷 Saved: <strong>${escapeHtml(file.name)}</strong> (${(file.size / 1024).toFixed(0)} KB) — <a href="#" ${on.click(['$prevent'], ['viewLocalReceipt', String(relPath)])} style="color:var(--os-ink);text-decoration:underline;">View receipt</a>`);
         }
         showToast('✓ Photo saved to local receipt folder', 'ok');
         closeReceiptCameraModal();

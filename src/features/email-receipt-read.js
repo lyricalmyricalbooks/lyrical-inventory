@@ -1,5 +1,6 @@
 /** Reading the receipts out of the ticked emails. */
 import { fetchSheetsCapabilities } from './sheets-bridge.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { _friendlyScanError } from '../lib/gemini-quota.js';
@@ -452,7 +453,7 @@ export async function extractReceiptsFromEmailText() {
 
     if (btn) btn.disabled = true;
     btn.textContent = 'Extracting…';
-    if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Reading attachments and querying Gemini…</div>`;
+    if (wrap) draw(wrap, `<div style="font-size:13px;color:var(--os-muted);">Reading attachments and querying Gemini…</div>`);
 
     try {
       const fileParts = await readReceiptFiles(files);
@@ -470,7 +471,7 @@ export async function extractReceiptsFromEmailText() {
     } catch (e) {
       console.error('[email-receipt-import] file read failed', e);
       if (wrap) {
-        wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">File read failed: ${escapeHtml(e.message || e)}</div>`;
+        draw(wrap, `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">File read failed: ${escapeHtml(e.message || e)}</div>`);
       }
       showToast('Could not read files', 'err');
       if (btn) btn.disabled = false;
@@ -479,7 +480,7 @@ export async function extractReceiptsFromEmailText() {
     }
   }
 
-  if (wrap) wrap.innerHTML = `<div style="font-size:13px;color:var(--os-muted);">Sending content to Gemini AI…</div>`;
+  if (wrap) draw(wrap, `<div style="font-size:13px;color:var(--os-muted);">Sending content to Gemini AI…</div>`);
   try {
     const out = await _callAiForReceipts(apiKey, parts, {
       schema: RECEIPT_EXTRACTION_SCHEMA,
@@ -499,7 +500,7 @@ export async function extractReceiptsFromEmailText() {
     console.error('[email-receipt-import] Gemini failed', e);
     if (wrap) {
       console.error('[email-receipt-import] extraction failed', e);
-      wrap.innerHTML = `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`;
+      draw(wrap, `<div style="background:rgba(220,60,60,.08);border:1px solid rgba(220,60,60,.25);border-radius:var(--os-r-field);padding:10px 14px;font-size:13px;color:var(--os-text-bad);">Could not read these emails — ${escapeHtml(_friendlyScanError(e))}</div>`);
     }
     showToast('Could not extract receipts', 'err');
   } finally {

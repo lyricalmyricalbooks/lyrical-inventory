@@ -17,6 +17,7 @@ import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/stor
 import { posCadRate } from './pos.js';
 import { makeEventId } from '../core/sheet-queue.js';
 import { coverHtml } from './bento.js';
+import { draw } from '../lib/draw.js';
 import { closeM, openM } from '../lib/modal.js';
 import { fmtPaperD } from '../lib/dates.js';
 import { escapeHtml } from '../lib/html.js';
@@ -246,9 +247,9 @@ function openInventoryWriteOffModal() {
   const items = calculateInventoryValuationData().items.filter(item => item.totalUnsold > 0);
   const select = $('wo-book-id');
   if (!select) return;
-  select.innerHTML = items.map(item =>
+  draw(select, items.map(item =>
     `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)} · ${item.totalUnsold} unsold</option>`
-  ).join('');
+  ).join(''));
   if (items.some(item => item.id === activeBook)) select.value = activeBook;
   $('writeoff-form')?.reset();
   if ($('wo-date')) $('wo-date').value = today();
@@ -474,17 +475,17 @@ function openInventoryValuationModal() {
         return db < da ? -1 : (db > da ? 1 : 0);
       });
     if (!records.length) {
-      historyEl.innerHTML = '<strong>Nothing written down yet</strong><span>Damaged copies, or books worth less at year end? Use “Write stock down”.</span>';
+      draw(historyEl, '<strong>Nothing written down yet</strong><span>Damaged copies, or books worth less at year end? Use “Write stock down”.</span>');
     } else {
       const latest = records[0];
       const detail = latest.inventoryAdjustment;
       const currentAdjustment = Number(detail.taxAdjustmentCAD ?? detail.writeDownCAD ?? 0);
-      historyEl.innerHTML = `<strong>Written down ${records.length} time${records.length === 1 ? '' : 's'}</strong><span>Latest: ${escapeHtml(detail.title || '')}, ${escapeHtml(latest.date || 'no date')}. Written down by ${cad(Number(detail.closingWriteDownCAD ?? detail.writeDownCAD ?? 0))} CAD in all, ${currentAdjustment < 0 ? '−' : ''}${cad(Math.abs(currentAdjustment))} CAD of it this year. Check it again each year end while you still have copies.</span>`;
+      draw(historyEl, `<strong>Written down ${records.length} time${records.length === 1 ? '' : 's'}</strong><span>Latest: ${escapeHtml(detail.title || '')}, ${escapeHtml(latest.date || 'no date')}. Written down by ${cad(Number(detail.closingWriteDownCAD ?? detail.writeDownCAD ?? 0))} CAD in all, ${currentAdjustment < 0 ? '−' : ''}${cad(Math.abs(currentAdjustment))} CAD of it this year. Check it again each year end while you still have copies.</span>`);
     }
   }
 
   if (tbody) {
-    tbody.innerHTML = items.map(item => {
+    draw(tbody, items.map(item => {
       const storesTooltip = item.storeBreakdown.length
         ? ` title="${item.storeBreakdown.map(s => `${s.storeName}: ${s.onHand}`).join(' | ')}"`
         : '';
@@ -506,11 +507,11 @@ function openInventoryValuationModal() {
           <td class="r is-main">${item.fxMissing ? 'no rate yet' : cad(item.totalRetailCAD)}</td>
         </tr>
       `;
-    }).join('');
+    }).join(''));
   }
 
   if (tfoot) {
-    tfoot.innerHTML = `
+    draw(tfoot, `
       <tr>
         <td>All ${totals.totalTitles} book${totals.totalTitles === 1 ? '' : 's'}</td>
         <td class="r">${totals.totalStockOnHand.toLocaleString()}</td>
@@ -520,7 +521,7 @@ function openInventoryValuationModal() {
         <td class="r">${cad(totals.totalAssetValueCostCAD)}</td>
         <td class="r">${cad(totals.totalAssetValueRetailCAD)}</td>
       </tr>
-    `;
+    `);
   }
 
   openM('inventory-valuation-modal');
