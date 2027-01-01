@@ -17,7 +17,7 @@ import { loadApp, makeBook } from './helpers/load-app.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(path.join(here, '..', rel), 'utf8');
 const qrJs = read('src/features/payment-qr.js');
-const customersJs = read('src/features/customers.js');
+const customersJs = readScreen('customers');
 const intelJs = readScreen('intel');
 const indexHtml = read('index.html');
 

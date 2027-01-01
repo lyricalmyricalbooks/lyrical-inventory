@@ -7,6 +7,7 @@ import {
   SEGMENT_CHANNEL_LABELS,
 } from '../src/lib/customer-segment.js';
 import { readStyles } from './helpers/styles.js';
+import { readScreen } from './helpers/features.js';
 
 // The Customers tab carries five independent filters and three buttons that act
 // on whatever survives them — Copy segment, Export segment, Email segment.
@@ -19,7 +20,7 @@ import { readStyles } from './helpers/styles.js';
 const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
 const css = readStyles();
 const main = fs.readFileSync(path.join(process.cwd(), 'src/app/page-names.js'), 'utf8');
-const customers = fs.readFileSync(path.join(process.cwd(), 'src/features/customers.js'), 'utf8');
+const customers = readScreen('customers');
 
 const ids = (entries) => entries.map(e => e.id);
 const labels = (entries) => entries.map(e => e.label);

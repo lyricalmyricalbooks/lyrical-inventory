@@ -51,7 +51,7 @@ describe('stock-group wiring', () => {
     expect(r).toContain("type === 'shippingIncome'");
   });
   it('POS minus-to-zero drops the price override', () => {
-    expect(fn('function posUpdateQty')).toContain('delete posPriceOverrides[bookId]');
+    expect(fn('function posUpdateQty')).toContain('delete till.prices[bookId]');
   });
   it('valuation sold units skip mirrors, voided and gratuity rows', () => {
     expect(main).toContain('if (h.consignmentLink || h.voided || h.gratuity) continue;');

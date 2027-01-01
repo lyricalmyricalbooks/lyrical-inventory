@@ -15,7 +15,7 @@ const css = readStyles();
 // The Website orders queue moved out of main.js into its own feature module.
 const websiteOrders = read('src/features/website-orders.js');
 const opencall = readScreen('opencall');
-const websiteLink = read('src/features/website-link.js');
+const websiteLink = readScreen('website-link');
 
 describe('Phone polish sweep (round 4)', () => {
   describe('#23 add-book accent swatches', () => {

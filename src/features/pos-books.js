@@ -5,7 +5,8 @@
 // posExtraBooks (src/core/catalogue.js), saved with the catalogue.
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { BOOKS } from '../core/store.js';
-import { posCart, renderPOS } from './pos.js';
+import { till } from './pos-state.js';
+import { renderPOS } from './pos.js';
 import { createStripePaymentLinkForBook } from './stripe-links.js';
 import { draw } from '../lib/draw.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -160,7 +161,7 @@ async function removePosBook(id, { asked = false } = {}) {
   await syncCatalog();
 
   delete posExtraBooks[id];
-  delete posCart[id];
+  delete till.cart[id];
   try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only remove failed', e); }
   if (editingPosBookId === id) { editingPosBookId = null; closeM('pos-book'); }
   showToast('POS-only book removed');
