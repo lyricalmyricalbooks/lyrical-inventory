@@ -50,7 +50,7 @@ export async function syncBank({ endpoint, idToken, item, cursor = '', lines = [
 
 // Plaid Link must come from Plaid's own address; it is loaded only when the
 // publisher presses Connect, never with the app.
-const PLAID_LINK_SRC = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+export const PLAID_LINK_SRC = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
 let linkScript = null;
 export function loadPlaidLink(doc = document) {
   if (globalThis.Plaid?.create) return Promise.resolve(globalThis.Plaid);

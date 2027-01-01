@@ -18,7 +18,7 @@
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
-import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines } from '../lib/hand-label.js';
+import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines, wireHandLabel } from '../lib/hand-label.js';
 import {
   $,
   addLog,
@@ -390,6 +390,7 @@ function printShippingLabel() {
 
   win.document.write(doc);
   win.document.close();
+  wireHandLabel(win);
   win.focus();
   closeM('shipping-label');
 }

@@ -2,12 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<!-- A first browser safety policy. GitHub Pages can't send headers, so it rides
-     in a meta tag. It refuses plugins (object/embed) and stops injected markup
-     from re-pointing the page's relative links with a <base> tag. Inline
-     script is still allowed while the last templates move off onclick attributes
-     (src/lib/actions.js); refusing it is the step after that. -->
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<!-- The browser runs only the app's own code. scripts/page-policy.mjs fills this
+     in, with the fingerprints of the two scripts below and the few outside
+     files the app loads. Code anywhere else, even in this page, is refused. -->
+<meta http-equiv="Content-Security-Policy" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Lyricalmyrical Inventory</title>
 

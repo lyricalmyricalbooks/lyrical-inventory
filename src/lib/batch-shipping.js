@@ -241,14 +241,17 @@ html, body { margin: 0; padding: 0; background: #fff; color: #000; font: 14px sy
 .sheet:last-child { page-break-after: auto; break-after: auto; }
 .sheet img { max-width: 100%; max-height: 100%; }
 @media print { .note { display: none; } }
-</style></head><body>${notice}${pages}
-<script>
-(function () {
-  var imgs = Array.prototype.slice.call(document.images);
-  var left = imgs.length;
-  function done() { if (--left <= 0) setTimeout(function () { window.print(); }, 200); }
-  if (!left) return;
-  imgs.forEach(function (img) { if (img.complete) done(); else { img.onload = done; img.onerror = done; } });
-})();
-</script></body></html>`;
+</style></head><body>${notice}${pages}</body></html>`;
+}
+
+/**
+ * Prints the label window once every label in it has arrived (or failed to).
+ * The app does it, because a window it opens runs no code of its own.
+ * @param {Window} win
+ */
+export function printWhenLoaded(win) {
+  const images = [...win.document.images];
+  if (!images.length) return;
+  const arrived = images.map((img) => img.complete || new Promise((done) => { img.onload = img.onerror = done; }));
+  void Promise.all(arrived).then(() => setTimeout(() => win.print(), 200));
 }

@@ -146,20 +146,23 @@ export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orie
     </section>
   </div>
 </div>
-<script>
-  (function () {
-    var KEY = ${JSON.stringify(HAND_LABEL_ORIENTATION_KEY)};
-    function set(o) {
-      document.body.className = o;
-      document.getElementById('page-size').textContent = '@page { margin: 0; size: ' + (o === 'landscape' ? '6in 4in' : '4in 6in') + '; }';
-      document.querySelectorAll('[data-o]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-o') === o)); });
-      try { localStorage.setItem(KEY, o); } catch (e) {}
-    }
-    document.querySelector('.print').addEventListener('click', function () { window.print(); });
-    document.querySelectorAll('[data-o]').forEach(function (b) {
-      b.addEventListener('click', function () { set(b.getAttribute('data-o')); });
-    });
-  })();
-</script>
 </body></html>`;
+}
+
+/**
+ * Makes the buttons of a label window work. A window the app opens runs no
+ * code of its own (the page's policy), so the app listens from here.
+ * @param {Window} win
+ */
+export function wireHandLabel(win) {
+  const doc = win.document;
+  const sides = [...doc.querySelectorAll('[data-o]')];
+  const turn = (to) => {
+    doc.body.className = to;
+    doc.getElementById('page-size').textContent = `@page { margin: 0; size: ${to === 'landscape' ? '6in 4in' : '4in 6in'}; }`;
+    sides.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-o') === to)));
+    try { localStorage.setItem(HAND_LABEL_ORIENTATION_KEY, to); } catch { /* the choice just isn't kept */ }
+  };
+  doc.querySelector('.print').addEventListener('click', () => win.print());
+  sides.forEach((b) => b.addEventListener('click', () => turn(b.getAttribute('data-o'))));
 }

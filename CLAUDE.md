@@ -74,7 +74,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **Offline Resilience:** Must work fully offline (PWA) and synchronize local queue states later.
 > - **Local helper server:** `backend/server.js` (`npm run dev:backend`) is a local helper for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
 > - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
-> - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`.
+> - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. The browser refuses any other code: a new outside script goes in `src/lib/external-scripts.js` (`scripts/page-policy.mjs` lets those in), and a window the app opens has its buttons wired by the app.
 > - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`; `src/main.js` is the wiring hub, so don't grow it.
 
 > [!WARNING]

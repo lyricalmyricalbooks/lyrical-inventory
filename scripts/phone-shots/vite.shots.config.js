@@ -4,6 +4,7 @@
 // inert stubs the test suite uses — so the app runs signed in, against demo
 // data, with no network and no Google account. Never part of the app build.
 import { defineConfig } from 'vite';
+import { pagePolicy } from '../page-policy.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +26,7 @@ export default defineConfig({
     ],
   },
   server: { strictPort: true, hmr: false },
-  plugins: [{
+  plugins: [pagePolicy(), {
     name: 'phone-shots-entry',
     transformIndexHtml(html) {
       const tag = '<script type="module" src="/src/main.js"></script>';
