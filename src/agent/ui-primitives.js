@@ -1,3 +1,4 @@
+// The small pieces the assistant's pages share: badges, before-and-after lists, empty pages.
 import { escapeHtml } from '../lib/html.js';
 
 const STATUS_MAP = {

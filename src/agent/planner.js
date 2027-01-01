@@ -1,3 +1,4 @@
+// What the assistant can look up about the shop, area by area, and the stock forecast.
 import { deriveStockBreakdown, deriveOnHandRaw } from '../lib/inventory.js';
 import { calcArtistEarnings } from '../lib/earnings.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';

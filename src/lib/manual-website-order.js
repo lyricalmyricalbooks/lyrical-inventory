@@ -12,7 +12,7 @@
 // order: it derives a sensible default order number, validates what the
 // publisher fills in, and builds the Website history entry. It stays pure —
 // no DOM, no state, no Firestore — so the rules are testable on their own and
-// the ledger mutation lives with the rest of the ledger in main.js.
+// the ledger mutation lives with the rest of the ledger.
 
 const ORDER_NUMBER_PATTERN = /^#?[A-Z0-9]+-[A-Z0-9-]+$/i;
 

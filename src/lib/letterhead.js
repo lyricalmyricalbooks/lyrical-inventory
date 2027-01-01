@@ -1,3 +1,4 @@
+// The letterhead: what it prints, cleaned of anything unsafe.
 import { escapeHtml } from './html.js';
 import { fmtLongDate } from './dates.js';
 

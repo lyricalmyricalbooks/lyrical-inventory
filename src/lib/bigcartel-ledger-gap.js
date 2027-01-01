@@ -23,8 +23,8 @@
 // finds the damage the old workaround caused — see findRecoveredOrderConflicts.
 //
 // Pure by design: no DOM, no Firestore, no network, no app state. The rules are
-// testable on their own, and the ledger mutation stays in main.js with the rest
-// of the ledger.
+// testable on their own, and the ledger mutation stays with the rest of the
+// ledger.
 
 import { normalizeShippingOrderNumber } from './shipping-reconciliation.js';
 import { localDay } from './calendar-day.js';
@@ -92,8 +92,8 @@ function catalogList(books) {
 // destination picker). It used to rebuild the normalized+sorted candidate
 // list from the whole catalog on every single call, an O(orders * items *
 // books log books) cost for what only ever depends on the catalog. `BOOKS` is
-// always reassigned to a new object on mutation (never edited in place, see
-// main.js), so caching the derived list keyed on that object reference is
+// always reassigned to a new object on mutation (never edited in
+// place), so caching the derived list keyed on that object reference is
 // safe: a genuinely changed catalog naturally misses and recomputes.
 const catalogCandidatesCache = new WeakMap();
 
@@ -346,7 +346,7 @@ export function findLedgerGaps(bcOrders = [], included = [], {
  * The ledger entry for a storefront order added from the review queue.
  *
  * Deliberately the same shape and the same values applyOne() writes for a
- * scanned order (src/main.js) — same channel, same `notes: 'Big Cartel'`, and
+ * scanned order (features/website-orders.js) — same channel, same `notes: 'Big Cartel'`, and
  * critically the same deterministic `sheetsId` derived from the real order
  * number. That identity is the entire point of this feature. The old recovery
  * path invented a `#RECOV-` number, which gave one sale two identities: the

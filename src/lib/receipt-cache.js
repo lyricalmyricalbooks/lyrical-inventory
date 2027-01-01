@@ -19,7 +19,7 @@
 //
 // This module is the decision-making half and is deliberately free of browser
 // storage APIs so it can be tested directly: what is worth caching, at what
-// size, and what to drop when the budget is reached. main.js owns the IndexedDB
+// size, and what to drop when the budget is reached. features/receipt-files.js owns the IndexedDB
 // and canvas work.
 
 /** Total the cache may occupy before older entries are evicted. */

@@ -14,7 +14,7 @@
  *      date range and kept on the device — those rates never change),
  *   4. today's rate, flagged `estimated`, until (3) has been fetched.
  *
- * Pure: no DOM, no network. main.js does the fetching and keeps the cache.
+ * Pure: no DOM, no network. core/exchange-rates.js does the fetching and keeps the cache.
  */
 import { roundCents, salePayment } from './money.js';
 

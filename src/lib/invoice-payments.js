@@ -21,7 +21,7 @@ import { normalizeCurrencyCode, roundCents } from './money.js';
  * Currencies Stripe quotes without decimals, where the "minor unit" IS the
  * major unit — ¥500 is `500`, not `50000`.
  *
- * Exported because main.js held two byte-identical private copies of this set
+ * Exported because the app once held two byte-identical private copies of this set
  * (one for invoice links, one for the fees report) and this module needed a
  * third. Getting it wrong is not a rounding error, it is a factor of a hundred,
  * so there is now one list. https://docs.stripe.com/currencies#zero-decimal

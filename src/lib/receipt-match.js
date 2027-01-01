@@ -208,7 +208,7 @@ export function bestMatch(fileInfo, expenses, threshold = CONFIDENCE_THRESHOLD) 
 /**
  * Guess a category from a filename using the app's keyword map.
  *
- * `keywordMap` is the existing `TAX_CATEGORIES` object in main.js — keyword to
+ * `keywordMap` is the existing `TAX_CATEGORIES` object in features/tax-entries.js — keyword to
  * category — so the organizer classifies exactly the way the expense form's
  * auto-categoriser already does, and the two cannot drift.
  */

@@ -1,3 +1,4 @@
+// The stock plan: how long the copies last, and the print runs being followed.
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
 

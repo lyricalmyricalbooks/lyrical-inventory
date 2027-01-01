@@ -1,4 +1,4 @@
-// Cross-screen proposal graph for Phase Two · Step 2.
+// How proposals on different screens depend on each other.
 //
 // Extends safe, preview-first approvals beyond book expenses to bank decisions,
 // consignment movements, sales, invoices, catalog changes, and author

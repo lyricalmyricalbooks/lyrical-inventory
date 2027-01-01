@@ -10,7 +10,7 @@
 //
 // Kept DOM- and Firestore-free so the fragile join logic — which has to survive
 // legacy rows whose sheetsId was backfilled independently — can be unit-tested
-// without a browser. main.js imports these and owns the rendering / sync glue.
+// without a browser. The bookshop screens import these and own the rendering / sync glue.
 
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from './money.js';
 

@@ -26,7 +26,7 @@ export let posExtraBooks = {};
 // data is never mistaken for real sales.
 //
 // This used to be enforced by src/test-profile-tint-fix.js, a separate script
-// loaded after main.js that ran two MutationObservers: one watched
+// loaded after the app that ran two MutationObservers: one watched
 // documentElement's style attribute and rewrote the accent variables just after
 // switchBook had set them, and one watched the whole of document.body with
 // subtree:true and re-coloured dots on every DOM change anywhere in the app —

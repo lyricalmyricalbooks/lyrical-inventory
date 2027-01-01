@@ -1,3 +1,4 @@
+// The goals list, and the form that adds or changes one.
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
 

@@ -1,3 +1,4 @@
+// Showing a colour on the pop-up it is being picked in.
 import { getAccentFillPair, getPaperSafeText, hexToRgba } from './color.js';
 
 /** Paint a pop-up in the colour being picked, before it is saved. */

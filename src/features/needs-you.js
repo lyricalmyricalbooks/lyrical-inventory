@@ -1,6 +1,6 @@
 // The one line at the top of every page that says what is waiting for the
 // owner, in place of the old banners. It reads the same list as the To-do page
-// (visibleAttentionResult in main.js), so the count here, the badge in the menu
+// (visibleAttentionResult in attention.js), so the count here, the badge in the menu
 // and the To-do page always agree. "See all" opens the list in place; when only
 // one thing waits, its own button sits on the line instead.
 import { draw } from '../lib/draw.js';

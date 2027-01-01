@@ -1,6 +1,6 @@
 // Every function src/features/opencall.js exports. The Open Call screen is
 // loaded on demand (see lazyFeature in ./lazy-feature.js), so until it arrives
-// main.js registers a stub on window under each of these names for the
+// start-up registers a stub on window under each of these names for the
 // page's buttons. tests/lazy-screens.test.js keeps this list equal to the
 // module's export block, so a new export can't be missing a stub.
 export const OPEN_CALL_EXPORTS = [

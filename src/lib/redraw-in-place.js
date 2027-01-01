@@ -1,3 +1,4 @@
+// Redrawing a panel without losing the place of whoever is using it.
 import { draw } from './draw.js';
 
 /**

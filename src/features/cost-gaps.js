@@ -16,7 +16,7 @@ import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 
 // Rank-based dot colors for the category breakdown — the same colour-vision-
-// safe Okabe-Ito set as the sales-channel chart (CHANNEL_COLORS in main.js)
+// safe Okabe-Ito set as the sales-channel chart (lib/channel-colors.js)
 // and the trip category bars below, so every "which bucket is this" mark in
 // the app speaks one validated language. These were pre-Riso Tailwind hues
 // (rose/indigo/teal) led by the pale flare --gold3, which sat at 1.6:1 on a

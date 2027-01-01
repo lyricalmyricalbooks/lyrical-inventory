@@ -526,7 +526,7 @@ function expenseCells({ cur, showSelectCol, eligibleIds, e, isGratuity }) {
 }
 
 /**
- * Pick out one expense on the Expenses tab (main.js has already opened its
+ * Pick out one expense on the Expenses tab (the caller has already opened its
  * book and the tab): the "no receipt" filter lifted, scrolled to, highlighted.
  * @returns {Promise<boolean>} false when it is not there
  */

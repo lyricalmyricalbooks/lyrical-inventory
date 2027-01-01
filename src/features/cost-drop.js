@@ -124,9 +124,7 @@ async function tcExpenseRowDrop(e, row, sourceType, sourceId, itemId) {
 }
 
 // ── LOG BUSINESS EXPENSE: RECEIPT DROPZONE ──────────────────────────────
-// These target #tc-exp-file, this tab's own receipt field. They sat in main.js
-// next to the project-ledger dropzone they were copied from, and followed the
-// receipts out of it by proximity rather than by ownership.
+// These target #tc-exp-file, this tab's own receipt field.
 
 // Same dropzone treatment for the Tax Center's Log Business Expense receipt
 // field (#tc-exp-file). Kept separate from expFileChosen/etc above since

@@ -1,5 +1,5 @@
-// Phase Two · Step 4: Location-and-date stock projections, scenario & option
-// comparisons, packing-list invalidation, dated historical fair replays, and
+// How stock will stand on a day and in a place: projections, options compared,
+// packing-list invalidation, dated historical fair replays, and
 // persistent stock discrepancy/shortage cases.
 //
 // Pure and DOM-/Firebase-free: reuses inventory.js and money.js directly.

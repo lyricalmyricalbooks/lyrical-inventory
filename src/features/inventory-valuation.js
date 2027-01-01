@@ -2,17 +2,6 @@
 // retail value of every unsold copy, on hand and out on consignment), its CSV
 // and printable versions, and the inventory adjustment form that records a
 // write-off or a section 10 write-down against the Tax Centre.
-//
-// Lifted out of src/main.js as one unit, verbatim. Everything it needs from the
-// app is imported explicitly below. main.js and this module import from each
-// other; that cycle is fine because nothing here runs at module-evaluation
-// time — the only top-level statement besides function declarations is the
-// adjustment form's mode, a plain string — and every export is called later,
-// from a click handler or from main.js after start-up.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
 import { posCadRate } from './pos.js';
 import { makeEventId } from '../core/sheet-queue.js';
