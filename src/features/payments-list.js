@@ -10,6 +10,7 @@ import {
   _reconAlreadyRecorded, _reconApplyPaymentToBook, _reconChargeOfRow, _reconFillSaleFees, _reconLiveChargeIds, _reconLoggedPayments,
   _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile, resolveStripeRate,
 } from './stripe-payments.js';
+import { _reconConfirmedNow, _reconDefaultQty, _reconIsPickable, _reconSuggestion, paymentPiles, splitByBook } from './payments-piles.js';
 import { taxCentre } from './taxcentre-door.js';
 import { applyOne } from './website-orders.js';
 import { bookCoverHtml, bookPickHtml, everyBookPicked } from './bento.js';
@@ -19,8 +20,7 @@ import { confirmDialog } from '../lib/modal.js';
 import { findSaleForCharge } from '../lib/money-trail.js';
 import { fmt, fmtD, getBookCurrencyCode, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { booksInDescription, saleCodes } from '../lib/sale-codes.js';
-import { STRIPE_BOOK_PICKS_KEY, rememberedBook, withPick } from '../lib/stripe-book-picks.js';
-import { booksFittingAmount, paidUnitPrice, suggestedBook, wholeCopies } from '../lib/stripe-sale-autorecord.js';
+import { STRIPE_BOOK_PICKS_KEY, withPick } from '../lib/stripe-book-picks.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { on } from '../lib/actions.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
@@ -79,15 +79,6 @@ async function reconcileSync() {
 // a long list. Session counters reset on every fresh sync.
 let _reconFilter = { q: '' };
 let _reconSession = { logged: 0, dismissed: 0 };
-
-// Copies a payment covers at the price the app knows in the paid currency —
-// the price on its own payment link, or the book's — else 1 for her to set.
-function _reconDefaultQty(p, bookId) {
-  const book = bookId ? BOOKS[bookId] : null;
-  if (!p || !book) return 1;
-  const unit = paidUnitPrice(p, book, normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD'));
-  return (unit && wholeCopies(p.amount, unit.price)) || 1;
-}
 
 // Update the existing fields rather than rebuilding the card: preserve edits,
 // focus, and ignore responses for a book/currency selection that has changed.
@@ -171,24 +162,6 @@ function _reconBookOptions(selectedId, includeBlank, fits = []) {
       + (rest.length ? `<optgroup label="Other books">${rest.map(option).join('')}</optgroup>` : '');
   }
   return blank + BOOK_LIST.map(option).join('');
-}
-
-// The book the worklist picks in advance for a payment, so recording it is one
-// tap: the book its link was tagged with, the one title typed on the card
-// reader, or the only book whose price the amount fits. The rules and their
-// order are in lib/stripe-sale-autorecord.js. `fits` also orders the book list.
-function _reconSuggestion(p, c) {
-  if (c.bookId) return { pick: { bookId: c.bookId, why: 'tag' }, fits: [] };
-  if (c.kind !== 'direct') return { pick: null, fits: [] };
-  const fits = booksFittingAmount(p, BOOKS, book => normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD'));
-  const named = p.cardPresent ? booksInDescription(p.description, BOOKS) : [];
-  const pick = suggestedBook({ named, fits });
-  if (pick?.why === 'named') return { pick, fits };
-  // The book she picked last time for a payment like this one beats a guess
-  // from the price alone.
-  const remembered = rememberedBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], p);
-  if (remembered && BOOKS[remembered]) return { pick: { bookId: remembered, why: 'remembered' }, fits };
-  return { pick, fits };
 }
 
 // After she records payments by hand, remember the book for each payment the
@@ -283,9 +256,6 @@ function reconClearFilters() {
   renderReconcile();
 }
 // "Pickable" = needs a book picked & logged (vs. open-invoice / apply-order).
-function _reconIsPickable(c) {
-  return !(c.kind === 'invoice') && !(c.kind === 'bigcartel' && c.scanned);
-}
 function _reconMatchesFilter(p, c) {
   if (_reconFilter.q) {
     const hay = [p.customer, p.email, p.description, p.currency, String(p.amount),
@@ -502,10 +472,6 @@ function stripeSubNavKeydown(e) {
   }
 }
 
-// Payments confirmed from "Worked out by the app" since the last sync:
-// payment id → { bookId, qty, why }. They stay in that list as "✓ Confirmed".
-const _reconConfirmedNow = new Map();
-
 function renderReconcile() {
   switchStripeSubTab(activeStripeSubTab);
   taxCentre.call('_tcRenderStatusHeaders');
@@ -531,25 +497,7 @@ function renderReconcile() {
     return;
   }
 
-  const needs = [];
-  const matched = [];
-  const confirmedNow = [];
-  // Nothing is recorded while the list is drawn, so one scan serves every row.
-  const classifyCtx = { mem, recordedIds: _reconRecordedChargeIds(), logged: _reconLoggedPayments() };
-  for (const p of payments) {
-    const c = classifyStripePayment(p, classifyCtx);
-    if (c.kind === 'recorded' && _reconConfirmedNow.has(p.id)) confirmedNow.push({ p, done: _reconConfirmedNow.get(p.id) });
-    if (c.kind === 'dismissed') { matched.push({ p, c, label: 'Not a book sale', tone: 'gray', note: 'You set it aside.' }); continue; }
-    if (c.kind === 'recorded') { matched.push({ p, c, label: p.disputed ? 'Disputed' : 'Recorded', tone: p.disputed ? 'red' : 'green', note: (c.bookId && BOOKS[c.bookId] ? `Recorded against ${BOOKS[c.bookId].title}.` : 'Recorded in inventory.')
-      + (p.disputed ? ' The customer disputed this payment: answer it in Stripe, and if you lose, undo this sale.' : '') }); continue; }
-    if (c.kind === 'artist_transfer') { matched.push({ p, c, label: 'Author transfer', tone: 'green', note: `An author sent you money for sale ${c.ref || ''} they collected. Mark it received on that book's dashboard — it is not a new sale.`.replace(/\s+/g, ' ') }); continue; }
-    if (c.kind === 'likely') { matched.push({ p, c, label: 'Likely logged', tone: 'gray', note: 'Matches a sale you already recorded (same amount & date).' }); continue; }
-    if (c.kind === 'website') { matched.push({ p, c, label: 'Website', tone: 'green', note: 'Comes in from your website — it reaches your books by itself (see “From your website” on the Orders tab), so there is nothing to record here.' }); continue; }
-    if (p.refunded && p.fullyRefunded !== false) { matched.push({ p, c, label: 'Refunded', tone: 'gray', note: 'Refunded in Stripe — no stock to deduct.' }); continue; }
-    if (c.kind === 'invoice' && c.inv && c.inv.status === 'paid') { matched.push({ p, c, label: 'Invoice paid', tone: 'green', note: `${c.ref} already marked paid.` }); continue; }
-    if (c.kind === 'bigcartel' && c.applied) { matched.push({ p, c, label: 'Big Cartel', tone: 'green', note: `Order ${c.ref} already applied to stock.` }); continue; }
-    needs.push({ p, c });
-  }
+  const { needs, matched, confirmedNow } = paymentPiles(payments);
 
   // Search is the only filter: it finds one payment, the sections do the rest.
   // Blank, not 'flex': the stylesheet owns the toolbar's layout.
@@ -557,16 +505,7 @@ function renderReconcile() {
   const shown = needs.filter(({ p, c }) => _reconMatchesFilter(p, c)).sort(_reconByDate);
   window._reconShownIds = shown.map(({ p }) => p.id);
 
-  // Two piles: payments whose book the app could tell ("Worked out by the
-  // app", one tap each) and the ones that need a book. A refunded or disputed
-  // payment always waits for her, whatever the app guessed.
-  const ready = [];
-  const needYou = [];
-  shown.forEach(it => {
-    const { pick } = _reconIsPickable(it.c) ? _reconSuggestion(it.p, it.c) : { pick: null };
-    if (pick && BOOKS[pick.bookId] && !it.p.refunded && !it.p.disputed) ready.push(it);
-    else needYou.push(it);
-  });
+  const { ready, needYou } = splitByBook(shown);
   window._reconReadyIds = ready.map(({ p }) => p.id);
 
   let html = '';
@@ -753,6 +692,7 @@ function _reconPicksFor(ids) {
 // recorded meanwhile (by the background check, or on another device) is not
 // recorded twice. A payment in another currency is converted at the row's
 // rate, or the payment day's rate when the row has none yet.
+/** @param {any[]} picks @returns {Promise<{ done: any[], noRate: number }>} */
 async function _reconRecordPicks(picks) {
   const mem = getReconMemory();
   const done = [];
@@ -905,6 +845,7 @@ const paymentsListActions = {
 };
 
 export {
+  _reconRecordPicks,
   paymentsListActions,
   reconCancelKey,
   reconClearFilters,

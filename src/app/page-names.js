@@ -4,7 +4,7 @@ import { saveState } from '../core/book-saves.js';
 import { loadCatalog, ownersFromBooks, saveCatalogWithDeletions } from '../core/catalogue.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { calculateFinancials, filterArtistEarningsByYear } from '../core/financials.js';
-import { intelScreen, inventoryValuationTools, openCallScreen, sheetsTab } from '../core/lazy-screens.js';
+import { intelScreen, inventoryValuationTools, moneyScreen, openCallScreen, sheetsTab } from '../core/lazy-screens.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { defaultState, getAllStores, getBook, getState } from '../core/store.js';
@@ -190,6 +190,7 @@ import {
   onStockTransferQtyChange, openStockTransferModal, setStockTransferDirection, stepStockTransfer, submitStockTransfer,
   updateStockTransferPreview,
 } from '../features/stock-transfer.js';
+import { openMoney } from '../features/money-nav.js';
 import { openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto } from '../features/stripe-auto-sales.js';
 import {
   aggregateStripeTransactions, clearStoredStripeKey, downloadStripeFeesAuditCSV, fetchStripeFeesByYear, fetchStripeTransactions,
@@ -234,7 +235,7 @@ import { deactivateStripePaymentLink, isDynamicStripeLink, maybeAutoPayInvoiceFo
 /** Put every name within the page's reach. */
 export function startPageNames() {
   // Screens that load on demand put a stand-in under each name until they arrive, then their own functions in its place.
-  for (const screen of [openCallScreen, intelScreen, inventoryValuationTools, sheetsTab, shippingScreen, taxCentre, receipts]) exposeToPage(screen.stubs);
+  for (const screen of [openCallScreen, intelScreen, inventoryValuationTools, moneyScreen, sheetsTab, shippingScreen, taxCentre, receipts]) exposeToPage(screen.stubs);
   nameShell();
   nameBooks();
   nameMoney();
@@ -443,6 +444,7 @@ function nameMoney() {
     onStockTransferQtyChange, openStockTransferModal, setStockTransferDirection, stepStockTransfer, submitStockTransfer,
     updateStockTransferPreview,
   });
+  exposeToPage({ openMoney });
   exposeToPage({ openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto });
   exposeToPage({
     aggregateStripeTransactions, clearStoredStripeKey, downloadStripeFeesAuditCSV, fetchStripeFeesByYear, fetchStripeTransactions,

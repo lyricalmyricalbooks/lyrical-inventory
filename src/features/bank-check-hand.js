@@ -5,7 +5,7 @@ import { yesWords } from '../lib/bank-month-view.js';
 import { monthsOfLines, monthTitle } from '../lib/bank-month.js';
 import { ANSWER_CLICKS } from './bank-check-answer-clicks.js';
 import { checkPeriodLock, commit, recordUndoSnapshot, undoLast } from './bank-check-answers.js';
-import { notThis, sayYes, setAuto, undoByItself } from './bank-check-by-itself.js';
+import { addFound, notThis, sayYes, setAuto, undoByItself } from './bank-check-by-itself.js';
 import { DEPOSIT_CLICKS } from './bank-check-details.js';
 import { bankDesk } from './bank-check-helper.js';
 import { bankJobsDone, bankJobState, couldDo, inMonth, noteJob, setBankJob, undoBankJob } from './bank-check-jobs.js';
@@ -25,12 +25,13 @@ export const bankHand = {
   /** The charges the app is sure of, which one press files. */
   ready: () => withEveryDate(() => readyItems()).length,
   /** One of the page's own buttons, by what it carries. @param {Record<string, string>} ds @returns {Promise<string>} what the page says about it */
-  press: (ds) => press(ANSWER_CLICKS, ds),
+  press: (ds) => press(ds.bankDepAnswer || ds.bankDepYes ? DEPOSIT_CLICKS : ANSWER_CLICKS, ds),
   /** What the last answer can be taken back as, or nothing. */
   undoName: () => bank.undoEntry?.label || '',
   /** The last thing that can be undone, to tell whether a press just made it. */
   undoMark: () => bank.undoEntry,
-  undo: undoLast,
+  /** Take back the last answer, or the one a mark stands for. @param {any} [mark] */
+  async undo(mark) { if (mark) bank.undoEntry = mark; await undoLast(); return bank.message; },
 
   /** Yes to what a deposit looks like. @param {string} id */
   async acceptDeposit(id) {
@@ -49,6 +50,14 @@ export const bankHand = {
     bankDesk.restore(kept.snapshot);
     await bankDesk.commit();
     return 'That line couldn’t be filed that way. Open it in Bank check.';
+  },
+
+  /** The emailed receipt that fits a cost just filed goes on it. @param {string} month @param {string} id @returns {Promise<boolean>} */
+  async addReceipt(month, id) {
+    const before = bank.undoEntry;
+    await bank.deps.restoreFoundReceipts?.();
+    await inMonth(month, () => addFound(id));
+    return bank.undoEntry !== before && !!bank.undoEntry?.receipt;
   },
 
   months: () => monthsOfLines(bank.data.lines),

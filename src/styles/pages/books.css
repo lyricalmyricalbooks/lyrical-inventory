@@ -648,7 +648,7 @@
 .audience-summary-card::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--os-ink); display: none }
 .audience-stat span { display: block; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: normal }
 :where(.tab-panel) :is(.card-title, .panel-title, .rail-card-title, .consignment-summary-title, h3) { letter-spacing: -.015em }
-:where(.tab-panel) :is(.card-title, .panel-title, .rail-card-title, .consignment-summary-title, h3) { font: 600 19px/1.3 var(--os-font) !important; color: var(--os-ink) !important }
+:where(.tab-panel) :is(.card-title, .panel-title, .rail-card-title, .consignment-summary-title, h3:not(.mp-body *)) { font: 600 19px/1.3 var(--os-font) !important; color: var(--os-ink) !important }
 .tab-panel :is(.section-subcopy, .sec-sub, .card-desc, .book-context-meta) { font-size: 14px; color: var(--os-muted) }
 .tab-panel :is(.book-strip, .ch-book-card) { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .tab-panel .overview-section { margin-top: 28px }

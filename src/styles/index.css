@@ -16,6 +16,7 @@
 @import './pages/qr-codes.css';
 @import './pages/website-orders.css';
 @import './pages/shipping.css';
+@import './pages/money-nav.css';
 @import './pages/stripe.css';
 @import './pages/expenses.css';
 @import './pages/receipts.css';

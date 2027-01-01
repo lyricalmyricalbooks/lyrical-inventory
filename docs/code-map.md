@@ -134,7 +134,9 @@ One file per screen or job.
 - `bank-check-banks.js` Connecting a bank, getting its new charges, and disconnecting it
 - `bank-check-by-itself.js` What the app answers by itself, and saying yes to the rest of the month at once
 - `bank-check-details.js` The side panel of one line, and the answers to money coming in
+- `bank-check-hand.js` The bank check's own answers, pressed from somewhere else: the Money page (money-sorting.js) and the phone's Bank screen (src/app/phone/bank.js)
 - `bank-check-helper.js` What the AI helper may ask of the Bank check
+- `bank-check-jobs.js` The jobs the Money page may hand to the bank check: putting an emailed receipt on the cost it fits, and setting aside the lines that are surely not business
 - `bank-check-ledger.js` Filing the answers in the books: each charge once, deposits as income, and shop sales marked paid
 - `bank-check-month-clicks.js` The buttons of the month: moving between months, yes to all, balances and the statement check
 - `bank-check-month.js` The month on screen: what is left to answer, what was done by itself, and the check against the statement
@@ -145,6 +147,7 @@ One file per screen or job.
 - `bank-check-state.js` What the Bank check page is showing and the lines it holds: loading them, saving them, and which dates are on screen
 - `bank-check-table.js` The tools above the lists: filters, sorting, choosing many at once, and the files they download
 - `bank-check-view.js` Drawing the page: the top, the piles, the side panel and the banks
+- `bank-check-yes.js` What a yes to one bank line writes down, whether the owner pressed it or the app did it by itself
 - `bank-check.js` Bank check: every charge and deposit from the bank, sorted, matched to the books and closed a month at a time
 - `bank-shop-paid.js` A shop's payment matched on the Bank check also marks the consignment sales it pays for as paid, and taking the match back makes them owed again
 - `batch-shipping.js` Several orders in one pass: check the addresses, price each box, buy the labels and print them together
@@ -241,8 +244,17 @@ One file per screen or job.
 - `ledger-checks.js` Tax Centre › Checks › "Mistakes and double charges": the findings from src/lib/ledger-checks.js as cards the owner can act on, put off or wave away
 - `letterhead.js` Settings, Letterhead: a letter on the press's own stationery, kept on this device, previewed as it is typed, and printed
 - `manual-sale.js` Record a sale by hand: what the form offers, its price in the book's currency, and saving it (or sending an author's for approval)
+- `money-auto.js` What the app does on its own: a switch for each job, one offer at a time for a job nobody has said yes or no to, and everything it did with an Undo beside it
+- `money-in.js` Money in: what you are owed and by whom, what came in each day of a month, and where each sale's money is on its way to the bank
 - `money-links.js` One way for any money page to say "open this exact record": the right page, the right sub-tab, scrolled to the row and picked out for a moment
+- `money-nav.js` The row at the top of every money page: To sort, Money in and Money out on one side, Stripe, Bank check and Receipts on the other
 - `money-openers.js` Following money from one page to the record behind it: each kind of link, and the page it opens
+- `money-out.js` Money out: what a month cost and on what, the costs with no receipt, what to pay next, and every cost of every book and the press in one list
+- `money-page.js` The Money page (Money in the menu): To sort, Money in, Money out, and what the app does on its own
+- `money-parts.js` The small pictures of the Money page: a till receipt, a bank card, a book cover of any size, a switch, and how a sum is written
+- `money-sorting.js` To sort: one question at a time about everything that waits for an answer, what the app is sure of, and how far the month is
+- `money-state.js` What the Money page remembers while it is open
+- `money-sums.js` Who owes the publisher, what a month brought in and cost, and where each artist stands, read out of the books
 - `more-sheet.js` The phone's bar along the bottom, and the sheet behind its More button
 - `needs-you.js` The one line at the top of every page that says what is waiting for the owner, in place of the old banners
 - `notifications-panel.js` The notification history: the bell and its count, the window that lists everything, the latest few on the landing page, and where a pressed phone notification leads
@@ -265,6 +277,7 @@ One file per screen or job.
 - `payment-qr.js` QR codes people scan to pay: one book's code with its own price and currency, every book's on the QR codes page, and the author's own
 - `payment-reminders.js` Chasing a late invoice: the automatic reminder, the heads-up the day before, the review list, the test email, and the by-hand buttons on an invoice
 - `payments-list.js` The Payments page: which Stripe payments have not yet made it into the books
+- `payments-piles.js` The Stripe payments in their piles: waiting for a book, worked out by the app, and done
 - `pending-expenses.js` Costs still to confirm: adding, snoozing and confirming them
 - `phone-forms.js` Forms: a choice of a few becomes a row of buttons (everywhere with data-seg-wide, otherwise on a phone), a count gets less and more buttons, and on a phone long parts fold away
 - `pos-books.js` Register-only books: books that exist only at the Point of Sale (a zine, a friend's title on the table) with their own price, accent and Stripe payment link
@@ -308,11 +321,13 @@ One file per screen or job.
 - `receipt-finder-view.js` Drawing the page: its numbers, its piles and the list
 - `receipt-finder.js` Receipts found in Gmail: opening the page, and the services other screens ask it for
 - `receipt-folder.js` The receipt folder on this computer: connecting it, asking for permission again, and relinking files it lost
+- `receipt-jobs.js` Receipts that file themselves, once the owner has said yes to it: complete, under the limit, and from a shop filed the same way every time
 - `receipt-organizer.js` Loose scans in the receipt folder: reading them and filing each one with its expense
 - `receipt-reclaim.js` Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting
 - `receipt-review.js` Receipts waiting for a yes: what is a duplicate, and what belongs to a subscription or a postage label already filed
 - `receipt-scan.js` Scanning one receipt into the expense form, and the review of what it read
 - `receipt-sweep.js` The inbox sweep: looks through new email for receipts and keeps the ones it found for review
+- `receipt-undo.js` Filing one waiting receipt with everything needed to take it back, and taking it back
 - `receipt-vault.js` The receipts vault: where every receipt is kept, the gallery and the picture viewer
 - `receipt-waiting.js` Receipts found in email that are waiting to be looked at, kept on this device until they are
 - `receipts-door.js` The way in to receipts (./receipts.js): reading them, importing them from email, the receipts folder and filing them
@@ -673,7 +688,10 @@ Helpers that know nothing about the app.
 - `memo-text.js` Remembering what a piece of text worked out to
 - `merge-state.js` Three-way merge for a book's synced state
 - `modal.js` Pop-ups: dialog open/close, focus management, the styled confirm/prompt replacements, and inline form validation
+- `money-figures.js` The sums on the Money page: who owes you, what came in each day, what was spent and on what, what to pay next, and which costs have no receipt
+- `money-jobs.js` The jobs the Money page can do on its own
 - `money-search.js` Money records for the one search box (src/features/app-search.js): business expenses, book expenses, invoices and sales, found by what they say (shop, description, reference, invoice number, customer) or by an amount typed as "23.50" or…
+- `money-sort.js` One list out of everything about money that waits for an answer: bank charges, receipts from email, and card payments with no book
 - `money-totals.js` The one place each repeated money total is worked out, so every screen that shows it shows the same number
 - `money-trail.js` The money pages (Stripe payments, Expenses, Receipts › Bank check, the Tax Centre ledger, History) copy records between each other: a card payment becomes a sale, a bank charge answered Business becomes an expense, the year's Stripe fees…
 - `money.js` Pure helpers for currency formatting and payment math

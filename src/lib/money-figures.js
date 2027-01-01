@@ -3,6 +3,7 @@
 import { localDayPlus } from './calendar-day.js';
 import { fromCents, toCents } from './cents.js';
 import { daysBetween } from './fair-plan.js';
+import { onlyOnPaper } from './income-tax.js';
 import { roundCents } from './money.js';
 import { expenseMissingReceipt } from './receipt-storage.js';
 import { datedCadRate, saleCadAmounts } from './sale-fx.js';
@@ -26,8 +27,9 @@ export function costInCad(e, rates) {
   return fx.missing || (e.fxMissing && fx.estimated) ? null : roundCents((Number(e.amount) || 0) * fx.rate);
 }
 
-/** The costs with nothing behind them, newest first: the one count every page shows. @param {any[]} costs */
-export const costsWithoutReceipt = (costs) => costs.filter(expenseMissingReceipt).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+/** The costs with nothing behind them, newest first: the one count every page shows. What never has a receipt (Stripe's own fees,
+ * a settle-up, stock written off) isn't missing one. @param {any[]} costs */
+export const costsWithoutReceipt = (costs) => costs.filter((e) => expenseMissingReceipt(e) && !onlyOnPaper(e) && !e.settlementId && !String(e.ref || '').startsWith('stripe-')).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
 /**
  * What a month cost, split by kind, the largest first. Anything past the fourth kind is gathered.
@@ -140,7 +142,7 @@ export function payNext({ artists, subscriptions, today, days = 31 }) {
 /**
  * The newest sales on their way to the bank: sold, paid, arrived. Only what the records say: a sale with no line from the
  * bank yet stays at "paid".
- * @param {{ id: string, name: string, date: string, amount: number, currency: string, inBank?: boolean, paid?: boolean }[]} sales @param {number} [most]
+ * @param {{ id: string, name: string, date: string, amount: number, currency: string, book?: string, inBank?: boolean, paid?: boolean }[]} sales @param {number} [most]
  */
 export const saleTracks = (sales, most = 5) => [...sales].sort((a, b) => b.date.localeCompare(a.date)).slice(0, most)
   .map((s) => ({ ...s, step: s.inBank ? 3 : s.paid ? 2 : 1, said: s.inBank ? 'In your bank' : s.paid ? 'Paid, on its way' : 'Sold, not paid yet' }));

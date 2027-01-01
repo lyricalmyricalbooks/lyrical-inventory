@@ -1,0 +1,21 @@
+/* The row at the top of every money page (src/features/money-nav.js). It is in the first download, because Stripe, Receipts
+   and Expenses show it too. The Money page's own styles are in money.css. */
+.mp-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 20px }
+.mp-seg { display: flex; gap: 2px; padding: 5px; border-radius: var(--os-r-pill); background: var(--os-tile); --on: var(--os-inset) }
+.mp-seg.is-from { padding: 0; background: none; --on: var(--os-tile) }
+.mp-seg > button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px; border-radius: var(--os-r-pill); color: var(--os-ink); font: 600 15px/1 var(--os-font); white-space: nowrap }
+.mp-seg.is-from > button { padding: 0 14px; font-weight: 500 }
+.mp-seg > button:hover { background: var(--on) }
+.mp-seg > button[aria-current] { background: var(--os-ink); color: var(--os-on-ink); font-weight: 600 }
+.mp-seg em { min-width: 26px; margin-right: -8px; padding: 6px 8px; border-radius: var(--os-r-pill); background: var(--os-apricot); color: var(--os-on-colour); font: 600 12.5px/1 var(--os-font); text-align: center }
+/* The bank check is reached from the row, so the tabs under it would say the same thing twice. */
+.one-money #btn-recptab-bank, .one-money #tab-receipts.is-bank > .receipts-sub-nav, .one-money :is(#tab-receipts, #tab-reconcile) > .book-context { display: none }
+@media (max-width: 1100px) {
+  .mp-seg.is-from > button .ic { display: none }
+}
+@media (max-width: 768px) {
+  .mp-strip { gap: 6px; margin: 0 0 14px }
+  .mp-seg { width: 100%; gap: 0 }
+  .mp-seg > button { flex: 1; gap: 6px; padding: 0 6px; font-size: 14px }
+  .mp-seg em { margin-right: 0; padding: 5px 6px; min-width: 22px }
+}

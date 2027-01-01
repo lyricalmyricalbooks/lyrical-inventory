@@ -19,6 +19,7 @@ import { VERTEX_DEFAULT_LOCATION, VERTEX_DEFAULT_MODEL } from '../lib/vertex-cha
 import { migrateCanadaPostCredentials, readCanadaPostCredentialSet } from '../lib/carriers/canadapost.js';
 import { _tcRenderCashFlowSummary } from './cash-flow.js';
 import { _tcRenderCategoryPanel, renderDeductionGaps } from './cost-gaps.js';
+import { renderMoneyStrip } from './money-nav.js';
 import { _tcRenderPendingPanel } from './pending-expenses.js';
 import { _tcRenderReceiptStorage, _tcVaultViewMode, _tcRenderReceiptGallery } from './receipt-vault.js';
 import { _tcRenderRecurringSubscriptions } from './subscriptions.js';
@@ -293,6 +294,7 @@ function switchReceiptsSubTab(subTabName) {
       }
     }
   });
+  renderMoneyStrip();
   if (activeReceiptsSubTab === 'vault') {
     if (_tcVaultViewMode === 'gallery') {
       _tcRenderReceiptGallery();

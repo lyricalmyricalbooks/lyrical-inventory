@@ -34,7 +34,7 @@ const KIND_TITLES = {
 const SCREENS = {
   pos: 'Sell', manual: 'Add a sale', dashboard: 'Books', history: 'History',
   consignment: 'Bookshops', todo: 'To-do', website: 'Website orders', shipping: 'Shipping',
-  reconcile: 'Stripe', expenses: 'Expenses', receipts: 'Receipts', taxcenter: 'Tax Centre',
+  money: 'Money', reconcile: 'Stripe', expenses: 'Expenses', receipts: 'Receipts', taxcenter: 'Tax Centre',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
   today: 'Today', qrcodes: 'QR codes', booknet: 'BookNet', 'all-overview': 'All books',
 };

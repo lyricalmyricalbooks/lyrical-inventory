@@ -23,6 +23,9 @@ export const INVENTORY_VALUATION_WINDOW_NAMES = [
   'openInventoryValuationModal', 'printInventoryValuationReport',
 ];
 
+// The Money page (features/money-page.js).
+export const MONEY_WINDOW_NAMES = ['moneyPress', 'renderMoney'];
+
 export const SHEETS_TAB_WINDOW_NAMES = [
   'clearSimulatedSheet', 'renderMockSpreadsheet', 'selectSimSheetTab', 'simulatePostToSheets', 'updateSheetsTabUI',
 ];

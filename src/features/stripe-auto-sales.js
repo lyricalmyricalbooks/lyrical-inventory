@@ -364,6 +364,12 @@ function renderStripeSaleAutoToggle() {
   }
 }
 
+/** Recording by itself, on or off. @param {boolean} isOn */
+function setStripeSaleAuto(isOn) {
+  storageSet(STRIPE_SALE_AUTO_KEY, isOn ? '1' : '0');
+  renderStripeSaleAutoToggle();
+}
+
 function toggleStripeSaleAuto() {
   const cb = document.getElementById('stripe-sale-auto-cb');
   if (!cb) return;
@@ -386,6 +392,7 @@ export {
   recordReadyStripeSales,
   renderStripePaidNotifyToggle,
   setPlacedBefore,
+  setStripeSaleAuto,
   showCardSaleAlert,
   stripeSaleAutoEnabled,
   toggleStripePaidNotify,

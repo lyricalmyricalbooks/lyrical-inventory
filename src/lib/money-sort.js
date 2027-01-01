@@ -43,7 +43,7 @@ export function receiptsForCharges(lines, receipts) {
 const isOpen = (/** @type {any} */ l) => !l.locked && (l.place === 'waiting' || l.place === 'maybe');
 
 /**
- * Everything to answer, newest first, each thing once. `skip` holds the ids put off for now, which go to the end; `sure` the
+ * Everything to answer, each thing once: what one press can answer comes first, then the newest. `skip` holds the ids put off for now, which go to the end; `sure` the
  * bank lines one press already covers, which are left out.
  * @param {{ lines?: any[], reviews?: any[], payments?: any[], sure?: Set<string>, skip?: string[] }} from
  * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, pay?: any }[]}
@@ -60,7 +60,8 @@ export function toSort({ lines = [], reviews = [], payments = [], sure = new Set
     ...payments.map((p) => ({ id: `pay:${p.id}`, kind: 'payment', date: p.date, name: p.customer || p.description || 'A card payment', amount: Number(p.amount) || 0, currency: p.currency, pay: p })),
   ];
   const at = (/** @type {any} */ x) => skip.indexOf(x.id);
-  return all.sort((a, b) => at(a) - at(b) || String(b.date).localeCompare(String(a.date)) || b.amount - a.amount);
+  const easy = (/** @type {any} */ x) => (x.kind === 'payment' || questionFor(x).yes ? 0 : 1);
+  return all.sort((a, b) => at(a) - at(b) || easy(a) - easy(b) || String(b.date).localeCompare(String(a.date)) || b.amount - a.amount);
 }
 
 const WHAT = { personal: 'personal', transfer: 'between your own accounts', cash: 'cash for the business' };
