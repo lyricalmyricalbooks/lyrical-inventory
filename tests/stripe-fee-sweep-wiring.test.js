@@ -185,10 +185,7 @@ describe('the fortnightly sweep and the ledger', () => {
   it('is polled often enough to catch a year ending', () => {
     // A fortnightly timer would sail straight past the 31st of December on a
     // laptop shut for the holidays; the schedule decides, the timer just asks.
-    const start = appSource.slice(
-      appSource.indexOf('function startStripeFeeWatch'),
-      appSource.indexOf('// Compare what Stripe says you collected'),
-    );
+    const start = appSource.slice(appSource.indexOf('function startStripeFeeWatch')).split('\n}\n')[0];
     expect(start).toContain('startWatch(');
     expect(start).toContain('intervalMs: 60 * 60 * 1000');
     expect(start).toContain('if (_stripeFeeWatchStarted');

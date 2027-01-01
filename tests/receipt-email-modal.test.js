@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readScreen } from './helpers/features.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 describe('Email Receipt Import — inline Tax Centre sub-page', () => {
   const htmlPath = path.resolve(__dirname, '../index.html');
-  const receiptsJsPath = path.resolve(__dirname, '../src/features/email-receipts.js');
   const modalJsPath = path.resolve(__dirname, '../src/lib/modal.js');
 
   const html = readFileSync(htmlPath, 'utf8');
-  const receiptsJs = readFileSync(receiptsJsPath, 'utf8');
+  const receiptsJs = readScreen('email-receipts');
   const modalJs = readFileSync(modalJsPath, 'utf8');
 
   it('renders as a card in its own sub-tab, not a floating dialog', () => {

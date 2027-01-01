@@ -7,7 +7,7 @@ import { withCampaignFooter, campaignFooterHtml } from '../src/lib/campaign-foot
 const read = (f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
 const customers = read('src/features/customers.js');
 const opencall = readScreen('opencall');
-const intel = read('src/features/intel.js');
+const intel = readScreen('intel');
 
 describe('campaign footer', () => {
   it('is appended to both the plain and HTML versions that are sent', () => {
@@ -65,7 +65,7 @@ describe('open call stage emails', () => {
 
 describe('intelligence panel', () => {
   it('staged ids continue after the highest saved id, not the saved count', () => {
-    expect(intel).toMatch(/proposalSeq = \[\.\.\.INTEL_PROPOSALS\.keys\(\)\]\.reduce/);
+    expect(intel).toMatch(/intel\.proposalSeq = \[\.\.\.INTEL_PROPOSALS\.keys\(\)\]\.reduce/);
     // the arithmetic itself
     const seq = ['b6', 'b25'].reduce((m, id) => Math.max(m, parseInt(id.replace(/^b/, ''), 10) || 0), 2);
     expect(seq).toBe(25);
