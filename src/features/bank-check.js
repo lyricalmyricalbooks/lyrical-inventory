@@ -809,6 +809,63 @@ function render() {
     return s + (l ? Math.abs(toCents(l.amount)) : 0);
   }, 0);
 
+  const { workspaceHtml, view } = workspaceHtmlFor({ outRaw, depRaw, reconMap, copiesSet, accounts, filteredOut, filteredDep, registerRows, cur });
+
+  const inspectLine = inspectLineId ? lineById(inspectLineId) : null;
+  const drawerHtml = drawerHtmlFor(reconMap, cur, inspectLine);
+
+  const words = view ? monthWords(view) : null;
+  const top = view ? `<section class="bank-head bm-top${words.clear ? ' is-clear' : ''}${view.closed ? ' is-closed' : ''}" aria-label="${esc(monthTitle(shownMonth))}">
+        <div class="bm-ring">${ringHtml(view.total ? view.answered / view.total * 100 : 100, `${view.answered} of ${view.total} lines have an answer`)}<b aria-hidden="true">${view.answered} of ${view.total}</b></div>
+        <div class="bank-tally"><p class="bank-tally-title">${esc(words.title)}</p><p class="bank-tally-sub">${esc(words.sub)}</p></div>
+        <div class="bank-head-actions">${monthActions({ months: monthsOfLines(data.lines), month: shownMonth, name: monthTitle, canSync: banks.length > 0, busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]), reopen: monthLocks(view, data.reconciliations).length > 0 })}</div>
+      </section>
+      ${renderMessage()}` : '';
+  host.innerHTML = `
+    <div class="bank-check${view ? ' is-month' : ''}">
+      ${view ? top : `<section class="bank-head${waitingCount || waitingIn ? '' : ' is-clear'}" aria-label="Bank charges">
+        ${ringHtml(pct, `${sortedOutCount} of ${totalOut} charges sorted`)}
+        <div class="bank-tally">
+          <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : waitingIn ? `${waitingIn} deposit${waitingIn === 1 ? ' needs' : 's need'} an answer` : 'Everything has an answer'}</p>
+          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} charges sorted in these dates${waitingCount && waitingIn ? ` · ${waitingIn} deposit${waitingIn === 1 ? '' : 's'} waiting in Money in` : ''}</p>
+        </div>
+        <div class="bank-head-actions">
+          <button type="button" class="btn quiet" data-bank-pile="month">‹ Back to the month</button>
+          ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
+          <label class="btn ${banks.length ? 'quiet' : 'gold'} bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>
+        </div>
+      </section>
+      ${renderMessage()}
+      <div class="bank-tiles" role="group" aria-label="Which charges to show">
+        ${PILES.filter(([value]) => PILE_ICON[value]).map(([value, label]) => `<button type="button" class="bank-tile" data-bank-pile="${value}" aria-pressed="${pile === value}"><span class="bank-tile-ic" aria-hidden="true">${moreIconHtml(PILE_ICON[value])}</span><strong>${counts[value]}</strong><span>${label}</span></button>`).join('')}
+      </div>
+      <div class="bank-toolbar">
+        <div class="bank-tools" role="group" aria-label="More bank views">
+          ${PILES.filter(([value]) => !PILE_ICON[value]).map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label}</button>`).join('')}
+        </div>
+        <div class="finder-period bank-periods" role="group" aria-label="Which dates to show">
+          ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
+        </div>
+      </div>
+      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ accountChips: renderAccountChips({ accounts, selectedAccount }), filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}`}
+      ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
+      ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
+      ${workspaceHtml}
+      ${drawerHtml}
+      <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
+        <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
+        <div class="bank-more-body">
+          ${renderSources(banks)}
+          <p class="bank-foot"><button type="button" class="btn sm quiet" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>
+        </div>
+      </details>
+    </div>`;
+
+  afterDrawing(restoreAttr, selStart);
+}
+
+/** What fills the middle of the page: the month, the deposits, the statement check, the rules or the list of charges. */
+function workspaceHtmlFor({ outRaw, depRaw, reconMap, copiesSet, accounts, filteredOut, filteredDep, registerRows, cur }) {
   let workspaceHtml = '';
   let view = null;
   if (pile === 'month') {
@@ -879,8 +936,11 @@ function render() {
       currency: cur,
     });
   }
+  return { workspaceHtml, view };
+}
 
-  const inspectLine = inspectLineId ? lineById(inspectLineId) : null;
+/** The side panel with one line's details. */
+function drawerHtmlFor(reconMap, cur, inspectLine) {
   let drawerHtml = '';
   if (inspectLine) {
     const ent = enterpriseContext();
@@ -914,54 +974,11 @@ function render() {
       isMoneyIn,
     });
   }
+  return drawerHtml;
+}
 
-  const words = view ? monthWords(view) : null;
-  const top = view ? `<section class="bank-head bm-top${words.clear ? ' is-clear' : ''}${view.closed ? ' is-closed' : ''}" aria-label="${esc(monthTitle(shownMonth))}">
-        <div class="bm-ring">${ringHtml(view.total ? view.answered / view.total * 100 : 100, `${view.answered} of ${view.total} lines have an answer`)}<b aria-hidden="true">${view.answered} of ${view.total}</b></div>
-        <div class="bank-tally"><p class="bank-tally-title">${esc(words.title)}</p><p class="bank-tally-sub">${esc(words.sub)}</p></div>
-        <div class="bank-head-actions">${monthActions({ months: monthsOfLines(data.lines), month: shownMonth, name: monthTitle, canSync: banks.length > 0, busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]), reopen: monthLocks(view, data.reconciliations).length > 0 })}</div>
-      </section>
-      ${renderMessage()}` : '';
-  host.innerHTML = `
-    <div class="bank-check${view ? ' is-month' : ''}">
-      ${view ? top : `<section class="bank-head${waitingCount || waitingIn ? '' : ' is-clear'}" aria-label="Bank charges">
-        ${ringHtml(pct, `${sortedOutCount} of ${totalOut} charges sorted`)}
-        <div class="bank-tally">
-          <p class="bank-tally-title">${waitingCount ? `${waitingCount} charge${waitingCount === 1 ? ' needs' : 's need'} an answer` : waitingIn ? `${waitingIn} deposit${waitingIn === 1 ? ' needs' : 's need'} an answer` : 'Everything has an answer'}</p>
-          <p class="bank-tally-sub">${sortedOutCount} of ${totalOut} charges sorted in these dates${waitingCount && waitingIn ? ` · ${waitingIn} deposit${waitingIn === 1 ? '' : 's'} waiting in Money in` : ''}</p>
-        </div>
-        <div class="bank-head-actions">
-          <button type="button" class="btn quiet" data-bank-pile="month">‹ Back to the month</button>
-          ${banks.length ? `<button type="button" class="btn gold" data-bank-sync ${busy ? 'disabled' : ''}>${busy === 'sync' ? 'Getting charges…' : 'Get new charges'}</button>` : ''}
-          <label class="btn ${banks.length ? 'quiet' : 'gold'} bank-file-btn"><input type="file" accept=".csv,text/csv,text/plain" data-bank-file hidden ${busy ? 'disabled' : ''}>Add a statement file</label>
-        </div>
-      </section>
-      ${renderMessage()}
-      <div class="bank-tiles" role="group" aria-label="Which charges to show">
-        ${PILES.filter(([value]) => PILE_ICON[value]).map(([value, label]) => `<button type="button" class="bank-tile" data-bank-pile="${value}" aria-pressed="${pile === value}"><span class="bank-tile-ic" aria-hidden="true">${moreIconHtml(PILE_ICON[value])}</span><strong>${counts[value]}</strong><span>${label}</span></button>`).join('')}
-      </div>
-      <div class="bank-toolbar">
-        <div class="bank-tools" role="group" aria-label="More bank views">
-          ${PILES.filter(([value]) => !PILE_ICON[value]).map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-pile="${value}" aria-pressed="${pile === value}">${label}</button>`).join('')}
-        </div>
-        <div class="finder-period bank-periods" role="group" aria-label="Which dates to show">
-          ${PERIODS.map(([value, label]) => `<button type="button" class="finder-period-btn" data-bank-period="${value}" aria-pressed="${period === value}">${label}</button>`).join('')}
-        </div>
-      </div>
-      ${pile !== 'reconcile' && pile !== 'rules' ? renderEnterpriseToolbar({ accountChips: renderAccountChips({ accounts, selectedAccount }), filters, sort: sortState, auditCount: (data.auditLog || []).length, showAudit, filtersOpen, groupShops, showGroupToggle: pile === 'review', hidePersonal, showHidePersonal: pile === 'register' }) : ''}`}
-      ${renderAuditDrawer({ auditLog: data.auditLog, open: showAudit })}
-      ${renderBulkBar({ selectedIds, selectedTotal: fromCents(activeSelTotalCents), categories: categories(), currency: cur })}
-      ${workspaceHtml}
-      ${drawerHtml}
-      <details class="finder-failures bank-list bank-more" ${wanting.length ? 'open' : ''}>
-        <summary><span class="finder-failures-sum">Banks and statement files</span><span class="finder-failures-hint">${wanting.length ? `<span class="bank-more-need">${esc(wanting.length === 1 ? `${wanting[0].institution} needs you` : `${wanting.length} banks need you`)}</span> · ` : ''}${banks.length ? `${banks.length} bank${banks.length === 1 ? '' : 's'} connected` : 'Connect a bank so charges come in by themselves'} · ${data.lines.length} line${data.lines.length === 1 ? '' : 's'} kept</span></summary>
-        <div class="bank-more-body">
-          ${renderSources(banks)}
-          <p class="bank-foot"><button type="button" class="btn sm quiet" data-bank-clear ${busy ? 'disabled' : ''}>Remove statement lines</button> <span class="finder-note">Connected banks stay connected. Charges still pending at the bank arrive once they post.</span></p>
-        </div>
-      </details>
-    </div>`;
-
+/** Opens the side panel if there is one, and puts the cursor back in the search box. */
+function afterDrawing(restoreAttr, selStart) {
   const dlg = host.querySelector('dialog.bank-drawer-backdrop');
   if (dlg) {
     if (typeof dlg.showModal === 'function' && !dlg.open) {
@@ -1628,27 +1645,27 @@ function onKeydown(event) {
   }
 }
 
-async function onChange(event) {
-  const t = event.target;
-
+/**
+ * What each field on the page does when it changes, tried from the top.
+ * @type {Array<[(t: any, event: any) => any, (t: any, event: any) => any]>}
+ */
+const CHANGES = [
   // What a yes to all leaves out. Only the button's words change, so the tick keeps its place.
-  if (t.matches?.('[data-bank-yes-pick]')) {
+  [(t) => t.matches?.('[data-bank-yes-pick]'), (t) => {
     if (t.checked) unticked.delete(t.dataset.bankYesPick); else unticked.add(t.dataset.bankYesPick);
     const card = t.closest('.bm-card') || host;
     const on = card.querySelectorAll('[data-bank-yes-pick]:checked').length;
     const button = card.querySelector('[data-bank-yes-all], [data-bank-sure-all]');
     if (button) { button.textContent = yesLabel(on); button.disabled = !on; }
-    return;
-  }
+  }],
   // Row selection checkbox
-  if (t.matches?.('[data-bank-select]')) {
+  [(t) => t.matches?.('[data-bank-select]'), (t) => {
     const id = t.dataset.bankSelect;
     if (t.checked) selectedIds.add(id);
     else selectedIds.delete(id);
     render();
-    return;
-  }
-  if (t.matches?.('[data-bank-select-group]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-select-group]'), (t) => {
     const key = t.dataset.bankSelectGroup;
     const grp = groupReview(sorted().review).find(g => g.key === key);
     if (grp) {
@@ -1658,9 +1675,8 @@ async function onChange(event) {
       }
       render();
     }
-    return;
-  }
-  if (t.matches?.('[data-bank-select-all]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-select-all]'), (t) => {
     const ids = visibleRowIdsForCurrentTab(
       filterChargesResult(sorted(), reconciledLineMap(data.reconciliations)),
       filterDepositsResult(computeDeposits(), reconciledLineMap(data.reconciliations)),
@@ -1669,60 +1685,51 @@ async function onChange(event) {
     if (t.checked) ids.forEach(id => selectedIds.add(id));
     else ids.forEach(id => selectedIds.delete(id));
     render();
-    return;
-  }
-
+  }],
   // Enterprise toolbar filters & sort
-  if (t.matches?.('[data-bank-filter-dir]')) { filters.dir = t.value; render(); return; }
-  if (t.matches?.('[data-bank-filter-status]')) { filters.status = t.value; render(); return; }
-  if (t.matches?.('[data-bank-hide-personal]')) { hidePersonal = Boolean(t.checked); render(); return; }
-  if (t.matches?.('[data-bank-sort]')) {
+  [(t) => t.matches?.('[data-bank-filter-dir]'), (t) => { filters.dir = t.value; render(); }],
+  [(t) => t.matches?.('[data-bank-filter-status]'), (t) => { filters.status = t.value; render(); }],
+  [(t) => t.matches?.('[data-bank-hide-personal]'), (t) => { hidePersonal = Boolean(t.checked); render(); }],
+  [(t) => t.matches?.('[data-bank-sort]'), (t) => {
     const [col, dir] = String(t.value || 'date-desc').split('-');
     sortState = { col: col || 'date', dir: dir || 'desc' };
     render();
-    return;
-  }
-
+  }],
   // Deposits Other Income category change
-  if (t.matches?.('[data-bank-dep-cat]')) {
+  [(t) => t.matches?.('[data-bank-dep-cat]'), async (t) => {
     const id = t.dataset.bankDepCat;
     if (!checkPeriodLock(id)) {
       data.depositCats[id] = { value: t.value, at: Date.now() };
       await save();
     }
-    return;
-  }
-
+  }],
   // Reconciliation check-off & setup changes
-  if (t.matches?.('[data-bank-recon-toggle]')) {
+  [(t) => t.matches?.('[data-bank-recon-toggle]'), (t) => {
     if (!reconDraft) return;
     const id = String(t.dataset.bankReconToggle);
     const set = new Set((reconDraft.clearedIds || []).map(String));
     if (t.checked) set.add(id); else set.delete(id);
     reconDraft.clearedIds = [...set];
     render();
-    return;
-  }
-  if (t.matches?.('[data-bank-recon-account]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-recon-account]'), (t) => {
     reconDraft = null;
     selectedAccount = t.value;
     ensureReconDraft(summarizeAccounts(data.lines, data.reconciliations, data.accountMeta));
     render();
-    return;
-  }
-  if (t.matches?.('[data-bank-recon-kind]') && reconDraft) { reconDraft.accountKind = t.value; render(); return; }
-  if (t.matches?.('[data-bank-recon-date]') && reconDraft) { reconDraft.statementDate = t.value; render(); return; }
-  if (t.matches?.('[data-bank-recon-opening]') && reconDraft) { reconDraft.openingBalance = Number(t.value || 0); render(); return; }
-  if (t.matches?.('[data-bank-recon-ending]') && reconDraft) { reconDraft.endingBalance = Number(t.value || 0); render(); return; }
-
+  }],
+  [(t) => t.matches?.('[data-bank-recon-kind]') && reconDraft, (t) => { reconDraft.accountKind = t.value; render(); }],
+  [(t) => t.matches?.('[data-bank-recon-date]') && reconDraft, (t) => { reconDraft.statementDate = t.value; render(); }],
+  [(t) => t.matches?.('[data-bank-recon-opening]') && reconDraft, (t) => { reconDraft.openingBalance = Number(t.value || 0); render(); }],
+  [(t) => t.matches?.('[data-bank-recon-ending]') && reconDraft, (t) => { reconDraft.endingBalance = Number(t.value || 0); render(); }],
   // Enterprise rule builder selects & checkboxes
-  if (t.matches?.('[data-bank-erule-dir]')) { ruleDraft.direction = t.value; return; }
-  if (t.matches?.('[data-bank-erule-logic]')) { ruleDraft.logic = t.value; return; }
-  if (t.matches?.('[data-bank-erule-as]')) { ruleDraft.as = t.value; return; }
-  if (t.matches?.('[data-bank-erule-cat]')) { ruleDraft.cat = t.value; return; }
-  if (t.matches?.('[data-bank-erule-book]')) { ruleDraft.bookId = t.value; return; }
-  if (t.matches?.('[data-bank-erule-auto-input]')) { ruleDraft.auto = t.checked; return; }
-  if (t.matches?.('[data-bank-erule-cfield]')) {
+  [(t) => t.matches?.('[data-bank-erule-dir]'), (t) => { ruleDraft.direction = t.value; }],
+  [(t) => t.matches?.('[data-bank-erule-logic]'), (t) => { ruleDraft.logic = t.value; }],
+  [(t) => t.matches?.('[data-bank-erule-as]'), (t) => { ruleDraft.as = t.value; }],
+  [(t) => t.matches?.('[data-bank-erule-cat]'), (t) => { ruleDraft.cat = t.value; }],
+  [(t) => t.matches?.('[data-bank-erule-book]'), (t) => { ruleDraft.bookId = t.value; }],
+  [(t) => t.matches?.('[data-bank-erule-auto-input]'), (t) => { ruleDraft.auto = t.checked; }],
+  [(t) => t.matches?.('[data-bank-erule-cfield]'), (t) => {
     const idx = Number(t.dataset.bankEruleCfield);
     if (ruleDraft.conditions[idx]) {
       ruleDraft.conditions[idx].field = t.value;
@@ -1731,55 +1738,44 @@ async function onChange(event) {
       delete ruleDraft.conditions[idx].value2;
       render();
     }
-    return;
-  }
-  if (t.matches?.('[data-bank-erule-cop]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-erule-cop]'), (t) => {
     const idx = Number(t.dataset.bankEruleCop);
     if (ruleDraft.conditions[idx]) { ruleDraft.conditions[idx].op = t.value; render(); }
-    return;
-  }
-  if (t.matches?.('[data-bank-erule-cval]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-erule-cval]'), (t) => {
     const idx = Number(t.dataset.bankEruleCval);
     if (ruleDraft.conditions[idx]) ruleDraft.conditions[idx].value = t.value;
-    return;
-  }
-  if (t.matches?.('[data-bank-erule-scat]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-erule-scat]'), (t) => {
     const idx = Number(t.dataset.bankEruleScat);
     if (ruleDraft.splitTemplate[idx]) ruleDraft.splitTemplate[idx].cat = t.value;
-    return;
-  }
-  if (t.matches?.('[data-bank-erule-sbook]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-erule-sbook]'), (t) => {
     const idx = Number(t.dataset.bankEruleSbook);
     if (ruleDraft.splitTemplate[idx]) ruleDraft.splitTemplate[idx].bookId = t.value;
-    return;
-  }
-
+  }],
   // Inspector Multi-split & Find Match changes
-  if (t.matches?.('[data-bank-ms-cat]')) {
+  [(t) => t.matches?.('[data-bank-ms-cat]'), (t) => {
     const idx = Number(t.dataset.bankMsCat);
     if (splitDraft[idx]) splitDraft[idx].cat = t.value;
-    return;
-  }
-  if (t.matches?.('[data-bank-ms-book]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-ms-book]'), (t) => {
     const idx = Number(t.dataset.bankMsBook);
     if (splitDraft[idx]) splitDraft[idx].bookId = t.value;
-    return;
-  }
-  if (t.matches?.('[data-bank-ms-amt]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-ms-amt]'), (t) => {
     const idx = Number(t.dataset.bankMsAmt);
     if (splitDraft[idx]) splitDraft[idx].amount = t.value;
     render();
-    return;
-  }
-  if (t.matches?.('[data-bank-match-pick]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-match-pick]'), (t) => {
     const cid = String(t.dataset.bankMatchPick);
     if (t.checked) selectedMatchIds.add(cid); else selectedMatchIds.delete(cid);
     render();
-    return;
-  }
-
+  }],
   // Inline Receipt Attachment
-  if (t.matches?.('[data-bank-attach-receipt]') && t.files?.length) {
+  [(t) => t.matches?.('[data-bank-attach-receipt]') && t.files?.length, async (t) => {
     const lineId = t.dataset.bankAttachReceipt;
     const file = t.files[0];
     if (!deps?.attachBankReceiptFile) {
@@ -1799,22 +1795,18 @@ async function onChange(event) {
       message = 'File this charge as Business or match it to an expense first so the receipt has a row to attach to.';
     }
     render();
-    return;
-  }
-
-  if (t.matches?.('[data-bank-file-cat-select]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-file-cat-select]'), async (t) => {
     const id = t.dataset.bankFileCatSelect;
     if (t.value) { pendingCat.set(id, t.value); catFor = ''; answer(id, 'business'); await commit(); }
-    return;
-  }
-  if (t.matches?.('[data-bank-cat]')) { if (t.value) pendingCat.set(t.dataset.bankCat, t.value); else pendingCat.delete(t.dataset.bankCat); return; }
-  if (t.matches?.('[data-bank-cat-group]')) { if (t.value) pendingCat.set(t.dataset.bankCatGroup, t.value); else pendingCat.delete(t.dataset.bankCatGroup); return; }
-  if (t.matches?.('[data-bank-ask-above]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-cat]'), (t) => { if (t.value) pendingCat.set(t.dataset.bankCat, t.value); else pendingCat.delete(t.dataset.bankCat); }],
+  [(t) => t.matches?.('[data-bank-cat-group]'), (t) => { if (t.value) pendingCat.set(t.dataset.bankCatGroup, t.value); else pendingCat.delete(t.dataset.bankCatGroup); }],
+  [(t) => t.matches?.('[data-bank-ask-above]'), async (t) => {
     const n = Math.round(Number(t.value));
     if (Number.isFinite(n) && n >= 0) { data.prefs.main = { askAbove: n, at: Date.now() }; message = `Charges over ${money(n)} are always asked about.`; await save(); render(); }
-    return;
-  }
-  if (t.matches?.('[data-bank-month-account], [data-bank-month-month], [data-bank-month-kind]')) {
+  }],
+  [(t) => t.matches?.('[data-bank-month-account], [data-bank-month-month], [data-bank-month-kind]'), (t) => {
     const accountChanged = t.matches('[data-bank-month-account]');
     readMonthInputs();
     if (accountChanged) { const ms = monthsHeld(data.lines, month.account); if (!ms.includes(month.month)) month.month = ms[0] || month.month; }
@@ -1822,8 +1814,13 @@ async function onChange(event) {
     if (!t.matches('[data-bank-month-kind]')) { month.start = saved?.start ?? ''; month.end = saved?.end ?? ''; if (saved) month.card = !!saved.card; }
     month.result = null;
     render();
-    return;
-  }
+  }],
+];
+
+async function onChange(event) {
+  const t = event.target;
+
+  for (const [pressed, run] of CHANGES) if (pressed(t, event)) return run(t, event);
   const input = event.target.closest('[data-bank-file]');
   if (!input?.files?.length) return;
   const file = input.files[0];
@@ -1929,70 +1926,7 @@ async function syncLedger() {
         kept++;
       }
     }
-    for (const item of chargesToFile(result)) {
-      const line = item.line;
-      const customPayee = item.rule?.payee || '';
-      const baseDesc = customPayee || line.description || 'Bank charge';
-      const memo = memoTextOf(line.id) || item.rule?.memo || '';
-      const ansObj = data.answers?.[line.id] || {};
-      const bookId = ansObj.bookId || item.rule?.bookId || '';
-      const trip = ansObj.trip || '';
-
-      if (item.multiSplit && item.splitRows?.length && deps.fileBankSplitExpense) {
-        const segments = splitChargeEntries(line, item.splitRows, item.category);
-        const ids = [];
-        for (const seg of segments) {
-          const rowDesc = seg.memo ? `${baseDesc} — ${seg.memo}` : (memo ? `${baseDesc} — ${memo}` : baseDesc);
-          const entry = await deps.fileBankSplitExpense({
-            bankLine: line.id,
-            splitId: seg.splitId,
-            desc: rowDesc,
-            cat: seg.category || 'Other',
-            currency: line.currency || 'CAD',
-            amount: seg.amount,
-            date: line.date,
-            paidWith: line.account || bankSourceName(line.source),
-            bookId: seg.bookId || '',
-            trip: seg.tripId || '',
-          });
-          if (entry?.id != null) ids.push(String(entry.id));
-        }
-        if (ids.length) {
-          setLink(line.id, ids.join(','));
-          filed++;
-        }
-        continue;
-      }
-
-      if ((bookId || trip || memo || customPayee) && deps.fileBankSplitExpense) {
-        const descText = memo ? `${baseDesc} — ${memo}` : baseDesc;
-        const entry = await deps.fileBankSplitExpense({
-          bankLine: line.id,
-          desc: item.split ? `${descText} (business part)` : descText,
-          cat: item.category || 'Other',
-          currency: line.currency || 'CAD',
-          amount: item.split ? item.amount : line.amount,
-          date: line.date,
-          paidWith: line.account || bankSourceName(line.source),
-          bookId,
-          trip,
-        });
-        if (entry) { setLink(line.id, String(entry.id)); filed++; }
-        continue;
-      }
-
-      const desc = line.description || 'Bank charge';
-      const entry = await deps.fileBankExpense({
-        bankLine: line.id,
-        desc: item.split ? `${desc} (business part)` : desc,
-        cat: item.category || 'Other',
-        currency: line.currency || 'CAD',
-        amount: item.split ? item.amount : line.amount,
-        date: line.date,
-        paidWith: line.account || bankSourceName(line.source),
-      });
-      if (entry) { setLink(line.id, String(entry.id)); filed++; }
-    }
+    filed = await fileCharges(result, filed);
 
     const expenses = deps.expenses();
     const copyIds = new Set(result.aside.filter(item => item.as === 'copy').map(item => item.line.id));
@@ -2012,31 +1946,7 @@ async function syncLedger() {
     }
 
     // Sync Money-In Other Business Income into TAX_CENTER.businessIncome
-    if (deps.fileBankIncome && deps.bankEnterpriseData) {
-      const ent = deps.bankEnterpriseData();
-      const filedIncomeList = ent.businessIncome || [];
-      const filedIncomeMap = new Map(filedIncomeList.filter(r => r && !r.voided && r.bankLine).map(r => [r.bankLine, r]));
-      const allCopyIds = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
-      const incomeRows = depositsToFileIncome(data.lines, data.depositAnswers, {
-        memos: data.memos,
-        categories: data.depositCats,
-        filedIds: new Set(filedIncomeMap.keys()),
-        copyIds: allCopyIds,
-      });
-      for (const inc of incomeRows) {
-        const entry = deps.fileBankIncome(inc);
-        if (entry) filed++;
-      }
-      for (const [bankLine, incRow] of filedIncomeMap.entries()) {
-        if (!judged(bankLine)) continue;
-        const ansObj = data.depositAnswers?.[bankLine];
-        const ansVal = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
-        if (ansVal !== 'other_income') {
-          deps.removeBankIncome?.(bankLine, incRow.id);
-          removed++;
-        }
-      }
-    }
+    ({ filed, removed } = fileDepositIncome(filed, removed, judged));
 
     if (filed || removed || swapped || kept || healed || labels) {
       const ledgerOk = await deps.saveLedger();
@@ -2052,6 +1962,105 @@ async function syncLedger() {
   } finally {
     filing = false;
   }
+}
+
+/** Puts each charge that should be a cost in the books. */
+async function fileCharges(result, filed) {
+  for (const item of chargesToFile(result)) {
+    const line = item.line;
+    const customPayee = item.rule?.payee || '';
+    const baseDesc = customPayee || line.description || 'Bank charge';
+    const memo = memoTextOf(line.id) || item.rule?.memo || '';
+    const ansObj = data.answers?.[line.id] || {};
+    const bookId = ansObj.bookId || item.rule?.bookId || '';
+    const trip = ansObj.trip || '';
+
+    if (item.multiSplit && item.splitRows?.length && deps.fileBankSplitExpense) {
+      const segments = splitChargeEntries(line, item.splitRows, item.category);
+      const ids = [];
+      for (const seg of segments) {
+        const rowDesc = seg.memo ? `${baseDesc} — ${seg.memo}` : (memo ? `${baseDesc} — ${memo}` : baseDesc);
+        const entry = await deps.fileBankSplitExpense({
+          bankLine: line.id,
+          splitId: seg.splitId,
+          desc: rowDesc,
+          cat: seg.category || 'Other',
+          currency: line.currency || 'CAD',
+          amount: seg.amount,
+          date: line.date,
+          paidWith: line.account || bankSourceName(line.source),
+          bookId: seg.bookId || '',
+          trip: seg.tripId || '',
+        });
+        if (entry?.id != null) ids.push(String(entry.id));
+      }
+      if (ids.length) {
+        setLink(line.id, ids.join(','));
+        filed++;
+      }
+      continue;
+    }
+
+    if ((bookId || trip || memo || customPayee) && deps.fileBankSplitExpense) {
+      const descText = memo ? `${baseDesc} — ${memo}` : baseDesc;
+      const entry = await deps.fileBankSplitExpense({
+        bankLine: line.id,
+        desc: item.split ? `${descText} (business part)` : descText,
+        cat: item.category || 'Other',
+        currency: line.currency || 'CAD',
+        amount: item.split ? item.amount : line.amount,
+        date: line.date,
+        paidWith: line.account || bankSourceName(line.source),
+        bookId,
+        trip,
+      });
+      if (entry) { setLink(line.id, String(entry.id)); filed++; }
+      continue;
+    }
+
+    const desc = line.description || 'Bank charge';
+    const entry = await deps.fileBankExpense({
+      bankLine: line.id,
+      desc: item.split ? `${desc} (business part)` : desc,
+      cat: item.category || 'Other',
+      currency: line.currency || 'CAD',
+      amount: item.split ? item.amount : line.amount,
+      date: line.date,
+      paidWith: line.account || bankSourceName(line.source),
+    });
+    if (entry) { setLink(line.id, String(entry.id)); filed++; }
+  }
+  return filed;
+}
+
+/** Keeps the other income found in the deposits in step with the Tax Centre. */
+function fileDepositIncome(filed, removed, judged) {
+  if (deps.fileBankIncome && deps.bankEnterpriseData) {
+    const ent = deps.bankEnterpriseData();
+    const filedIncomeList = ent.businessIncome || [];
+    const filedIncomeMap = new Map(filedIncomeList.filter(r => r && !r.voided && r.bankLine).map(r => [r.bankLine, r]));
+    const allCopyIds = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+    const incomeRows = depositsToFileIncome(data.lines, data.depositAnswers, {
+      memos: data.memos,
+      categories: data.depositCats,
+      filedIds: new Set(filedIncomeMap.keys()),
+      copyIds: allCopyIds,
+    });
+    for (const inc of incomeRows) {
+      const entry = deps.fileBankIncome(inc);
+      if (entry) filed++;
+    }
+    for (const [bankLine, incRow] of filedIncomeMap.entries()) {
+      if (!judged(bankLine)) continue;
+      const ansObj = data.depositAnswers?.[bankLine];
+      const ansVal = typeof ansObj === 'string' ? ansObj : (ansObj?.value || ansObj?.as || '');
+      if (ansVal !== 'other_income') {
+        deps.removeBankIncome?.(bankLine, incRow.id);
+        removed++;
+      }
+    }
+  }
+  return { filed, removed };
 }
 
 function setLink(id, value) {
@@ -2996,85 +3005,52 @@ function openPrintReport(html) {
   return true;
 }
 
-async function onClick(event) {
-  if (event.target.closest('.bank-month > summary')) { monthOpen = !monthOpen; return; }
-  if (event.target.matches?.('[data-bank-drawer-backdrop]')) {
-    inspectLineId = '';
-    render();
-    return;
-  }
-  const clickedMenuTrigger = event.target.closest('[data-bank-menu-toggle]');
-  const insideMenu = event.target.closest('.bank-more-menu');
-  if (openMenuId && !clickedMenuTrigger && !insideMenu) {
-    openMenuId = '';
-    render();
-  }
-  const target = event.target.closest('button');
-  if (!target) {
-    const rowEl = event.target.closest('.bank-row[data-bank-line], .bm-rows [data-bank-line]');
-    if (rowEl && !event.target.closest('input, select, label, a, summary, details, .bank-more-menu, .bank-catstrip, .bank-split')) {
-      const id = rowEl.dataset.bankLine;
-      if (id && lineById(id) && ['month', 'review', 'done', 'aside', 'deposits'].includes(pile)) {
-        activeLineId = id;
-        openInspector(id);
-      }
-    }
-    return;
-  }
-  if (target.disabled) return;
-  const ds = target.dataset;
-
-  if (ds.bankMenuToggle) {
-    openMenuId = openMenuId === ds.bankMenuToggle ? '' : ds.bankMenuToggle;
-    render();
-    return;
-  }
-  if (insideMenu) openMenuId = '';
-  if ('bankUndoLast' in ds) { await undoLast(); return; }
-  if ('bankFiltersToggle' in ds) { filtersOpen = !filtersOpen; render(); return; }
-  if ('bankGroupToggle' in ds) { groupShops = !groupShops; render(); return; }
-  if ('bankReadyToggle' in ds) { readyExpanded = !readyExpanded; render(); return; }
-
-  if (ds.bankPeriod) { period = ds.bankPeriod; selectedIds.clear(); openMenuId = ''; render(); return; }
-  if (ds.bankStep) { step = ds.bankStep; render(); return; }
-  if (ds.bankShowMonth) { showMonth(ds.bankShowMonth); return; }
-  if ('bankYesAll' in ds) { await sayYes(); return; }
-  if ('bankSureAll' in ds) { await sayYes('sure'); return; }
-  if (ds.bankAutoUndo) { await undoByItself(ds.bankAutoUndo); return; }
-  if (ds.bankAutoSet) { await setAuto(ds.bankAutoSet); return; }
-  if (ds.bankYesNo) { await notThis(ds.bankYesNo); return; }
-  if (ds.bankFoundYes) { await addFound(ds.bankFoundYes); return; }
-  if (ds.bankFoundNo) { await notThisReceipt(ds.bankFoundNo); return; }
-  if (ds.bankNoReceipt) {
+/**
+ * What each button on the page does: whether it is this one, and what to do. Tried from the top.
+ * @type {Array<[(ds: any, target: any, event: any) => any, (ds: any, target: any, event: any) => any]>}
+ */
+const CLICKS = [
+  [(ds) => 'bankUndoLast' in ds, async () => { await undoLast(); }],
+  [(ds) => 'bankFiltersToggle' in ds, () => { filtersOpen = !filtersOpen; render(); }],
+  [(ds) => 'bankGroupToggle' in ds, () => { groupShops = !groupShops; render(); }],
+  [(ds) => 'bankReadyToggle' in ds, () => { readyExpanded = !readyExpanded; render(); }],
+  [(ds) => ds.bankPeriod, (ds) => { period = ds.bankPeriod; selectedIds.clear(); openMenuId = ''; render(); }],
+  [(ds) => ds.bankStep, (ds) => { step = ds.bankStep; render(); }],
+  [(ds) => ds.bankShowMonth, (ds) => { showMonth(ds.bankShowMonth); }],
+  [(ds) => 'bankYesAll' in ds, async () => { await sayYes(); }],
+  [(ds) => 'bankSureAll' in ds, async () => { await sayYes('sure'); }],
+  [(ds) => ds.bankAutoUndo, async (ds) => { await undoByItself(ds.bankAutoUndo); }],
+  [(ds) => ds.bankAutoSet, async (ds) => { await setAuto(ds.bankAutoSet); }],
+  [(ds) => ds.bankYesNo, async (ds) => { await notThis(ds.bankYesNo); }],
+  [(ds) => ds.bankFoundYes, async (ds) => { await addFound(ds.bankFoundYes); }],
+  [(ds) => ds.bankFoundNo, async (ds) => { await notThisReceipt(ds.bankFoundNo); }],
+  [(ds) => ds.bankNoReceipt, async (ds) => {
     const id = ds.bankNoReceipt;
     recordUndoSnapshot([id], 'no receipt');
     data.noReceipt[id] = { ...data.noReceipt[id], none: true, at: Date.now() };
     message = `${prettyShop(lineById(id)?.description) || 'That cost'} is off the list. It stays in your books without a receipt.`;
     offer = null;
-    await commit(); return;
-  }
-  if ('bankFindAll' in ds) { await findAllReceipts(); return; }
-  if (ds.bankMonthMatch) { matchStatement(ds.bankMonthMatch); return; }
-  if (ds.bankBalanceCheck) { await checkMonthBalance(ds.bankBalanceCheck); return; }
-  if ('bankReopenMonth' in ds) { await reopenMonth(); return; }
-  if ('bankTaxes' in ds) { deps.openTaxes(); return; }
-  if (ds.bankPile) { selectedIds.clear(); pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); return; }
-
+    await commit();
+  }],
+  [(ds) => 'bankFindAll' in ds, async () => { await findAllReceipts(); }],
+  [(ds) => ds.bankMonthMatch, (ds) => { matchStatement(ds.bankMonthMatch); }],
+  [(ds) => ds.bankBalanceCheck, async (ds) => { await checkMonthBalance(ds.bankBalanceCheck); }],
+  [(ds) => 'bankReopenMonth' in ds, async () => { await reopenMonth(); }],
+  [(ds) => 'bankTaxes' in ds, () => { deps.openTaxes(); }],
+  [(ds) => ds.bankPile, (ds) => { selectedIds.clear(); pile = ds.bankPile; message = ''; offer = null; madeSub = ''; undoEntry = null; openMenuId = ''; activeLineId = ''; render(); }],
   // Account cards & Opening Balance editor
-  if ('bankAccountCard' in ds) {
+  [(ds) => 'bankAccountCard' in ds, (ds) => {
     selectedAccount = ds.bankAccountCard || '';
     reconDraft = null;
     selectedIds.clear();
     render();
-    return;
-  }
-  if (ds.bankOpeningOpen) {
+  }],
+  [(ds) => ds.bankOpeningOpen, (ds) => {
     openingEditFor = openingEditFor === ds.bankOpeningOpen ? '' : ds.bankOpeningOpen;
     render();
-    return;
-  }
-  if ('bankOpeningCancel' in ds) { openingEditFor = ''; render(); return; }
-  if (ds.bankOpeningSave) {
+  }],
+  [(ds) => 'bankOpeningCancel' in ds, () => { openingEditFor = ''; render(); }],
+  [(ds) => ds.bankOpeningSave, async (ds) => {
     const acc = ds.bankOpeningSave;
     const bal = Number(host.querySelector('[data-bank-opening-balance]')?.value || 0);
     const dt = String(host.querySelector('[data-bank-opening-date]')?.value || '').trim();
@@ -3091,26 +3067,22 @@ async function onClick(event) {
     audit('opening_balance', `Updated opening balance for ${acc} to ${money(bal, baseCurrency())}`, { account: acc });
     if (await save()) message = `Saved opening balance for ${acc}.`;
     render();
-    return;
-  }
-  if (ds.bankReconJump) {
+  }],
+  [(ds) => ds.bankReconJump, (ds) => {
     selectedAccount = ds.bankReconJump;
     reconDraft = null;
     pile = 'reconcile';
     render();
-    return;
-  }
-
+  }],
   // Enterprise Toolbar actions
-  if ('bankFilterClear' in ds) {
+  [(ds) => 'bankFilterClear' in ds, () => {
     filters = { search: '', dir: 'all', status: 'all', minAmt: '', maxAmt: '' };
     sortState = { col: 'date', dir: 'desc' };
     selectedAccount = '';
     hidePersonal = false;
     render();
-    return;
-  }
-  if ('bankSweepPersonal' in ds) {
+  }],
+  [(ds) => 'bankSweepPersonal' in ds, async () => {
     const reconMap = reconciledLineMap(data.reconciliations);
     const filteredOut = filterChargesResult(sorted(), reconMap);
     const rest0 = filteredOut.review.filter(item => !item.bill);
@@ -3133,9 +3105,8 @@ async function onClick(event) {
     audit('sweep_personal', `Marked ${count} charge(s) as personal`);
     message = `Marked ${count} charge${count === 1 ? '' : 's'} as personal.`;
     await commit();
-    return;
-  }
-  if ('bankDepSweepPersonal' in ds) {
+  }],
+  [(ds) => 'bankDepSweepPersonal' in ds, async () => {
     const reconMap = reconciledLineMap(data.reconciliations);
     const filteredDep = filterDepositsResult(computeDeposits(), reconMap);
     const ids = filteredDep.review.map(r => r.line.id);
@@ -3152,18 +3123,16 @@ async function onClick(event) {
     audit('dep_sweep_personal', `Marked ${count} deposit(s) as personal`);
     message = `Marked ${count} deposit${count === 1 ? '' : 's'} as personal.`;
     await commit();
-    return;
-  }
-  if ('bankAuditToggle' in ds) { showAudit = !showAudit; render(); return; }
-  if (ds.bankSortCol) {
+  }],
+  [(ds) => 'bankAuditToggle' in ds, () => { showAudit = !showAudit; render(); }],
+  [(ds) => ds.bankSortCol, (ds) => {
     const col = ds.bankSortCol;
     sortState = sortState.col === col
       ? { col, dir: sortState.dir === 'asc' ? 'desc' : 'asc' }
       : { col, dir: col === 'payee' ? 'asc' : 'desc' };
     render();
-    return;
-  }
-  if ('bankExportCsv' in ds || 'bankExportSelected' in ds) {
+  }],
+  [(ds) => 'bankExportCsv' in ds || 'bankExportSelected' in ds, (ds) => {
     const reconMap = reconciledLineMap(data.reconciliations);
     const rows = buildRegisterRows(sorted(), computeDeposits(), reconMap)
       .filter(r => !('bankExportSelected' in ds) || selectedIds.has(r.line.id));
@@ -3185,11 +3154,9 @@ async function onClick(event) {
     triggerCsvDownload(csv, 'bank-check-register.csv');
     message = `Exported ${rows.length} row${rows.length === 1 ? '' : 's'} to bank-check-register.csv.`;
     render();
-    return;
-  }
-
+  }],
   // Batch Selection & Sticky Bulk Actions
-  if ('bankSelectAll' in ds) {
+  [(ds) => 'bankSelectAll' in ds, () => {
     const reconMap = reconciledLineMap(data.reconciliations);
     const ids = visibleRowIdsForCurrentTab(
       filterChargesResult(sorted(), reconMap),
@@ -3198,10 +3165,9 @@ async function onClick(event) {
     );
     ids.forEach(id => selectedIds.add(id));
     render();
-    return;
-  }
-  if ('bankSelectClear' in ds) { selectedIds.clear(); render(); return; }
-  if (ds.bankBulk) {
+  }],
+  [(ds) => 'bankSelectClear' in ds, () => { selectedIds.clear(); render(); }],
+  [(ds) => ds.bankBulk, async (ds) => {
     const action = ds.bankBulk;
     const bulkCat = host.querySelector('[data-bank-bulk-cat]')?.value || '';
     const reconMap = reconciledLineMap(data.reconciliations);
@@ -3243,11 +3209,9 @@ async function onClick(event) {
     audit('bulk_action', `Bulk "${action}" applied to ${updated} transaction(s)`, { detail: skippedLocked ? `${skippedLocked} locked skipped` : '' });
     message = `Updated ${updated} transaction${updated === 1 ? '' : 's'}${skippedLocked ? ` (${skippedLocked} locked skipped)` : ''}.`;
     await commit();
-    return;
-  }
-
+  }],
   // Money-In / Deposits actions
-  if (ds.bankDepAccept) {
+  [(ds) => ds.bankDepAccept, async (ds) => {
     const id = ds.bankDepAccept;
     if (checkPeriodLock(id)) return;
     recordUndoSnapshot([id], `deposit match (${lineById(id)?.description || id})`);
@@ -3259,9 +3223,8 @@ async function onClick(event) {
     audit('deposit_match', `Accepted deposit match (${depAns}) for ${lineById(id)?.description || id}`, { lineId: id });
     message = 'Deposit matched.';
     await commit();
-    return;
-  }
-  if (ds.bankDepYes) {
+  }],
+  [(ds) => ds.bankDepYes, async (ds) => {
     const id = ds.bankDepYes;
     if (checkPeriodLock(id)) return;
     const hint = computeDeposits().ready.find(r => r.line.id === id)?.hint;
@@ -3278,9 +3241,8 @@ async function onClick(event) {
         : `Sorted: ${hint.label}.`;
     offer = null;
     await commit();
-    return;
-  }
-  if (ds.bankDepAnswer) {
+  }],
+  [(ds) => ds.bankDepAnswer, async (ds) => {
     const id = ds.line;
     if (checkPeriodLock(id)) return;
     const val = ds.bankDepAnswer;
@@ -3299,9 +3261,8 @@ async function onClick(event) {
         : `Deposit marked as ${val.replace('_', ' ')}.`;
     offer = null;
     await commit();
-    return;
-  }
-  if (ds.bankDepBack) {
+  }],
+  [(ds) => ds.bankDepBack, async (ds) => {
     const id = ds.bankDepBack;
     if (checkPeriodLock(id)) return;
     recordUndoSnapshot([id, refundedBy(id)].filter(Boolean), 'Move back');
@@ -3312,18 +3273,14 @@ async function onClick(event) {
     audit('deposit_back', `Moved deposit back to review (${id})`, { lineId: id });
     message = 'Deposit moved back to review.';
     await commit();
-    return;
-  }
-
+  }],
   // Transaction Inspector Drawer (Details / Multi-Split / Find Match)
-  if (ds.bankInspect) {
+  [(ds) => ds.bankInspect, (ds) => {
     openInspector(ds.bankInspect, ds.bankOpenSplit ? 'split' : 'details');
-    return;
-  }
-  if ('bankInspectClose' in ds) { inspectLineId = ''; render(); return; }
-  if (ds.bankInspectTab) { inspectTab = ds.bankInspectTab; render(); return; }
-
-  if (ds.bankDetailsSave) {
+  }],
+  [(ds) => 'bankInspectClose' in ds, () => { inspectLineId = ''; render(); }],
+  [(ds) => ds.bankInspectTab, (ds) => { inspectTab = ds.bankInspectTab; render(); }],
+  [(ds) => ds.bankDetailsSave, async (ds) => {
     const id = ds.bankDetailsSave;
     if (checkPeriodLock(id)) return;
     const line = lineById(id);
@@ -3354,22 +3311,18 @@ async function onClick(event) {
     audit('details_save', `Updated details/memo for ${line.description || id}`, { lineId: id });
     message = 'Saved transaction details.';
     await commit();
-    return;
-  }
-
+  }],
   // Multi-Split editor buttons
-  if ('bankMsAdd' in ds) {
+  [(ds) => 'bankMsAdd' in ds, () => {
     splitDraft.push({ cat: 'Other', bookId: '', tripId: '', memo: '', amount: '0.00' });
     render();
-    return;
-  }
-  if ('bankMsDel' in ds) {
+  }],
+  [(ds) => 'bankMsDel' in ds, (ds) => {
     const idx = Number(ds.bankMsDel);
     if (splitDraft.length > 2) splitDraft.splice(idx, 1);
     render();
-    return;
-  }
-  if ('bankMsEven' in ds) {
+  }],
+  [(ds) => 'bankMsEven' in ds, () => {
     const line = lineById(inspectLineId);
     if (line) {
       const totalCents = Math.abs(toCents(line.amount));
@@ -3382,9 +3335,8 @@ async function onClick(event) {
       });
       render();
     }
-    return;
-  }
-  if (ds.bankMsSave) {
+  }],
+  [(ds) => ds.bankMsSave, async (ds) => {
     const id = ds.bankMsSave;
     if (checkPeriodLock(id)) return;
     const line = lineById(id);
@@ -3412,11 +3364,9 @@ async function onClick(event) {
     audit('multi_split', `Split ${line.description || id} across ${parsedRows.length} lines`, { lineId: id });
     message = `Saved ${parsedRows.length}-way split.`;
     await commit();
-    return;
-  }
-
+  }],
   // Manual Find Match drawer apply
-  if (ds.bankMatchApply) {
+  [(ds) => ds.bankMatchApply, async (ds) => {
     const id = ds.bankMatchApply;
     if (checkPeriodLock(id)) return;
     const line = lineById(id);
@@ -3437,11 +3387,9 @@ async function onClick(event) {
     inspectLineId = '';
     message = `Matched ${ids.length} record${ids.length === 1 ? '' : 's'} to this bank transaction.`;
     await commit();
-    return;
-  }
-
+  }],
   // Reconciliation Tab actions
-  if ('bankReconSelectAll' in ds && reconDraft) {
+  [(ds) => 'bankReconSelectAll' in ds && reconDraft, () => {
     const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
     const rows = reconcilableLines(data.lines, reconDraft.account, reconDraft.statementDate, data.reconciliations, {
       activeReconId: reconDraft.id,
@@ -3449,11 +3397,10 @@ async function onClick(event) {
     });
     reconDraft.clearedIds = autoSelectStatementLines(rows);
     render();
-    return;
-  }
-  if ('bankReconClearAll' in ds && reconDraft) { reconDraft.clearedIds = []; render(); return; }
-  if (ds.bankReconFilter) { reconFilters.mode = ds.bankReconFilter; render(); return; }
-  if ('bankReconLock' in ds && reconDraft) {
+  }],
+  [(ds) => 'bankReconClearAll' in ds && reconDraft, () => { reconDraft.clearedIds = []; render(); }],
+  [(ds) => ds.bankReconFilter, (ds) => { reconFilters.mode = ds.bankReconFilter; render(); }],
+  [(ds) => 'bankReconLock' in ds && reconDraft, async () => {
     const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
     const rows = reconcilableLines(data.lines, reconDraft.account, reconDraft.statementDate, data.reconciliations, {
       activeReconId: reconDraft.id,
@@ -3477,9 +3424,8 @@ async function onClick(event) {
     await save();
     message = `Reconciliation locked for ${res.recon.account} (${shortDay(res.recon.statementDate)}).`;
     render();
-    return;
-  }
-  if (ds.bankReconReopen) {
+  }],
+  [(ds) => ds.bankReconReopen, async (ds) => {
     const rec = data.reconciliations?.[ds.bankReconReopen];
     if (!rec) return;
     const reopened = reopenReconciliation(rec, 'Owner reopened');
@@ -3490,9 +3436,8 @@ async function onClick(event) {
     await save();
     message = `Reopened reconciliation for ${rec.account} (${shortDay(rec.statementDate)}).`;
     render();
-    return;
-  }
-  if ('bankReconCsv' in ds || ds.bankReconHistCsv || 'bankReconPrint' in ds || ds.bankReconHistPrint) {
+  }],
+  [(ds) => 'bankReconCsv' in ds || ds.bankReconHistCsv || 'bankReconPrint' in ds || ds.bankReconHistPrint, (ds) => {
     const histId = ds.bankReconHistCsv || ds.bankReconHistPrint;
     const targetRecon = histId ? data.reconciliations?.[histId] : reconDraft;
     if (!targetRecon) return;
@@ -3516,31 +3461,26 @@ async function onClick(event) {
     } else {
       openPrintReport(buildReconciliationPrintHtml(targetRecon, summary, { currency: baseCurrency() }));
     }
-    return;
-  }
-
+  }],
   // Enterprise Rules Tab actions
-  if ('bankEruleCadd' in ds) { ruleDraft.conditions.push({ field: 'description', op: 'contains', value: '' }); render(); return; }
-  if ('bankEruleCdel' in ds) {
+  [(ds) => 'bankEruleCadd' in ds, () => { ruleDraft.conditions.push({ field: 'description', op: 'contains', value: '' }); render(); }],
+  [(ds) => 'bankEruleCdel' in ds, (ds) => {
     const idx = Number(ds.bankEruleCdel);
     if (ruleDraft.conditions.length > 1) ruleDraft.conditions.splice(idx, 1);
     render();
-    return;
-  }
-  if ('bankEruleSadd' in ds) {
+  }],
+  [(ds) => 'bankEruleSadd' in ds, () => {
     ruleDraft.splitTemplate.push({ pct: ruleDraft.splitTemplate.length ? 50 : 50, cat: 'Other', bookId: '' });
     render();
-    return;
-  }
-  if ('bankEruleSdel' in ds) { ruleDraft.splitTemplate.splice(Number(ds.bankEruleSdel), 1); render(); return; }
-  if ('bankEruleReset' in ds) { ruleDraft = freshRuleDraft(); rulePreview = null; render(); return; }
-  if ('bankEruleTest' in ds) {
+  }],
+  [(ds) => 'bankEruleSdel' in ds, (ds) => { ruleDraft.splitTemplate.splice(Number(ds.bankEruleSdel), 1); render(); }],
+  [(ds) => 'bankEruleReset' in ds, () => { ruleDraft = freshRuleDraft(); rulePreview = null; render(); }],
+  [(ds) => 'bankEruleTest' in ds, () => {
     const copiesSet = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
     rulePreview = previewBankRule(ruleDraft, data.lines, { copyIds: copiesSet });
     render();
-    return;
-  }
-  if ('bankEruleSave' in ds) {
+  }],
+  [(ds) => 'bankEruleSave' in ds, async () => {
     const res = addAdvancedBankRule(data.rules, ruleDraft);
     if (res.error) { message = res.error; render(); return; }
     data.rules = res.rules;
@@ -3549,9 +3489,8 @@ async function onClick(event) {
     rulePreview = null;
     message = `Saved rule “${res.rule.name || res.rule.match}”.`;
     await commit();
-    return;
-  }
-  if (ds.bankEruleEdit) {
+  }],
+  [(ds) => ds.bankEruleEdit, (ds) => {
     const found = orderedBankRules(data.rules).find(r => r.id === ds.bankEruleEdit);
     if (found) {
       ruleDraft = {
@@ -3565,69 +3504,63 @@ async function onClick(event) {
       rulePreview = null;
       render();
     }
-    return;
-  }
-  if (ds.bankEruleMove) {
+  }],
+  [(ds) => ds.bankEruleMove, async (ds) => {
     const dir = Number(ds.dir) || -1;
     data.rules = moveBankRule(data.rules, ds.bankEruleMove, dir);
     audit('rule_reorder', `Reordered rule ${ds.bankEruleMove}`);
     await commit();
-    return;
-  }
-  if (ds.bankEruleToggle) {
+  }],
+  [(ds) => ds.bankEruleToggle, async (ds) => {
     data.rules = setBankRuleEnabled(data.rules, ds.bankEruleToggle);
     audit('rule_toggle', `Toggled rule ${ds.bankEruleToggle}`);
     await commit();
-    return;
-  }
-  if (ds.bankEruleAuto) {
+  }],
+  [(ds) => ds.bankEruleAuto, async (ds) => {
     const rule = orderedBankRules(data.rules).find(r => String(r.id) === ds.bankEruleAuto);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { auto: !rule.auto });
-    message = ''; offer = null; await commit(); return;
-  }
-  if (ds.bankEruleRemove) {
+    message = ''; offer = null; await commit();
+  }],
+  [(ds) => ds.bankEruleRemove, async (ds) => {
     const rule = orderedBankRules(data.rules).find(r => String(r.id) === ds.bankEruleRemove);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { removed: true });
     audit('rule_remove', `Removed rule "${rule?.name || rule?.match || ds.bankEruleRemove}"`);
     offer = null; message = rule ? `Rule “${rule.name || rule.match}” removed.` : '';
     await commit();
-    return;
-  }
-
+  }],
   // Legacy Bank Check actions (preserved 100%)
-  if (ds.bankConfirm) { setLink(ds.bankConfirm, ds.expense); message = ''; offer = null; await commit(); return; }
-  if (ds.bankReject) {
+  [(ds) => ds.bankConfirm, async (ds) => { setLink(ds.bankConfirm, ds.expense); message = ''; offer = null; await commit(); }],
+  [(ds) => ds.bankReject, async (ds, target) => {
     const wasBill = !!target.closest('.bank-bill');
     setLink(ds.bankReject, 'nomatch');
     message = wasBill ? 'That subscription is no longer offered for this charge. It is back in Needs an answer.' : 'That receipt is no longer offered for this charge. It is back in Needs an answer.';
-    offer = null; await commit(); return;
-  }
-  if (ds.bankBill) { if (answerBill(ds.bankBill, ds.sub)) await commit(); return; }
-  if (ds.bankMakeSub) { await makeSubscription(ds.bankMakeSub); return; }
-  if (ds.bankOpenSub) { deps.openSubscription?.(ds.bankOpenSub); return; }
-  if (ds.bankUndo) { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); return; }
-  if (ds.bankFileCat !== undefined) { pendingCat.set(ds.bankFileCat, ds.cat || ''); if (!ds.cat) pendingCat.delete(ds.bankFileCat); catFor = ''; answer(ds.bankFileCat, 'business'); await commit(); return; }
-  if (ds.bankDiffCat) { catFor = catFor === ds.bankDiffCat ? '' : ds.bankDiffCat; render(); return; }
-  if (ds.bankAnswer) {
+    offer = null; await commit();
+  }],
+  [(ds) => ds.bankBill, async (ds) => { if (answerBill(ds.bankBill, ds.sub)) await commit(); }],
+  [(ds) => ds.bankMakeSub, async (ds) => { await makeSubscription(ds.bankMakeSub); }],
+  [(ds) => ds.bankOpenSub, (ds) => { deps.openSubscription?.(ds.bankOpenSub); }],
+  [(ds) => ds.bankUndo, async (ds) => { setLink(ds.bankUndo, undefined); message = ''; offer = null; await commit(); }],
+  [(ds) => ds.bankFileCat !== undefined, async (ds) => { pendingCat.set(ds.bankFileCat, ds.cat || ''); if (!ds.cat) pendingCat.delete(ds.bankFileCat); catFor = ''; answer(ds.bankFileCat, 'business'); await commit(); }],
+  [(ds) => ds.bankDiffCat, (ds) => { catFor = catFor === ds.bankDiffCat ? '' : ds.bankDiffCat; render(); }],
+  [(ds) => ds.bankAnswer, async (ds) => {
     if (ds.bankAnswer === 'business' && categories().length && !billFor(ds.line)) {
       const item = sorted().review.find(it => it.line.id === ds.line);
       if (item && !item.cash && !item.suggest?.category && !pendingCat.get(ds.line)) { catFor = ds.line; render(); return; }
     }
     catFor = '';
-    answer(ds.line, ds.bankAnswer); await commit(); return;
-  }
-  if (ds.bankGroupAnswer) { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); return; }
-  if (ds.bankSplit) {
+    answer(ds.line, ds.bankAnswer); await commit();
+  }],
+  [(ds) => ds.bankGroupAnswer, async (ds) => { answerGroup(ds.group, ds.bankGroupAnswer); await commit(); }],
+  [(ds) => ds.bankSplit, (ds) => {
     if (checkPeriodLock(ds.bankSplit)) return;
     splitOpen = splitOpen === ds.bankSplit ? '' : ds.bankSplit; render();
     splitInput(ds.bankSplit)?.focus();
-    return;
-  }
-  if ('bankSplitCancel' in ds) { splitOpen = ''; render(); return; }
-  if (ds.bankSplitSave) { if (saveSplit(ds.bankSplitSave)) await commit(); return; }
-  if (ds.bankFind) { await findReceipt(ds.bankFind); return; }
-  if (ds.bankBack) { moveBack(ds.bankBack); await commit(); return; }
-  if ('bankReadyAll' in ds) {
+  }],
+  [(ds) => 'bankSplitCancel' in ds, () => { splitOpen = ''; render(); }],
+  [(ds) => ds.bankSplitSave, async (ds) => { if (saveSplit(ds.bankSplitSave)) await commit(); }],
+  [(ds) => ds.bankFind, async (ds) => { await findReceipt(ds.bankFind); }],
+  [(ds) => ds.bankBack, async (ds) => { moveBack(ds.bankBack); await commit(); }],
+  [(ds) => 'bankReadyAll' in ds, async () => {
     const now = Date.now();
     const items = readyItems();
     const reconMap = reconciledLineMap(data.reconciliations);
@@ -3641,50 +3574,50 @@ async function onClick(event) {
     }
     audit('ready_all', `Filed ${filedCnt} ready charges at once`);
     message = `${filedCnt} charge${filedCnt === 1 ? '' : 's'} filed.`; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankReadyNo) {
+    await commit();
+  }],
+  [(ds) => ds.bankReadyNo, async (ds) => {
     if (checkPeriodLock(ds.bankReadyNo)) return;
     data.answers[ds.bankReadyNo] = { as: 'review', at: Date.now() };
     message = 'Moved to Needs an answer.'; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankWaitFile) {
+    await commit();
+  }],
+  [(ds) => ds.bankWaitFile, async (ds) => {
     const item = sorted().review.find(x => x.line.id === ds.bankWaitFile);
     answer(ds.bankWaitFile, 'business', null, item?.suggest?.as === 'business' ? item.suggest.category : '');
-    await commit(); return;
-  }
-  if (ds.bankCombo) {
+    await commit();
+  }],
+  [(ds) => ds.bankCombo, async (ds) => {
     if (checkPeriodLock(ds.bankCombo)) return;
     const ids = String(ds.ids || '').split(',').filter(Boolean);
     data.combos[ds.bankCombo] = { ids, at: Date.now() };
     message = `Matched to ${ids.length} receipts, so the charge is counted once.`; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankComboNo) { data.combos[ds.bankComboNo] = { no: true, at: Date.now() }; message = 'Those receipts are no longer offered for this charge.'; offer = null; await commit(); return; }
-  if (ds.bankUndoCombo) { if (checkPeriodLock(ds.bankUndoCombo)) return; data.combos[ds.bankUndoCombo] = { at: Date.now() }; message = 'Back in To review.'; offer = null; await commit(); return; }
-  if (ds.bankPart) {
+    await commit();
+  }],
+  [(ds) => ds.bankComboNo, async (ds) => { data.combos[ds.bankComboNo] = { no: true, at: Date.now() }; message = 'Those receipts are no longer offered for this charge.'; offer = null; await commit(); }],
+  [(ds) => ds.bankUndoCombo, async (ds) => { if (checkPeriodLock(ds.bankUndoCombo)) return; data.combos[ds.bankUndoCombo] = { at: Date.now() }; message = 'Back in To review.'; offer = null; await commit(); }],
+  [(ds) => ds.bankPart, async (ds) => {
     const now = Date.now();
     const ids = String(ds.lines || '').split(',').filter(Boolean);
     for (const id of ids) if (!reconciledLineMap(data.reconciliations).has(id)) data.parts[id] = { of: ds.bankPart, at: now };
     message = `The ${ids.length} charges are matched to one receipt, so it is counted once.`; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankPartNo) {
+    await commit();
+  }],
+  [(ds) => ds.bankPartNo, async (ds) => {
     const now = Date.now();
     for (const id of String(ds.lines || '').split(',').filter(Boolean)) data.parts[id] = { no: ds.bankPartNo, at: now };
     message = 'That receipt is no longer offered for these charges.'; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankUndoPart) {
+    await commit();
+  }],
+  [(ds) => ds.bankUndoPart, async (ds) => {
     if (checkPeriodLock(ds.bankUndoPart)) return;
     const of = data.parts[ds.bankUndoPart]?.of;
     const now = Date.now();
     for (const [id, entry] of Object.entries(data.parts)) if (id === ds.bankUndoPart || (of && entry?.of === of)) data.parts[id] = { at: now };
     message = 'Back in To review.'; offer = null;
-    await commit(); return;
-  }
-  if (ds.bankRefund) {
+    await commit();
+  }],
+  [(ds) => ds.bankRefund, async (ds) => {
     if (checkPeriodLock(ds.bankRefund)) return;
     const charge = lineById(ds.bankRefund);
     data.refunds[ds.bankRefund] = { by: ds.refund, at: Date.now() };
@@ -3693,19 +3626,19 @@ async function onClick(event) {
     message = row && row.bankLine !== ds.bankRefund
       ? `${charge?.description || 'The charge'} is marked refunded. Your receipt for it is still in your expense ledger: open it there to remove it.`
       : `${charge?.description || 'The charge'} is marked refunded and taken out of your expenses.`;
-    offer = null; await commit(); return;
-  }
-  if (ds.bankRefundNo) { data.refunds[ds.bankRefundNo] = { no: ds.refund, at: Date.now() }; message = 'Not offered as a refund again.'; offer = null; await commit(); return; }
-  if ('bankAskAi' in ds) { aiNote = ''; await askAiForLeftovers(true); return; }
-  if ('bankMonthCheck' in ds) { await runMonthCheck(); return; }
-  if (ds.bankMonthReview) { pile = 'review'; period = 'all'; render(); host.querySelector('.bank-toolbar')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
-  if ('bankRule' in ds && offer) {
+    offer = null; await commit();
+  }],
+  [(ds) => ds.bankRefundNo, async (ds) => { data.refunds[ds.bankRefundNo] = { no: ds.refund, at: Date.now() }; message = 'Not offered as a refund again.'; offer = null; await commit(); }],
+  [(ds) => 'bankAskAi' in ds, async () => { aiNote = ''; await askAiForLeftovers(true); }],
+  [(ds) => 'bankMonthCheck' in ds, async () => { await runMonthCheck(); }],
+  [(ds) => ds.bankMonthReview, () => { pile = 'review'; period = 'all'; render(); host.querySelector('.bank-toolbar')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }],
+  [(ds) => 'bankRule' in ds && offer, async () => {
     const added = addBankRule(data.rules, { match: offer.match, as: offer.as, cat: offer.cat, auto: true });
     if (added.error) message = added.error;
     else { data.rules = added.rules; audit('rule_add', `Added quick rule for "${added.rule.match}"`); message = `Rule added: charges with “${added.rule.match}” are filed as ${added.rule.cat ? `business, under ${added.rule.cat},` : ANSWER_WORD[added.rule.as].toLowerCase()} by themselves. Your rules are listed under the charges.`; }
-    offer = null; await commit(); return;
-  }
-  if ('bankRuleAdd' in ds) {
+    offer = null; await commit();
+  }],
+  [(ds) => 'bankRuleAdd' in ds, async () => {
     const match = host.querySelector('[data-bank-rule-match]')?.value || '';
     const as = host.querySelector('[data-bank-rule-as]')?.value || '';
     const added = addBankRule(data.rules, { match, as, auto: true });
@@ -3714,28 +3647,27 @@ async function onClick(event) {
     data.rules = added.rules;
     audit('rule_add', `Added quick rule for "${added.rule.match}"`);
     message = `Rule added: charges with “${added.rule.match}” are filed as ${ANSWER_WORD[added.rule.as].toLowerCase()} by themselves.`;
-    await commit(); return;
-  }
-  if (ds.bankRuleAuto) {
+    await commit();
+  }],
+  [(ds) => ds.bankRuleAuto, async (ds) => {
     const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleAuto);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { auto: !rule.auto });
-    message = ''; offer = null; await commit(); return;
-  }
-  if (ds.bankRuleRemove) {
+    message = ''; offer = null; await commit();
+  }],
+  [(ds) => ds.bankRuleRemove, async (ds) => {
     const rule = cleanBankRules(data.rules).find(r => String(r.id) === ds.bankRuleRemove);
     if (rule) data.rules = changeBankRule(data.rules, rule.id, { removed: true });
-    offer = null; message = rule ? `Rule for “${rule.match}” removed. Charges it filed are back in Needs an answer.` : ''; await commit(); return;
-  }
-  if ('bankClear' in ds) {
+    offer = null; message = rule ? `Rule for “${rule.match}” removed. Charges it filed are back in Needs an answer.` : ''; await commit();
+  }],
+  [(ds) => 'bankClear' in ds, async () => {
     if (deps.confirm && !(await deps.confirm('Remove every statement line? Your receipts are not touched, your bank rules stay, and connected banks can send their charges again.'))) return;
     data = cleanBankData({ rules: data.rules, who: data.who, accountMeta: data.accountMeta, reconciliations: data.reconciliations, shopPaid: data.shopPaid, prefs: data.prefs, auto: data.auto }, { maxLines: MAX_LINES });
     audit('clear_lines', 'Removed statement lines');
     offer = null;
     if (await save({ replace: true })) message = 'Statement lines removed.';
     render();
-    return;
-  }
-  if ('bankConnect' in ds) {
+  }],
+  [(ds) => 'bankConnect' in ds, async () => {
     await run('connect', async () => {
       const endpoint = deps.service();
       const { linkToken } = await plaidCall({ endpoint, idToken: await idToken(), op: 'linkToken' });
@@ -3744,9 +3676,8 @@ async function onClick(event) {
       plaid = { ...plaid, ...(await plaidCall({ endpoint, idToken: await idToken(), op: 'exchange', ...picked })) };
       return `${picked.institution || 'Your bank'} is connected. Press Get new charges to bring in its activity.`;
     });
-    return;
-  }
-  if ('bankSync' in ds) {
+  }],
+  [(ds) => 'bankSync' in ds, async () => {
     await run('sync', async () => {
       const endpoint = deps.service();
       const token = await idToken();
@@ -3780,9 +3711,8 @@ async function onClick(event) {
       const filedNote = ledger?.filed ? ` ${ledger.filed} business charge${ledger.filed === 1 ? '' : 's'} filed in your expense ledger.` : '';
       return `${added > 0 ? `${added} new charge${added === 1 ? '' : 's'} came in.` : 'No new charges.'}${filedNote}${unfinished ? ' There are more: press Get new charges again.' : ''}${loginNote}`;
     });
-    return;
-  }
-  if (ds.bankReconnect) {
+  }],
+  [(ds) => ds.bankReconnect, async (ds) => {
     const item = (plaid?.items || []).find(x => x.itemId === ds.bankReconnect);
     const name = item?.institution || 'Your bank';
     await run(`reconnect:${ds.bankReconnect}`, async () => {
@@ -3796,9 +3726,8 @@ async function onClick(event) {
         ? `${name} still wants you to log in. Try again, or Disconnect and connect it fresh.`
         : `${name} is connected again. Press Get new charges to bring in what it missed.`;
     });
-    return;
-  }
-  if (ds.bankAccounts) {
+  }],
+  [(ds) => ds.bankAccounts, async (ds) => {
     const item = (plaid?.items || []).find(x => x.itemId === ds.bankAccounts);
     const name = item?.institution || 'Your bank';
     if (!plaid?.accountSelection) {
@@ -3816,9 +3745,8 @@ async function onClick(event) {
       await loadPlaid();
       return `Updated accounts for ${name}. Press Get new charges to bring in charges from any card or account you added (if a new card is still loading at the bank, try again in a minute).`;
     });
-    return;
-  }
-  if (ds.bankDisconnect) {
+  }],
+  [(ds) => ds.bankDisconnect, async (ds) => {
     const item = (plaid?.items || []).find(x => x.itemId === ds.bankDisconnect);
     if (deps.confirm && !(await deps.confirm(`Disconnect ${item?.institution || 'this bank'}? Charges already here stay. Plaid’s Trial does not give the connection slot back.`))) return;
     await run('disconnect', async () => {
@@ -3827,7 +3755,44 @@ async function onClick(event) {
       await save({ dropCursor: ds.bankDisconnect });
       return `${item?.institution || 'The bank'} is disconnected.`;
     });
+  }],
+];
+
+async function onClick(event) {
+  if (event.target.closest('.bank-month > summary')) { monthOpen = !monthOpen; return; }
+  if (event.target.matches?.('[data-bank-drawer-backdrop]')) {
+    inspectLineId = '';
+    render();
+    return;
   }
+  const clickedMenuTrigger = event.target.closest('[data-bank-menu-toggle]');
+  const insideMenu = event.target.closest('.bank-more-menu');
+  if (openMenuId && !clickedMenuTrigger && !insideMenu) {
+    openMenuId = '';
+    render();
+  }
+  const target = event.target.closest('button');
+  if (!target) {
+    const rowEl = event.target.closest('.bank-row[data-bank-line], .bm-rows [data-bank-line]');
+    if (rowEl && !event.target.closest('input, select, label, a, summary, details, .bank-more-menu, .bank-catstrip, .bank-split')) {
+      const id = rowEl.dataset.bankLine;
+      if (id && lineById(id) && ['month', 'review', 'done', 'aside', 'deposits'].includes(pile)) {
+        activeLineId = id;
+        openInspector(id);
+      }
+    }
+    return;
+  }
+  if (target.disabled) return;
+  const ds = target.dataset;
+
+  if (ds.bankMenuToggle) {
+    openMenuId = openMenuId === ds.bankMenuToggle ? '' : ds.bankMenuToggle;
+    render();
+    return;
+  }
+  if (insideMenu) openMenuId = '';
+  for (const [pressed, run] of CLICKS) if (pressed(ds, target, event)) return run(ds, target, event);
 }
 
 function pileOf(result, id) {
