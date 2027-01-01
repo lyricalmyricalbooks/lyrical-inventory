@@ -17,21 +17,14 @@ const SHEET_URL = 'https://script.google.com/macros/s/TESTDEPLOY/exec';
 const app = vi.hoisted(() => ({ BOOKS: {}, states: {}, unsent: new Set() }));
 
 vi.mock('../src/main.js', () => ({
-  $: () => null,
-  BOOKS: app.BOOKS,
-  EXPECTED_SCRIPT_VERSION: 'v60',
-  activeBook: 'zine',
   checkSheetsVersion: () => {},
-  getBook: () => app.BOOKS.zine,
-  isAuthor: () => false,
-  isTestBook: (b) => !!(b && (b.isTest || String(b.title).toLowerCase() === 'test')),
-  isTestBookId: (id) => String(id).toLowerCase() === 'test',
-  notifyUrl: '',
-  sheetsUrl: SHEET_URL,
-  showToast: () => {},
-  states: app.states,
-  today: () => '2026-10-10',
 }));
+vi.mock('../src/core/sheet-address.js', () => ({ EXPECTED_SCRIPT_VERSION: 'v60', notifyUrl: '', sheetsUrl: SHEET_URL }));
+vi.mock('../src/core/session.js', () => ({ isAuthor: () => false }));
+vi.mock('../src/core/test-books.js', () => ({ isTestBookId: (id) => String(id).toLowerCase() === 'test' }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: () => {} }));
+vi.mock('../src/lib/dom.js', () => ({ $: () => null }));
+vi.mock('../src/lib/calendar-day.js', async (original) => ({ ...await original(), today: () => '2026-10-10' }));
 
 vi.mock('../src/core/book-saves.js', () => ({
   bookInSyncWithCloud: (id) => !app.unsent.has(id),

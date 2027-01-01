@@ -1,6 +1,5 @@
 // Several orders in one pass: check the addresses, price each box, buy the labels
 // and print them together.
-import { $, normalizeCountryCode, saveState, showToast, TAX_CENTER } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { onShippoDestCountryChange } from './customs.js';
 import { ledgerOrderAddress, verifyOrderAddressRecord } from './shipping-ledger.js';
@@ -27,6 +26,11 @@ import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from 
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { isShippoTestKey, isWebsiteFulfilled } from '../lib/website-link.js';
 import { now, on } from '../lib/actions.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { normalizeCountryCode } from '../lib/countries.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 // ── BATCH SHIPPING ───────────────────────────────────────────────────────
 // Several orders, one pass: check each address with Shippo, size each box from

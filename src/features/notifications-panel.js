@@ -1,7 +1,6 @@
 // The notification history: the bell and its count, the window that lists everything, the latest few on the landing page, and
 // where a pressed phone notification leads. Every pop-up is also written to this history (lib/notification-log.js), so news
 // the publisher missed, or dismissed, can be read again.
-import { $, isAuthor, switchBook, switchTab } from '../main.js';
 import { BOOKS } from '../core/store.js';
 import { visibleAttentionResult, whenBooksLoaded } from './attention.js';
 import { renderReviewInbox, reviewInboxIsOpen, reviewQueueSnapshot } from './review-inbox.js';
@@ -19,6 +18,9 @@ import {
 } from '../lib/notification-log.js';
 import { reviewTaskStillOpen } from '../lib/review-queue.js';
 import { fixControlHtml, openTodoItemButton } from '../lib/todo-html.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
 
 /** How many to-do items the landing page shows before deferring to the To-do tab. */
 export const RAIL_NOTIFICATION_LIMIT = 5;

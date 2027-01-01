@@ -2,10 +2,8 @@
 // author gets, and what to type in its boxes. The owner says once where each
 // author lives. A social insurance number is never asked for or kept here.
 // The sums are in src/lib/author-slips.js.
-import { TAX_CENTER, _fxRateCache, isAuthor, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { openEditExpense } from './tax-entries.js';
-import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { PAPER_LIMIT, SLIP_FROM, buildSlips, slipBoxes, slipCsvRows } from '../lib/author-slips.js';
 import { toCsv } from '../lib/csv.js';
@@ -17,6 +15,11 @@ import { authorPayments } from '../lib/income-tax.js';
 import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { countYear } from '../lib/stock-count.js';
 import { isTestBookEntry } from '../lib/test-book.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 const HOMES = [['ca', 'Canada'], ['abroad', 'Another country'], ['none', 'Other, no slip needed']];
 const FORM_OPENS = '2027-01-11'; // for 2026 slips

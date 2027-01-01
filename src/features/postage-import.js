@@ -1,19 +1,15 @@
 // Bringing in postage bought through Shippo: labels, receipts, refunds and what
 // each one really cost, by hand or by the check that runs while the app is open.
-import {
-  _fxRateCache, $, fetchHistoricalRate, fetchLiveRate, saveState, sheetsUrl, showToast, TAX_CENTER, today,
-} from '../main.js';
 import { states } from '../core/store.js';
 import { applyConfidentShippingLinks, dropDuplicatePostage, reconciliationBacklog } from './postage-links.js';
 import { cpText, gmailJson } from './postage-sweeps.js';
 import { saveReceiptToLocalFile, uploadReceiptToCloud } from './receipts.js';
 import { openReviewInbox } from './review-inbox.js';
 import { getShippingReconciliationOrders, renderShippingReconciliationWorklist } from './shipping-orders.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { describeShippoError } from '../lib/address-verification.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { refundCredit, refundState, unshipOrderForRefund } from '../lib/carriers/label-refunds.js';
 import {
   attachEmailReceipts, attachInvoiceReceipts, describeInvoiceAvailability, invoiceIndexByTransaction,
@@ -32,6 +28,12 @@ import {
   stageShippoExpenseEnrichment,
 } from '../lib/shipping-reconciliation.js';
 import { browserWatchState, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
+import { _fxRateCache, fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 const _rateCostCache = new Map();
 

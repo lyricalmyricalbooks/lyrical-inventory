@@ -12,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
 const layout = read('src/lib/phone-layout.js');
-const main = read('src/main.js');
+const main = read('src/features/sales-import.js');
 
 test('the Dashboard channel table is a phone record list keyed on its real columns', () => {
   // Headers: 0 Channel, 1 Transactions, 2 Units, 3 Revenue, 4 Share.
@@ -40,5 +40,5 @@ test('the import confirm button starts disabled, with the hint shown, until a fi
   expect(main).toMatch(/setImportReady\(kinds\.fresh > 0 \|\| refunds > 0\);/);
   expect(main).toMatch(/_importRows = \[\];\s*_importRefundNums = \[\];\s*setImportReady\(false\);/);
   // The Sheets restore path reuses the same pop-up and must stay enabled.
-  expect(main).toMatch(/Restore \$\{recordRows\.length\} record[^\n]*;\s*\}\s*setImportReady\(true\);/);
+  expect(read('src/features/sheet-restore.js')).toMatch(/Restore \$\{recordRows\.length\} record[^\n]*;\s*\}\s*setImportReady\(true\);/);
 });

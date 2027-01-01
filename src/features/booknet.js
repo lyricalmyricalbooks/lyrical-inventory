@@ -31,8 +31,10 @@ import {
 } from '../lib/onix.js';
 import { isTestBook } from '../lib/test-book.js';
 import { coverHtml } from './bento.js';
-import { showToast, startupPreviewActive, switchTab } from '../main.js';
 import { applyBookDetailFromWebsite } from './book-catalogue.js';
+import { switchTab } from '../core/navigation.js';
+import { showToast } from '../lib/toast.js';
+import { startupPreviewActive } from '../core/startup-state.js';
 
 const KEY = 'booknetFeed';
 const READ_MS = 12000;

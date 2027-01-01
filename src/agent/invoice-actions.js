@@ -1,15 +1,12 @@
 // The invoice jobs the assistant can do without opening a screen: bill a shop's
 // unbilled sales, mark an invoice paid, and take either one back. The rules are
 // the invoice screen's own (features/invoices.js and lib/invoice-actions.js).
-import {
-  fetchHistoricalRate, fetchLiveRate, renderHist, saveState, sheetsUrl, today,
-} from '../main.js';
 import { renderLedger } from '../features/bookshop-ledger.js';
 import { ledgerById } from '../features/bookshop-sales.js';
 import { renderStores } from '../features/bookshops.js';
 import { updateDash } from '../features/dashboard.js';
 import { BOOKS, states } from '../core/store.js';
-import { localDayPlus } from '../lib/calendar-day.js';
+import { localDayPlus, today } from '../lib/calendar-day.js';
 import { billToPayload, BILL_TO_PERSON, BILL_TO_STORE, computeInvoiceTotals, deriveInvoiceBookIds } from '../lib/invoices.js';
 import { consignmentSaleLine, finishSnapshot, paymentSnapshot, reversePayment, unbilledSales } from '../lib/invoice-actions.js';
 import { consignmentPaymentRecord } from '../lib/consignment-fx.js';
@@ -32,6 +29,10 @@ import {
   wantsStripeLink,
 } from '../features/invoices.js';
 import { syncToSheets } from '../features/sheets-bridge.js';
+import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { renderHist } from '../features/history-page.js';
 
 function repaint() {
   for (const fn of [renderInvoices, renderStores, renderLedger, renderHist, updateDash]) {

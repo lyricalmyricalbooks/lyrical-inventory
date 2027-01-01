@@ -6,7 +6,6 @@
 // Every tap and keystroke is saved at once. A keystroke never redraws the list
 // (a phone would drop its keyboard): it saves, then update() refreshes the
 // numbers around the field.
-import { TAX_CENTER, isAuthor, showToast, switchTab, today } from '../main.js';
 import { states } from '../core/store.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { registerActions } from '../lib/actions.js';
@@ -27,6 +26,11 @@ import {
   _getPosDefaultCurrency, convertCurrency, currencyToCode, figuresReady, getPOSCurrencies, isPosOnlyBook, posBooksMap, posFormat, recordRegisterLine, registerBooks, renderPOS,
   repaintAfterSale,
 } from './pos.js';
+import { today } from '../lib/calendar-day.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 const OPEN_KEY = 'lm-fair-open';
 const SEARCH_OVER = 12;

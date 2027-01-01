@@ -19,7 +19,7 @@ import path from 'node:path';
 // the fix reached for, which appears on order rows, store balances, receipts
 // and shipping.
 
-const main = fs.readFileSync(path.join(process.cwd(), 'src/main.js'), 'utf8');
+const main = fs.readFileSync(path.join(process.cwd(), 'src/features/sheet-restore.js'), 'utf8');
 
 describe('themed red pill and the undefined --dark token', () => {
   it('never references the undefined --dark token', () => {

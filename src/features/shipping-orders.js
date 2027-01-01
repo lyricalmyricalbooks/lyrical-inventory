@@ -7,10 +7,15 @@ import {
 } from '../lib/shipping-reconciliation.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmtD, fmt, cadEquivalentForSale } from '../lib/money.js';
-import { TAX_CENTER, renderHist, saveState, today, $, isAuthor } from '../main.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
 import { websiteShipmentNote } from './website-link.js';
 import { isPostageExpense } from '../lib/postage-matching.js';
+import { today } from '../lib/calendar-day.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { saveState } from '../core/book-saves.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { renderHist } from './history-page.js';
 
 function getShippingReconciliationOrders() {
   const byNumber = new Map();

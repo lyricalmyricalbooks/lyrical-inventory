@@ -3,7 +3,7 @@
 // at start-up may import ./taxcentre.js itself; the bookkeeping other screens do straight away is in ./tax-records.js.
 import { lazyFeature } from '../lib/lazy-feature.js';
 import { TAX_CENTRE_WINDOW_NAMES, TAX_CENTRE_ACTION_NAMES } from '../lib/lazy-screen-names.js';
-import { showToast } from '../main.js';
+import { showToast } from '../lib/toast.js';
 
 /** Someone asked for a redraw before the file was here. It is drawn once, as soon as it is. */
 let drawWhenLoaded = false;

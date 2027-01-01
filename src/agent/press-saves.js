@@ -1,6 +1,5 @@
 // Behind the named buttons (press-rules.js): what they are checked against, and doing the one thing that was pressed. Each
 // job goes through the same function as the button on its own screen, already agreed to. Nothing here asks or retries.
-import { isAuthor, isPublisherSession, isSubmissionApproved, sheetsUrl } from '../main.js';
 import { dropBookRecord } from '../features/book-catalogue.js';
 import { BOOKS, states } from '../core/store.js';
 import { campaignsNow, deleteCampaign, getSegmentRecipients, sendCampaignNow } from '../features/customers.js';
@@ -18,6 +17,9 @@ import { reminderSettings } from '../lib/payment-reminders.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { EMAIL, letter } from './steps/frame.js';
 import { STEP_DOES } from './steps/index-saves.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { isSubmissionApproved } from '../features/author-approvals.js';
 
 /** Who a newsletter to this group reaches: one line for each address. */
 const people = (segment) => [...new Map(getSegmentRecipients(segment).filter((p) => EMAIL.test(String(p?.email || '').trim())).map((p) => [p.email.trim().toLowerCase(), p])).values()];

@@ -4,7 +4,6 @@
 // Every sheet is a function from plain data to a whole page of HTML. Which
 // books, how many and at what price is decided on the fair set-up page
 // (fair-setup.js); nothing here reads the screen.
-import { showToast } from '../main.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { getReconStripeKey } from './stripe-payments.js';
 import { codeToSymbol, convertCurrency, currencyToCode, posFormat } from './pos.js';
@@ -12,6 +11,7 @@ import { escapeHtml } from '../lib/html.js';
 import { fairDates } from '../lib/fair-plan.js';
 import { computeTallyRowHeights, computeQrCardSize } from '../lib/print-sheet-layout.js';
 import { qrToSvg } from '../lib/qrcode.js';
+import { showToast } from '../lib/toast.js';
 
 // ── TALLY SHEET ──
 // Same shape as computeQrSheetLayoutSizes() below: a pure lookup from row

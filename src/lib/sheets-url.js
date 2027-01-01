@@ -40,3 +40,25 @@ export function planSheetsConnectionSync({ localUrl, localSpreadsheetUrl, conn, 
   if (!url) return { action: 'none' };
   return { action: 'adopt', url, spreadsheetUrl: (conn && conn.spreadsheetUrl) || '' };
 }
+
+/** A pasted Apps Script link as a clean web-app address, or '' when it isn't one. @param {string} rawUrl */
+export function normalizeAppsScriptUrl(rawUrl) {
+  const cleaned = (rawUrl || '').trim();
+  if (!cleaned) return '';
+  try {
+    const u = new URL(cleaned);
+    if (!/script\.google\.com$/i.test(u.hostname)) return '';
+    // Support URLs with /u/index/ segments (multi-account login)
+    const m = u.pathname.match(/\/macros\/(?:u\/\d+\/)?s\/([^/]+)\/(exec|dev)/i);
+    if (!m) return '';
+    const deploymentId = m[1];
+    const type = m[2];
+
+    u.pathname = `/macros/s/${deploymentId}/${type}`;
+    u.search = '';
+    u.hash = '';
+    return u.toString();
+  } catch (_) {
+    return '';
+  }
+}

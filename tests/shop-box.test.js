@@ -3,10 +3,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ BOOKS: {}, states: {}, saved: [], said: [], sent: [] }));
-vi.mock('../src/main.js', () => ({
-  isAuthor: () => false, renderLedger: vi.fn(), renderStores: vi.fn(),
-  saveState: id => h.saved.push(id), showToast: text => h.said.push(text), today: () => '2026-12-31',
-}));
+vi.mock('../src/main.js', () => ({}));
+vi.mock('../src/core/session.js', () => ({ isAuthor: () => false }));
+vi.mock('../src/core/book-saves.js', () => ({ saveState: id => h.saved.push(id) }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: text => h.said.push(text) }));
+vi.mock('../src/lib/calendar-day.js', async (original) => ({ ...await original(), today: () => '2026-12-31' }));
 vi.mock('../src/features/todo-screens.js', () => ({ refreshAttentionSurfaces: vi.fn() }));
 vi.mock('../src/core/store.js', () => ({ BOOKS: h.BOOKS, states: h.states, activeBook: 'harbour' }));
 vi.mock('../src/features/dashboard.js', () => ({ updateDash: vi.fn() }));

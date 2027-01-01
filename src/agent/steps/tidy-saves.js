@@ -1,5 +1,4 @@
 // The tidying steps (tidy.js), through the same functions as the buttons in the Tax Centre, on Receipts and on To-do.
-import { TAX_CENTER } from '../../main.js';
 import { hiddenTodoCount } from '../../features/attention.js';
 import { restoreDismissedTodoSignals } from '../../features/todo-actions.js';
 import { checkSteps } from '../../features/ledger-checks.js';
@@ -13,6 +12,7 @@ import {
 } from '../../features/taxcentre.js';
 import { feesSaid } from './tidy.js';
 import { keyOf, plural } from './frame.js';
+import { TAX_CENTER } from '../../core/tax-book.js';
 
 const each = (kind, list) => list.map((rec) => ({ id: `${kind}::${rec.id ?? rec.key}`, bookId: '', rec }));
 const facts = () => {

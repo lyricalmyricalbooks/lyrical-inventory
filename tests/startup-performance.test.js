@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { loadApp, makeBook } from './helpers/load-app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mainContent = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+const mainContent = ['boot', 'sign-in'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', `${f}.js`), 'utf8')).join('\n');
 
 const deferred = () => {
   let resolve;
@@ -111,7 +111,7 @@ describe('startup wiring', () => {
   });
 
   it('only uses an early startup read when the loaded flags name the same store', () => {
-    const startup = mainContent.match(/async function initStartup\(\)[\s\S]*?function setupGate/)?.[0] || '';
+    const startup = mainContent.match(/async function initStartup\(\)[\s\S]*?\n\}\n/)?.[0] || '';
     expect(startup).toContain('window._useFirestoreGlobal() === early.global');
     expect(startup.indexOf('await flagsLoaded')).toBeLessThan(startup.indexOf('await Promise.all([loadCatalog('));
   });

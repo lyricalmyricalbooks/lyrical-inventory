@@ -12,12 +12,13 @@
 // arithmetic. Callers validate, repaint and toast; these change state, save and
 // queue the Sheet row. Nothing here runs at module-evaluation time.
 
-import { recomputeAfters, saveState } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { consignSaleUnitPrice, consignmentSyncPayload, histMirrorForLedger, syncHistMirrorFromLedger, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
 
 /**
  * True when `key` names a book's own entry in both stores. Callers also refuse

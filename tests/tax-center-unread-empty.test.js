@@ -26,7 +26,7 @@ describe('a Tax Centre held after a failed read, when the cloud has none yet', (
         },
       },
     });
-    main = await import('../src/main.js');
+    main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));
   }, 30000);
 
   it('stops holding once the read works, and saves what was logged meanwhile', async () => {

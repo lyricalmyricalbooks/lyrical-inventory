@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+const mainJs = readFileSync(path.join(__dirname, '../src/features/consignment-table.js'), 'utf8');
 
 test('both jump links stay keyboard-actionable role="button" spans in the ledger row markup', () => {
   expect(mainJs).toMatch(/class="con-row-book-title" role="button" tabindex="0"/);

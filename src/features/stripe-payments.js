@@ -2,15 +2,13 @@
 // telling what each one is for, what was already recorded or set aside, and
 // writing the sale to the right book. The Payments page (payments-list.js) and
 // the background check both use this.
-import { TAX_CENTER, fetchHistoricalRate, isAuthor, saveState, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { getInvoiceSettings } from './invoices.js';
 import { writeOrderToLedger } from './sales-ledger.js';
 import { _stripeMinorToMajor } from './stripe-fees.js';
-import { saveTaxCenter } from './tax-records.js';
 import { websiteLinkActive } from './website-link.js';
 import { getAllAppliedIds, orders } from './website-orders.js';
-import { localDay } from '../lib/calendar-day.js';
+import { localDay, today } from '../lib/calendar-day.js';
 import { stripeChargeOfRow } from '../lib/money-trail.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
@@ -18,6 +16,10 @@ import { STRIPE_DISMISSALS_KEY, mergeDismissedMap, withDismissals } from '../lib
 import { createStripeRateResolver, stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { backfillSaleFees, feeFromBalanceTransaction, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { STRIPE_CHARGE_PI_KEY, rememberChargeIntents } from '../lib/website-link.js';
+import { fetchHistoricalRate } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
 
 const RECON_MEMORY_KEY = 'lm-stripe-reconcile';
 // Dismissals are shared with the publisher's other devices through the Tax

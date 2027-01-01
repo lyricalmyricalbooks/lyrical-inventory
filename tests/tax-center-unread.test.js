@@ -38,7 +38,7 @@ describe('a Tax Centre and backup list that could not be read at start-up', () =
         },
       },
     });
-    main = await import('../src/main.js');
+    main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));
   }, 30000);
 
   it('holds Tax Centre saves instead of writing an empty one', async () => {

@@ -1,6 +1,5 @@
 /** The subscriptions list: what repeats, its summary, its filters and its price log. */
 import { on } from '../lib/actions.js';
-import { $, TAX_CENTER, _fxRateCache } from '../main.js';
 import { readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import { subscriptionHealthStatus } from '../lib/subscription-monitor.js';
 import { hasReceiptProof, ordinalDay, receiptDayHint, subscriptionLines } from '../lib/subscription-receipts.js';
@@ -17,6 +16,9 @@ import {
   _tcRenderRecurringSuggestions, _tcRenderSubscriptionDoublesNote,
 } from './subscription-ideas.js';
 import { tcLedgerSearchInput, tcLedgerTypeFilter, tcYearChange } from './tax-ledger.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
 
 // ── Recurring subscriptions ─────────────────────────────────────────────────
 // The panel is a small ledger of its own: each row is a standing commitment,

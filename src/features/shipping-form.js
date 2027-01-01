@@ -1,12 +1,14 @@
 // The parts of the shipping form every carrier shares: who it is from, the
 // country lists, the connection line at the top and the four steps.
-import { $, normalizeCountryCode, sheetsUrl, TAX_CENTER } from '../main.js';
 import { _carrierTilePrices, carrierConnections, shippingFormFingerprint } from './shippo-rates.js';
 import { resolveCanadaPostEnvironment } from '../lib/carriers/canadapost.js';
-import { countryOptions } from '../lib/countries.js';
+import { countryOptions, normalizeCountryCode } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
 import { storageSet } from '../lib/safe-storage.js';
 import { isShippoTestKey } from '../lib/website-link.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { sheetsUrl } from '../core/sheet-address.js';
 
 /**
  * The return address as last saved on the shipping form.

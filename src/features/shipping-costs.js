@@ -1,13 +1,11 @@
 // The shipping costs page: what customers paid for shipping against what postage
 // cost, its filters, the by-hand fixes to an order's postage, and the profit,
 // carrier, region and weight tables. Loads with shipping.js, its owner.
-import { $, isAuthor, showToast, TAX_CENTER, today } from '../main.js';
 import { BOOK_LIST, states } from '../core/store.js';
 import { renderPostageMatchWorklist } from './postage-match.js';
 import { buildShippingLedgerHtml } from './shipping-ledger.js';
 import { findShippingLedgerOrder, getShippingReconciliationOrders } from './shipping-orders.js';
 import { buildShippingInsightsHtml, updateShippingSimulation } from './shipping-prices.js';
-import { saveTaxCenter } from './tax-records.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
@@ -20,6 +18,11 @@ import {
 } from '../lib/postage-matching.js';
 import { normalizeShippingOrderNumber, persistManualShippingLink } from '../lib/shipping-reconciliation.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 async function editPostageCost(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);

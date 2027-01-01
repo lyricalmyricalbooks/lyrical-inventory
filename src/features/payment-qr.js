@@ -1,6 +1,5 @@
 // QR codes people scan to pay: one book's code with its own price and currency, every book's on the QR codes page, and the
 // author's own.
-import { $, applyBookAccentTokens, isAuthor, showToast } from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook } from '../core/store.js';
 import { getEffectiveBookPaymentLink } from './book-payments.js';
 import { convertCurrency, currencyToCode } from './pos.js';
@@ -10,6 +9,10 @@ import { escapeHtml } from '../lib/html.js';
 import { openM } from '../lib/modal.js';
 import { putCurrencyFirst, setSelectCurrency } from '../lib/money.js';
 import { renderQrCode } from '../lib/qrcode.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { applyBookAccentTokens } from './book-accent.js';
 
 /** Save the code drawn in `selector` as a picture. False when there is none yet. */
 function saveQrPicture(selector, fileName) {

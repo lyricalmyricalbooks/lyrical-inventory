@@ -1,5 +1,4 @@
 /** Where a receipt's file is kept: this device, the receipt folder and the cloud, and opening it again. */
-import { $, showToast } from '../main.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDay } from '../lib/calendar-day.js';
 import { followableUrl } from '../lib/receipt-links.js';
@@ -19,6 +18,8 @@ import { now, on } from '../lib/actions.js';
 import { _receiptMimeFor } from './receipt-ai.js';
 import { loadReceiptFolderHandle, findFileHandleInDir, handleFolderError } from './receipt-folder.js';
 import { cloudReceiptOwners } from './receipt-reclaim.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 /**
  * Shrink an oversized receipt photo to something worth keeping as a standby.

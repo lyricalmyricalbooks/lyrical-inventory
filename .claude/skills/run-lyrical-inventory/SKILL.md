@@ -70,7 +70,7 @@ Commands (`help` prints them):
 | `button <regex>` | click a button by accessible name |
 | `fill <css> <value>`, `key <Key>` | type, press a key |
 | `modal <id>` | open a pop-up with `openM()`, e.g. `add-store`, `record-sale`, `edit-expense` |
-| `eval <js>` | run JS in the page and print JSON; `window.__shotsMain` is `src/main.js`'s exports |
+| `eval <js>` | run JS in the page and print JSON; `window.__shotsMain` is the app's functions and books (`tests/helpers/app-names.js`) |
 | `book <id>` | that book's stock and newest 3 History rows |
 | `size phone\|desktop\|WxH`, `theme light\|dark` | new context (fresh demo data) |
 | `squeeze <name> 1024,1280,1720,2200` | resizes the open screen to each width, lists boxes that overlap, spill or get too narrow, and saves a picture of each. Run it for every restyle |
@@ -173,4 +173,4 @@ from a CDN and needs a real Google account). Useless headless; use the driver.
 |---|---|
 | Driver prints `ready` then exits 0 after the first command | `CI=true` missing (see above) |
 | `error: locator.click: Timeout 8000ms exceeded` | selector matched nothing visible; check with `eval document.querySelector('...')` or take an `ss` |
-| `tab` prints `on ?` | unknown tab id; see the list above (`SHELL_TAB_LABELS` in `src/main.js`) |
+| `tab` prints `on ?` | unknown tab id; see the list above (`SHELL_TAB_LABELS` in `src/app/pages.js`) |

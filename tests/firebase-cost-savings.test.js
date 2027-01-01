@@ -97,7 +97,7 @@ describe('legacy open-call migration reads nothing of its own', () => {
     expect(body).not.toMatch(/_fbSave\(/);
     const load = oc.slice(oc.indexOf('async function loadOpenCalls('), oc.indexOf('async function _persistOpenCalls('));
     expect(load).not.toMatch(/migrateLegacyOpenCalls\(/);
-    const main = read('src/main.js');
+    const main = read('src/app/load-books.js');
     const all = main.slice(main.indexOf('async function loadAllBooks('), main.indexOf('async function forceSync('));
     expect(all).toMatch(/migrateLegacyOpenCalls\(states, saveState\)/);
   });

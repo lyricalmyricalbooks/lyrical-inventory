@@ -8,7 +8,7 @@ import { expect, test } from 'vitest';
 // reject a foreign URL object with "must be of scheme file". Passing a string
 // keeps node's own parser in play, and matches how the rest of tests/ does it.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+const mainJs = readFileSync(path.join(__dirname, '../src/features/expense-card.js'), 'utf8');
 
 // The sales awaiting transfer use the same card: author-money-screens.test.js.
 test('renderPendingExpenses renders the shared .pending-card class', () => {

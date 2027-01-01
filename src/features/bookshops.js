@@ -4,7 +4,6 @@
 // What a shop sells, returns and pays is in bookshop-sales.js; the ledger under
 // the cards is in bookshop-ledger.js. The stock and ledger writes themselves
 // are in consignment-moves.js.
-import { $, saveState, shopBoxes, showToast, today } from '../main.js';
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { moveHtml, personHtml, storeBarHtml } from './bento.js';
 import { renderLedger, setConTabCount } from './bookshop-ledger.js';
@@ -20,6 +19,11 @@ import { PICKER_CURRENCIES, fmt, getBookCurrencyCode } from '../lib/money.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { foldFooterActions } from '../lib/phone-layout.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { shopBoxes } from '../core/lazy-screens.js';
 
 // The shop whose Edit or Send books pop-up is open.
 let activeId = null;

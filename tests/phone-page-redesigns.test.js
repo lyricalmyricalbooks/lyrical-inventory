@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, test } from 'vitest';
-import { appSource } from './helpers/extract-decl.js';
+import { appSource, extractDecl } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(path.join(__dirname, '../index.html'), 'utf8');
@@ -65,7 +65,7 @@ test('payment buttons drive the existing select, which checkout still reads', ()
 });
 
 test('dashboard sections marked to fold get a Show/Hide button and start folded', () => {
-  const src = slice('function initPhoneFolds', 'initPhoneFolds();');
+  const src = slice('function initPhoneFolds', '\n}\n') + '\n}';
   new Function(`${src}; initPhoneFolds(); initPhoneFolds();`)();
   const sections = [...document.querySelectorAll('[data-phone-fold]')];
   expect(sections.length).toBeGreaterThanOrEqual(4);
@@ -84,8 +84,8 @@ test('dashboard sections marked to fold get a Show/Hide button and start folded'
 });
 
 function segApi() {
-  const src = slice('function buildPhoneSeg', 'refreshPhoneSegs();\n');
-  return new Function(`${src}; return { refreshPhoneSegs, syncPhoneSegs };`)();
+  const src = slice('function buildPhoneSeg', '\nfunction setManualMode').replace(/^export /gm, '');
+  return new Function(`${src}\nreturn { refreshPhoneSegs, syncPhoneSegs };`)();
 }
 
 test('Add sale: tap buttons mirror each dropdown and drive it', () => {
@@ -115,12 +115,12 @@ test('Add sale: tap buttons mirror each dropdown and drive it', () => {
 
 test('Add sale: the form reset after saving re-syncs the buttons', () => {
   expect(mainJs).toMatch(/\$\('m-payment-type'\)\.value = ''; \$\('m-hint'\)\.textContent = ''; syncPhoneSegs\(\);/);
-  expect(mainJs).toMatch(/if \(name === 'manual'\) refreshPhoneSegs\(\);/);
+  expect(mainJs).toMatch(/manual: \(\) => \{ refreshPhoneSegs\(\);/);
 });
 
 test('Add sale: a missing payment type shows under the tap buttons and clears when one is tapped', async () => {
   const { fieldError, clearFieldError } = await import('../src/lib/modal.js');
-  const submit = slice('async function submitManual', '// Guard against double-taps');
+  const submit = extractDecl('submitManual');
   // The error is written under the field, not as a red border on a dropdown a
   // phone hides behind its tap buttons.
   expect(submit).toMatch(/fieldError\('m-payment-type', 'Pick who got the money'\)/);

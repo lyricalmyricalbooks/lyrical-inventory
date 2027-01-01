@@ -11,6 +11,16 @@ let authorSignedIn = false;
 let authorBook = null;
 let authorViewByBook = {};
 
+// Must match the address the Firestore, Storage and Database rules and the Apps
+// Script trust, or the publisher's screens would open for an account the
+// database then refuses.
+const PUBLISHER_EMAIL = 'lyricalmyricalbooks@gmail.com';
+
+/** Is this signed-in Google account the publisher's, with its address confirmed by Google? @param {{ email?: string | null, emailVerified?: boolean } | null} user */
+export function isPublisherAccount(user) {
+  return (user?.email || '').toLowerCase().trim() === PUBLISHER_EMAIL && user?.emailVerified === true;
+}
+
 /** The publisher signed in. */
 export function startPublisherSession() {
   window.IS_PUBLISHER = true;

@@ -15,14 +15,6 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  isAuthor,
-  sheetsUrl,
-  showToast,
-  switchTab,
-  today,
-} from '../main.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
@@ -52,6 +44,12 @@ import {
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { mergeOpenCallData } from '../lib/unread-settings.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 let ocImportOpen = false;
 let ocSortBy = 'dateDesc';

@@ -1,9 +1,10 @@
 // Settings, Letterhead: a letter on the press's own stationery, kept on this device, previewed as it is typed, and printed.
-import { $, showToast } from '../main.js';
 import { getInvoiceSettings } from './invoices.js';
 import { escapeHtml } from '../lib/html.js';
 import { normalizeLetterhead, renderLetterhead, renderLetterheadElement, sanitizeLetterheadNode } from '../lib/letterhead.js';
 import { storageRead } from '../lib/safe-storage.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 const LETTERHEAD_KEY = 'lm-letterhead';
 const LETTERHEAD_FIELDS = ['name', 'address', 'email', 'website', 'phone', 'recipient', 'date', 'subject', 'signoff', 'signature', 'accent'];

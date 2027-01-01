@@ -19,17 +19,7 @@
 // time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { HAND_LABEL_ORIENTATION_KEY, buildHandLabelDocument, returnLines, wireHandLabel } from '../lib/hand-label.js';
-import {
-  $,
-  addLog,
-  getAllStores,
-  renderHist,
-  saveState,
-  sheetsUrl,
-  showToast,
-  today,
-} from '../main.js';
-import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
+import { activeBook, BOOK_LIST, BOOKS, getAllStores, getBook, getState, states } from '../core/store.js';
 import { _prefersReducedMotion, closeM, openM } from '../lib/modal.js';
 import {
   extractBigCartelAddress,
@@ -64,6 +54,13 @@ import {
   persistShippingOriginFromForm, populateCountryDatalist, populateCountrySelect, renderShippingHealthStrip,
   renderShippingWalkthroughSteps, savedShippingOrigin, syncShipFolds,
 } from './shipping-form.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { addLog } from '../lib/busy-button.js';
+import { renderHist } from './history-page.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {

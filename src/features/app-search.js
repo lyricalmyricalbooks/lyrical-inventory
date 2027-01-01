@@ -21,10 +21,12 @@ import { cleanQuery, searchEverything } from '../lib/app-search.js';
 import { searchMoneyRecords } from '../lib/money-search.js';
 import { encodeMoneyRef, decodeMoneyRef } from '../lib/money-trail.js';
 import { fmt } from '../lib/money.js';
-import { isAuthor, isPublisherSession, isTestBook, switchBook, switchTab } from '../main.js';
 import { BOOK_LIST, states } from '../core/store.js';
 import { buildCustomerList, clearCustomerFilters, filterCustomers, switchCustomersSubTab } from './customers.js';
 import { websiteSearchSources } from './website-link.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
 
 const MODAL = 'app-search';
 let _wired = false;

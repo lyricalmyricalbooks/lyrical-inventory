@@ -13,7 +13,7 @@ import {
 
 const root = process.cwd();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
+const mainJs = fs.readFileSync(path.join(root, 'src/features/history-page.js'), 'utf8');
 
 // Rows shaped exactly as buildOrderTimeline() emits them: direct sales carry
 // their index into state.hist, consignment movements carry the ledger entry,
@@ -240,7 +240,7 @@ describe('the search bar in the page', () => {
 
 describe('renderHist wiring', () => {
   it('exposes both handlers on window so the page can call them', () => {
-    expect(mainJs).toMatch(/exposeToPage\(\{ histSearchInput, clearHistSearch \}\)/);
+    expect(mainJs).toMatch(/exposeToPage\(\{[^}]*\bhistSearchInput, clearHistSearch\b/);
   });
 
   it('searches the rows the channel filter already narrowed, so the two compose', () => {

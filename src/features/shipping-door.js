@@ -3,7 +3,7 @@
 // may import ./shipping.js itself; what other screens need straight away is in ./shipping-orders.js.
 import { lazyFeature } from '../lib/lazy-feature.js';
 import { SHIPPING_WINDOW_NAMES } from '../lib/lazy-screen-names.js';
-import { showToast } from '../main.js';
+import { showToast } from '../lib/toast.js';
 
 const load = () => import('./shipping.js');
 

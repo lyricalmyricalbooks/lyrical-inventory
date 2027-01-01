@@ -23,7 +23,7 @@ describe('which tabs a Help answer may send someone to', () => {
   });
 
   test('switchTab uses the same lists to send people away', () => {
-    const main = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+    const main = readFileSync(path.join(__dirname, '../src/app/pages.js'), 'utf8');
     expect(main).toMatch(/if \(isAuthor\(\) && PUBLISHER_ONLY_TABS\.has\(name\)\) name = 'dashboard';/);
     expect(main).toMatch(/if \(!isAuthor\(\) && AUTHOR_ONLY_TABS\.has\(name\)\) name = 'dashboard';/);
   });

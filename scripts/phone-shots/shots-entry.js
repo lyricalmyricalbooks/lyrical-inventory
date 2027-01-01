@@ -49,7 +49,9 @@ const cloud = createFakeCloud(demoBooks, demoStates);
 for (const [key, value] of Object.entries(demoSettings)) cloud.settings[key] = value;
 window.__shotsCloud = cloud;
 
-const main = await import('../../src/main.js');
+// main.js first: it is what installs the Test Profile's own storage and the fault reporter.
+const started = await import('../../src/main.js');
+const main = (await import('../../tests/helpers/app-names.js')).appNames(started);
 window.__shotsMain = main;
 installFakeFirebase(window, cloud);
 // The shop's website, quiet until a script pushes an order (scripts/e2e/website-order.mjs).

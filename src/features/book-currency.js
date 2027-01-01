@@ -6,10 +6,6 @@
 // and artist tiers shift by the FX gap, and nothing warns you. This dialog
 // stands in the way of that, and doubles as the repair tool for a book where it
 // already happened.
-import {
-  $, fetchHistoricalRate, fetchLiveRate, recomputeAfters, renderAll, renderCurrent, saveCatalogWithDeletions, saveState, sheetsUrl,
-  showToast,
-} from '../main.js';
 import { BOOKS, activeBook, getBook, getState, states } from '../core/store.js';
 import { updateDash } from './dashboard.js';
 import { pushAllToSheets } from './sheets-bridge.js';
@@ -20,6 +16,14 @@ import {
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode } from '../lib/money.js';
+import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
+import { saveCatalogWithDeletions } from '../core/catalogue.js';
+import { renderAll, renderCurrent } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 let _ccCtx = null;
 

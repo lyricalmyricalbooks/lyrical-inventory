@@ -65,3 +65,10 @@ export function sheetDay(value) {
   }
   return localDay(d);
 }
+
+// Money helpers (CURRENCY_SYMBOL_TO_CODE, CODE_TO_SYMBOL, getSym,
+// normalizeCurrencyCode, fmt, fmtNum, getBookCurrencyCode,
+// paymentSummary, buildPaymentMeta) are imported from ./lib/money.js;
+// date displays (fmtD, fmtDateTime, fmtLongDate) from ./lib/dates.js.
+// LOCAL calendar day, not the UTC one (which is tomorrow on a Canadian evening).
+export const today = () => localDay();

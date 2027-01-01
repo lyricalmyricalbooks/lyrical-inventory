@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { extractDecl, mainJs } from './helpers/extract-decl.js';
+import { extractDecl, mainJs, pageNames } from './helpers/extract-decl.js';
 import { REMINDER_DEFAULTS, reminderSettings } from '../src/lib/payment-reminders.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -109,14 +109,14 @@ describe('what the publisher can do by hand', () => {
   it('offers a reminder and a promised-to-pay date on the invoice', () => {
     expect(indexHtml).toContain(`data-action='["remindInvoiceFromView"]'`);
     expect(indexHtml).toContain(`data-action='["snoozeInvoiceFromView"]'`);
-    expect(mainJs).toContain('remindInvoiceFromView, remindInvoiceFromList, snoozeInvoiceFromView,');
+    expect([...pageNames()]).toEqual(expect.arrayContaining(['remindInvoiceFromView', 'remindInvoiceFromList', 'snoozeInvoiceFromView']));
   });
 
   it('gives the test reminder and the review list somewhere to live', () => {
     expect(indexHtml).toContain(`data-action='["sendTestReminderEmail"]'`);
     expect(indexHtml).toContain('no invoice is touched or counted as chased');
     expect(indexHtml).toContain('id="reminder-review-body"');
-    expect(mainJs).toContain('openReminderReview, reminderReviewMarkPaid, reminderReviewHoldOff, sendTestReminderEmail,');
+    expect([...pageNames()]).toEqual(expect.arrayContaining(['openReminderReview', 'reminderReviewMarkPaid', 'reminderReviewHoldOff', 'sendTestReminderEmail']));
   });
 });
 

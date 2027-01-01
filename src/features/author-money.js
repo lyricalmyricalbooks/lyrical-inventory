@@ -1,7 +1,6 @@
 // Money an author is holding, as each side sees it: the author's "Money to send to your publisher" banner with its Pay buttons
 // and thank-you, and the publisher's list of sales awaiting transfer. The links are made in author-links.js; what a payment does
 // to the books is in author-settling.js.
-import { $, isAuthor, isPublisherSession, showToast, switchTab } from '../main.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import {
   authorSettlementDue, ensureTransferLinks, payableTransfers, settlementLinkFor, transferBundleFor, transferPayUrl,
@@ -16,6 +15,10 @@ import { fmt, fmtD, isDirectToArtistSale, roundCents, transferAmount, transferQt
 import { payLinkLetter } from '../lib/pay-link-letter.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { settleByHandMenu } from '../lib/settle-up-view.js';
+import { switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 // ── What this device knows was paid
 

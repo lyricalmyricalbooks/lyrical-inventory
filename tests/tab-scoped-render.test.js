@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appSource } from './helpers/extract-decl.js';
+import { APP_PATHS, appSource } from './helpers/extract-decl.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -18,12 +18,14 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // than an error — the worst kind of regression to find by hand.
 
 /** Source text of a top-level function, from main.js or any feature module. */
+const declared = (name) => new RegExp(`^(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`, 'm');
+const around = APP_PATHS.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 function bodyOf(name) {
-  const m = appSource.match(
-    new RegExp(`^(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`, 'm'));
+  // core/navigation.js has a one-line stand-in under some of these names; the real one is in src/app.
+  const source = declared(name).test(around) ? around : appSource;
+  const m = source.match(declared(name));
   if (!m) throw new Error(`no top-level function ${name}`);
-  const end = appSource.indexOf('\n}', m.index);
-  return appSource.slice(m.index, end + 2);
+  return source.slice(m.index, source.indexOf('\n}', m.index) + 2);
 }
 
 /** Element ids a function reaches for via the $() helper. */
@@ -43,7 +45,7 @@ function panelOf(id) {
   return best ? best.name : null;
 }
 
-// Mirrors TAB_RENDERERS in main.js. Kept as a literal rather than parsed out of
+// Mirrors TAB_RENDERERS in app/repaint.js. Kept as a literal rather than parsed out of
 // the source so that a change there has to be made here too, deliberately.
 const TAB_RENDERERS = {
   dashboard: ['updateDash', 'renderArtistReimburseBanner', 'renderPendingExpenses'],
@@ -89,10 +91,11 @@ describe('tab-scoped rendering', () => {
   it('switchTab renders every tab it can land on', () => {
     // Whatever renderAll no longer does for a hidden tab, arriving at that tab
     // must still do.
-    const src = bodyOf('switchTab');
+    expect(bodyOf('switchTab')).toContain('DRAW_ON_ARRIVAL[name]?.()');
+    const src = around.slice(around.indexOf('const DRAW_ON_ARRIVAL = {'));
     Object.entries(TAB_RENDERERS).forEach(([tab, renderers]) => {
-      const branch = src.match(new RegExp(`name === '${tab}'\\)([^\\n]*)`));
-      expect(branch, `switchTab has no branch for ${tab}`).not.toBeNull();
+      const branch = src.match(new RegExp(`\\n  ${tab}: ([^\\n]*)`));
+      expect(branch, `nothing is drawn on arriving at ${tab}`).not.toBeNull();
       renderers.forEach(fn => {
         expect(branch[1], `switchTab('${tab}') does not call ${fn}`).toContain(fn);
       });

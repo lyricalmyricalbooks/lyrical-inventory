@@ -1,6 +1,5 @@
 // What happens when an author's money arrives: the sales they collected are marked received and counted as revenue, by hand or
 // from their Stripe payment, including the two ways an author may keep part or all of a sale.
-import { recomputeAfters, renderHist, saveState, showToast, today } from '../main.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { authorSettlementDue } from './author-links.js';
 import { renderArtistTransfers } from './author-money.js';
@@ -16,6 +15,11 @@ import { confirmDialog } from '../lib/modal.js';
 import {
   cadEquivalentForSale, fmt, getBookCurrencyCode, heldSaleForTransfer, normalizeCurrencyCode, roundCents, transferAmount,
 } from '../lib/money.js';
+import { today } from '../lib/calendar-day.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 // An author paid the settlement link. Records the same settlement the Settle up
 // panel would — only when the money is exactly what is due now, in the book's

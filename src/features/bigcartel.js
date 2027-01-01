@@ -15,14 +15,6 @@
 // Cycles with both main.js and shipping.js. Safe for the reason asserted in
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time, so no import is read before it is initialised.
-import {
-  $,
-  isAuthor,
-  scheduleRender,
-  sheetsUrl,
-  showToast,
-  switchTab,
-} from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { _reconFindPayment, _reconSession, renderReconcile } from './payments-list.js';
@@ -68,6 +60,11 @@ import {
   pendingGaps,
   sameOrderNumber,
 } from '../lib/bigcartel-ledger-gap.js';
+import { scheduleRender, switchTab } from '../core/navigation.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
 
 function reconcileApplyBigCartel(idSafe) {
   const p = _reconFindPayment(idSafe);

@@ -2,10 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const downloadText = vi.fn();
-vi.mock('../src/main.js', () => ({
-  $: (id) => document.getElementById(id), TAX_CENTER: {}, posExtraBooks: {}, isAuthor: () => false, isPublisherSession: () => true,
-  putBackCatalog: vi.fn(), putBackCatalogBook: vi.fn(), putBackTaxCenter: vi.fn(), showToast: vi.fn(), withButtonLoading: (_ev, _label, fn) => fn(),
-}));
+vi.mock('../src/main.js', () => ({ withButtonLoading: (_ev, _label, fn) => fn() }));
+vi.mock('../src/core/catalogue.js', () => ({ posExtraBooks: {}, putBackCatalog: vi.fn(), putBackCatalogBook: vi.fn() }));
+vi.mock('../src/core/session.js', () => ({ isAuthor: () => false, isPublisherSession: () => true }));
+vi.mock('../src/core/tax-book.js', () => ({ TAX_CENTER: {}, putBackTaxCenter: vi.fn(), saveTaxCenter: vi.fn() }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/features/bento.js', () => ({ coverHtml: () => '' }));
 vi.mock('../src/features/customers.js', () => ({
   MAILING_LIST: {}, _customerSuppress: new Set(), _custEmailKey: String, _persistCustomerSuppression: vi.fn(), _persistMailingList: vi.fn(),
@@ -13,7 +14,6 @@ vi.mock('../src/features/customers.js', () => ({
 }));
 vi.mock('../src/features/invoices.js', () => ({ getInvoiceSettings: () => ({}), saveInvoiceSettingsObj: vi.fn() }));
 vi.mock('../src/features/receipts-door.js', () => ({ whenReceiptsLoad: vi.fn() }));
-vi.mock('../src/features/tax-records.js', () => ({ saveTaxCenter: vi.fn() }));
 vi.mock('../src/lib/download.js', () => ({ downloadText, downloadCsv: vi.fn() }));
 
 /** A chosen folder, and the one place the browser remembers it. */

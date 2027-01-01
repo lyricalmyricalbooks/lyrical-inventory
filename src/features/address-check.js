@@ -1,6 +1,5 @@
 // Where a parcel is going: checking the address can be delivered to, and
 // suggesting streets as one is typed.
-import { $, normalizeCountryCode, showToast, TAX_CENTER } from '../main.js';
 import { onShippoDestCountryChange } from './customs.js';
 import { renderShippoRateReadiness } from './shippo-rates.js';
 import { on, registerActions, registeredActions } from '../lib/actions.js';
@@ -11,6 +10,10 @@ import {
   SHIPPO_VALIDATE_V2_URL, shouldAutoVerify, verificationVerdict,
 } from '../lib/address-verification.js';
 import { escapeHtml } from '../lib/html.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { normalizeCountryCode } from '../lib/countries.js';
+import { showToast } from '../lib/toast.js';
 
 // ─── Destination address verifier ─────────────────────────────────────────
 //

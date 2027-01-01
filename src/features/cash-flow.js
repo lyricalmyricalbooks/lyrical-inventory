@@ -1,11 +1,13 @@
 /** The cash-flow chart and the month picked on it. */
 import { on } from '../lib/actions.js';
-import { $, TAX_CENTER, _fxRateCache } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { buildCashFlowBuckets, cashFlowDelta, computeCashFlowMetrics } from '../lib/cashflow.js';
 import { moneyLinkHtml } from './money-links.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
 
 function _tcDeltaChip(delta, prevYear, goodWhenUp) {
   if (!delta) return '';

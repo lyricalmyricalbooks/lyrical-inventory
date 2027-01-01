@@ -1,6 +1,5 @@
 // Where the to-do list shows: its own tab, the landing page's rail with what has just happened, the "needs you" line on every
 // page and the counts in the menu. What is on the list comes from attention.js; what its buttons do is in todo-actions.js.
-import { $, TAX_CENTER, isAuthor, isPublisherSession, showToast, visibleTabName } from '../main.js';
 import { states } from '../core/store.js';
 import { refreshAppSwitch } from './app-switch.js';
 import { attentionBooks, automationTodoInput, booksReady, visibleAttentionResult } from './attention.js';
@@ -22,6 +21,11 @@ import {
 } from '../lib/notification-log.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { fixControlHtml, notificationHtml, reviewCardHtml, todoRowHtml } from '../lib/todo-html.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor, isPublisherSession } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { visibleTabName } from '../core/navigation.js';
 
 /** How many past events the rail's activity panel shows. */
 const RAIL_ACTIVITY_LIMIT = 12;

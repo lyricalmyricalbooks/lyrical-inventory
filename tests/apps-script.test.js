@@ -25,9 +25,9 @@ describe('Apps Script Integration', () => {
     expect(gasCodeTxt).toBe(codeContent);
   });
 
-  it('Code.gs line 1 header version matches doGet scriptVersion and main.js EXPECTED_SCRIPT_VERSION', () => {
+  it('Code.gs line 1 header version matches doGet scriptVersion and the app\'s EXPECTED_SCRIPT_VERSION', () => {
     const codeContent = fs.readFileSync(codeGsPath, 'utf8');
-    const mainJsPath = path.resolve(__dirname, '../src/main.js');
+    const mainJsPath = path.resolve(__dirname, '../src/core/sheet-address.js');
     const mainContent = fs.readFileSync(mainJsPath, 'utf8');
 
     const firstLine = codeContent.split('\n')[0];
@@ -40,7 +40,7 @@ describe('Apps Script Integration', () => {
     const doGetVer = doGetMatch[1];
 
     const mainMatch = mainContent.match(/const EXPECTED_SCRIPT_VERSION\s*=\s*'(v\d+)';/);
-    expect(mainMatch, 'main.js must declare const EXPECTED_SCRIPT_VERSION = "vXX"').not.toBeNull();
+    expect(mainMatch, 'sheet-address.js must declare const EXPECTED_SCRIPT_VERSION = "vXX"').not.toBeNull();
     const mainVer = mainMatch[1];
 
     expect(headerVer).toBe(doGetVer);

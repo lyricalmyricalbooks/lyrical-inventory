@@ -13,16 +13,6 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  TAX_CENTER,
-  _fxRateCache,
-  isAuthor,
-  isTestBook,
-  saveState,
-  showToast,
-  today,
-} from '../main.js';
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { posCadRate } from './pos.js';
@@ -39,6 +29,14 @@ import { deriveStockBreakdown, recordInventoryDisposal, stockAfterDisposal } fro
 import { createInventoryDisposalExpense, createSection10Adjustment, inventoryAdjustmentCsvRows } from '../lib/inventory-adjustment.js';
 import { unitCostOf } from '../lib/stock-count.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 function calculateInventoryValuationData() {
   const items = [];

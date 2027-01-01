@@ -11,7 +11,7 @@ import { readStyles } from './helpers/styles.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
 const html = read('index.html');
-const main = read('src/main.js');
+const main = read('src/features/consignment-table.js');
 const phone = readStyles();
 const signals = read('src/lib/attention-signals.js');
 

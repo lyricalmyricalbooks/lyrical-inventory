@@ -5,7 +5,6 @@
  * ever asks for taxcentre.js. It loads when it is first needed: start-up code goes through taxcentre-door.js.
  * Nothing in any of these files runs while it loads, which is what lets them use each other.
  */
-import { $, TAX_CENTER, isAuthor, showToast } from '../main.js';
 import { states } from '../core/store.js';
 import { openArtistPayoutEditor, renderExpenseRules, showGstFields } from './tax-entries.js';
 import { _warmGeminiModelCache } from '../lib/gemini-quota.js';
@@ -31,6 +30,10 @@ import {
   _tcRenderLedgerPagination, _tcRenderLedgerFilterChip, _tcRenderLedgerFoot, _tcRenderLedgerTable, _tcBuildLedger,
 } from './tax-ledger.js';
 import { _tcRenderTripsPanel } from './trips.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {

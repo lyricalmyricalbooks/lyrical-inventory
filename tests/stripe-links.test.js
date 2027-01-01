@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let key;
 let calls;
 const showToast = vi.fn();
-vi.mock('../src/main.js', () => ({ showToast: (...a) => showToast(...a) }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: (...a) => showToast(...a) }));
 vi.mock('../src/features/stripe-payments.js', () => ({ getReconStripeKey: () => key }));
 const { createStripePaymentLinkForAmount, createStripePaymentLinkForBook, generateBookStripeLink } = await import('../src/features/stripe-links.js');
 

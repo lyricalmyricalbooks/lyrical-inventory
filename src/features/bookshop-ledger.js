@@ -1,6 +1,5 @@
 // The consignment ledger under the bookshops: the table, its filter, its totals
 // and its spreadsheet, and the Stores / Invoices / Ledger tabs a phone shows.
-import { $, showToast, today } from '../main.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import { updateReturnPreview } from './bookshop-sales.js';
 import { consignmentLedgerTotals, reconcileConsignmentMirrors } from '../lib/consignment.js';
@@ -16,6 +15,9 @@ import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { fmt, fmtD, getBookCurrencyCode, getSym, normalizeCurrencyCode } from '../lib/money.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // A small clickable badge linking a ledger row back to its invoice; '' when
 // unlinked. viewInvoice is global.

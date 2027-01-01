@@ -34,7 +34,8 @@ can affect the app (its `changes` job). `ready to merge` is green when all of th
 
 ```
 index.html              App shell (single page, offline PWA)
-src/main.js             App wiring, tabs and many screens (~20k lines; grep before adding, never grow it)
+src/main.js             Starts the app, nothing else; nothing imports it
+src/app/                Joins it up: pages, sign-in, names buttons may call
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or workflow (pos, receipts, invoices, taxcentre, shipping, website-link...)
 src/lib/                Shared helpers, mostly pure and tested (cents.js for money, csv, carriers/, consignment...)
@@ -75,7 +76,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **Local helper server:** `backend/server.js` (`npm run dev:backend`) is a local helper for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
 > - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
 > - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. Other code is refused (`scripts/page-policy.mjs`).
-> - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`; `src/main.js` is the wiring hub, so don't grow it.
+> - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`.
 
 > [!WARNING]
 > **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.
@@ -83,7 +84,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > [!WARNING]
 > **Bump the script version whenever `Code.gs`'s behavior changes** (new action, changed response shape, changed email/side-effect logic — not comment-only or pure-refactor edits), moving all four together in the same commit:
 > 1. `scriptVersion`/`service` strings in the `doGet` capabilities response in [Code.gs](apps-script/Code.gs).
-> 2. `EXPECTED_SCRIPT_VERSION` in [main.js](src/main.js) (what flags an out-of-date deployment on the connection card).
+> 2. `EXPECTED_SCRIPT_VERSION` in [sheet-address.js](src/core/sheet-address.js) (flags an out-of-date deployment on the card).
 > 3. The `Unified Backend (vNN)` header on line 1 of [Code.gs](apps-script/Code.gs).
 > 4. A new entry in the version-history comment block atop [Code.gs](apps-script/Code.gs).
 > Skipping this lets a publisher's deployed script silently diverge from what the client expects, with no warning surfaced anywhere. `tests/apps-script.test.js` fails when 1–3 disagree (it can't check 4).

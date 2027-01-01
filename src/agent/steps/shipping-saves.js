@@ -1,5 +1,4 @@
 // Shipping's steps (shipping.js), through the same functions as its own page.
-import { TAX_CENTER, switchTab } from '../../main.js';
 import { BOOKS, states } from '../../core/store.js';
 import { getShippingReconciliationOrders, setOrderShipped } from '../../features/shipping-orders.js';
 import {
@@ -23,6 +22,8 @@ import { findPostageByKey, isPostageExpense, isPostageLinked, postageExpenseKey,
 import { normalizeShippingOrderNumber } from '../../lib/shipping-reconciliation.js';
 import { roundCents } from '../../lib/money.js';
 import { keyOf, plural } from './frame.js';
+import { TAX_CENTER } from '../../core/tax-book.js';
+import { switchTab } from '../../core/navigation.js';
 
 const costs = () => TAX_CENTER.businessExpenses || [];
 const shippoKey = () => String(TAX_CENTER.settings?.shippoKey || '').trim();

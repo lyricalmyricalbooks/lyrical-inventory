@@ -1,9 +1,5 @@
 // The steps with copies and this device (app.js), through the same functions as the buttons on their own pages. Whatever
 // replaces records makes a fresh copy first, and stops when that copy could not be saved.
-import {
-  emptyBookRecords, rebuildBookFromSheet, saveSafetyCopy,
-  sheetRowsOf, sheetsUrl, showToast,
-} from '../../main.js';
 import { keepSyncConflict, openSyncClashes, restoreSyncConflict } from '../../features/sync-review.js';
 import { _ccFetchRates, restateBook } from '../../features/book-currency.js';
 import {
@@ -15,6 +11,9 @@ import { hasBackend } from '../../lib/cloud-api.js';
 import { deviceNotifyActive, toggleDeviceNotify } from '../../lib/device-notify.js';
 import { currencyPlan } from './app.js';
 import { keyOf, plural } from './frame.js';
+import { sheetsUrl } from '../../core/sheet-address.js';
+import { showToast } from '../../lib/toast.js';
+import { emptyBookRecords, rebuildBookFromSheet, saveSafetyCopy, sheetRowsOf } from '../../features/sheet-restore.js';
 
 /** Rows that make a record; postage rows are folded into their order. */
 const records = (rows) => rows.filter((r) => String(r.Type || '').trim().toLowerCase() !== 'shipping').length;

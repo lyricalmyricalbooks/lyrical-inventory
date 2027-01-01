@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RECEIPT_WINDOW_NAMES } from '../src/lib/lazy-screen-names.js';
 
-vi.mock('../src/main.js', () => ({ showToast: vi.fn() }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: vi.fn() }));
 beforeEach(() => vi.resetModules());
 
 describe('the way in to receipts', () => {

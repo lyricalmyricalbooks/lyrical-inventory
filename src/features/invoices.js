@@ -14,23 +14,12 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import {
-  $,
-  isAuthor,
-  isTestBook,
-  isTestBookId,
-  renderHist,
-  saveState,
-  sheetsUrl,
-  showToast,
-  today,
-} from '../main.js';
 import { invoicesAwaitingReminder, sweepPaymentReminders } from './payment-reminders.js';
-import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
+import { activeBook, BOOK_LIST, BOOKS, getBook, getState, states } from '../core/store.js';
 import { applyConSection, renderLedger, setConTabCount } from './bookshop-ledger.js';
 import { ledgerById, openConsignPayment, settleLedgerSalePaid } from './bookshop-sales.js';
 import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';
-import { localDay, localDayPlus } from '../lib/calendar-day.js';
+import { localDay, localDayPlus, today } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
 import { splitConsignmentPayment } from '../lib/consignment-fx.js';
 import { consignmentSaleLine } from '../lib/invoice-actions.js';
@@ -89,6 +78,14 @@ import { syncToSheets } from './sheets-bridge.js';
 import { buildWebsiteInvoice, followWebsiteInvoice, isExtraLine, isWebsiteInvoice, websiteInvoiceId } from '../lib/website-invoice.js';
 import { sendSingleEmailViaBackend } from './customers.js';
 import { storageSet } from '../lib/safe-storage.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
+import { renderHist } from './history-page.js';
 
 // ═══════════════════════════════════════════════════════════════════════
 //  INVOICES (publisher-only, lives inside Consignment tab)

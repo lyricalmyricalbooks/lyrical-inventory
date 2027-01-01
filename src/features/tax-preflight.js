@@ -1,6 +1,5 @@
 /** The check before tax season: what is still missing, and the full export. */
 import { on } from '../lib/actions.js';
-import { $, TAX_CENTER, _fxRateCache, isTestBook, isTestBookId } from '../main.js';
 import { BOOK_LIST } from '../core/store.js';
 import { openM, closeM } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -8,6 +7,11 @@ import { fmt, getBookCurrencyCode } from '../lib/money.js';
 import { isReceiptExemptExpense } from '../lib/receipt-storage.js';
 import { _tcPendingList } from './pending-expenses.js';
 import { tcFilterLedgerByReceiptStorage, _tcBuildLedger } from './tax-ledger.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { isTestBook } from '../lib/test-book.js';
+import { isTestBookId } from '../core/test-books.js';
 
 // ── Tax Season Pre-Flight Audit Modal ───────────────────────────────────────
 function openTaxSeasonPreflightModal() {

@@ -2,7 +2,6 @@
 // to check it, and the line on the To-do list. What goes in it is worked out by
 // lib/shop-topup.js. Loaded once the books are in. The count only changes when
 // the owner presses Send books; postage is a step of its own afterwards.
-import { isAuthor, saveState, showToast, today } from '../main.js';
 import { refreshAttentionSurfaces } from './todo-screens.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { registerActions } from '../lib/actions.js';
@@ -17,6 +16,10 @@ import { renderLedger } from './bookshop-ledger.js';
 import { renderStores } from './bookshops.js';
 import { shipToStore } from './consignment-moves.js';
 import { updateDash } from './dashboard.js';
+import { today } from '../lib/calendar-day.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 const $ = id => document.getElementById(id);
 let kept = null, started = false;

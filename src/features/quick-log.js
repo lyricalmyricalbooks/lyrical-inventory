@@ -23,16 +23,6 @@
 // Publisher only: the button is hidden for authors, and every entry point
 // checks again. Loaded on first use, so it costs nothing at start-up.
 
-import {
-  TAX_CENTER,
-  isAuthor,
-  renderHist,
-  saveState,
-  showToast,
-  switchBook,
-  switchTab,
-  today,
-} from '../main.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { renderLedger } from './bookshop-ledger.js';
 import { renderStores } from './bookshops.js';
@@ -40,7 +30,6 @@ import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } fr
 import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from './consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import { renderExpenses } from './book-expenses.js';
 import { updateDash } from './dashboard.js';
 import { registerActions } from '../lib/actions.js';
@@ -57,6 +46,13 @@ import {
   entriesFromAi, quickLogAiPrompt, readConfidently, readQuickLog, shopInBook, unitCostOf,
 } from '../lib/quick-log.js';
 import '../styles/pages/quick-log.css';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { switchBook, switchTab } from '../core/navigation.js';
+import { isAuthor } from '../core/session.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
+import { renderHist } from './history-page.js';
 
 const MODAL = 'quick-log';
 const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP'];

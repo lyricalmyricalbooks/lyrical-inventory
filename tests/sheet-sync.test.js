@@ -16,7 +16,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 // The Sheets bridge moved out of main.js into src/features/sheets-bridge.js;
 // these checks follow it there.
-const mainJs = (fs.readFileSync(path.resolve(__dirname, '../src/main.js'), 'utf8')
+const mainJs = (fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-connection.js'), 'utf8')
   + fs.readFileSync(path.resolve(__dirname, '../src/features/sheets-bridge.js'), 'utf8'));
 const codeGs = fs.readFileSync(path.resolve(__dirname, '../apps-script/Code.gs'), 'utf8');
 

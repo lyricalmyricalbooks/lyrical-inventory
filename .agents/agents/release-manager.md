@@ -33,7 +33,7 @@ You are the **Release & Deployment Specialist** for `lyrical-inventory`. Your mi
 > Whenever `apps-script/Code.gs` is altered, three artifacts must update simultaneously in the same commit:
 
 1. **`apps-script/Code.gs`**: Update `scriptVersion: 'vNN'` and `service: 'lyrical-sheets-webhook-vNN'`, and append a numbered changelog entry to the top-level comment block.
-2. **`src/main.js`**: Update `EXPECTED_SCRIPT_VERSION = 'vNN'`.
+2. **`src/core/sheet-address.js`**: Update `EXPECTED_SCRIPT_VERSION = 'vNN'`.
 3. **`public/gas-code.txt`**: Duplicate `apps-script/Code.gs` verbatim (no HTML escaping).
 
 ---

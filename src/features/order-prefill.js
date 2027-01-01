@@ -1,6 +1,5 @@
 // Picking an order fills in its parcel and gets its prices, without another click.
 // Buying is always a separate press.
-import { $, showToast, TAX_CENTER } from '../main.js';
 import { BOOKS } from '../core/store.js';
 import { destinationFilledInCode } from './address-check.js';
 import { hydrateShippingDestinationPhone } from './bigcartel.js';
@@ -15,6 +14,9 @@ import { resolveCountryCode } from '../lib/countries.js';
 import { escapeHtml } from '../lib/html.js';
 import { describeParcelPlan, orderParcelPlan } from '../lib/order-parcel-prefill.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ─── One-touch order → parcel → quote ─────────────────────────────────────
 //

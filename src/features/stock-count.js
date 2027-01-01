@@ -6,11 +6,9 @@
 // at the shelf and a laptop at the desk both keep their books. Saving makes a
 // dated copy that later sales don't touch. Nothing here changes a book, a sale
 // or an expense. The sums are in src/lib/stock-count.js.
-import { TAX_CENTER, _fxRateCache, isAuthor, isTestBook, showToast, today } from '../main.js';
 import { BOOKS, BOOK_LIST, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
 import { posCadRate } from './pos.js';
-import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD, fmtLongDate } from '../lib/dates.js';
@@ -22,6 +20,12 @@ import { datedCadRate } from '../lib/sale-fx.js';
 import {
   changedSince, countCsvRows, countEntry, countTotals, countYear, firstRecordDay, lineWorth, shelfOn, stockOn, unitCostOf, writtenDownFor,
 } from '../lib/stock-count.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { isTestBook } from '../lib/test-book.js';
+import { showToast } from '../lib/toast.js';
 
 let showing = 'end';          // 'start' = 1 January, 'end' = 31 December
 const changing = new Set();   // saved counts opened again, by year

@@ -1,13 +1,12 @@
 // Saves what a change card says (change-rules.js) once the owner has said yes, and takes it back. Every job goes through
 // the same function its own screen uses. What each one hands back is plain data for the journal: what Undo needs, and what
 // the record looked like once saved, so an Undo never writes over something done since.
-import { TAX_CENTER, recomputeAfters, saveState, sheetsUrl } from '../main.js';
 import { settleLedgerSalePaid } from '../features/bookshop-sales.js';
 import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { editHistEntry, unvoidHistEntry, voidHistEntry } from '../features/sales-ledger.js';
 import { editStoreEntry, storeSalePrice, voidStoreEntry } from '../features/consignment-moves.js';
 import { settlePayoutRequests, syncArtistSettlementSales } from '../features/dashboard.js';
-import { processRecurringExpenses, saveTaxCenter } from '../features/tax-records.js';
+import { processRecurringExpenses } from '../features/tax-records.js';
 import { makeEventId, syncToSheets } from '../features/sheets-bridge.js';
 import { createInvoice, createShopInvoice, madeInvoiceBlock, payInvoice, previewShopInvoice, removeMadeInvoice, reviseInvoice, undoPayment } from './invoice-actions.js';
 import { applyArtistSettlement, undoArtistSettlement } from '../lib/artist-settlement.js';
@@ -21,6 +20,10 @@ import { newRecurringId, normalizeRecurring, resumedLastInjected } from '../lib/
 import { BANK_SAVES, takeBankBack, whyBankStays } from './change-bank-saves.js';
 import { SETTING_SAVES, takeSettingBack, whyRuleStays } from './change-settings-saves.js';
 import { findRecord, invoiceAfter, invoiceItems, invoiceTotals, lookChange, mark } from './change-rules.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { recomputeAfters } from '../core/recompute.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 const at = (l) => ({ s: states[l.bookId], book: BOOKS[l.bookId] });

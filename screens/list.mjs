@@ -154,7 +154,7 @@ export function papers(root = ROOT) {
 
 /** The main screens: every tab the top bar can name. And every pop-up the page holds ready. */
 export function mainTabs(root = ROOT) {
-  const src = fs.readFileSync(path.join(root, "src/main.js"), "utf8"), from = src.indexOf("const SHELL_TAB_LABELS");
+  const src = fs.readFileSync(path.join(root, "src/app/pages.js"), "utf8"), from = src.indexOf("const SHELL_TAB_LABELS");
   if (from < 0) throw new Error("screens: SHELL_TAB_LABELS has moved, point mainTabs at the list of tabs");
   return [...src.slice(from, src.indexOf("};", from)).matchAll(/['"]?([\w-]+)['"]?\s*:\s*['"`]/g)].map((m) => m[1]).concat("all-overview");
 }

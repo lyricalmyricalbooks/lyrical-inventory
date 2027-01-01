@@ -17,7 +17,7 @@ Use this skill when modifying database mutations, sync queues, Google Apps Scrip
 1. **`apps-script/Code.gs`**:
    - Update `scriptVersion: 'vNN'` and `service: 'lyrical-sheets-webhook-vNN'`.
    - Add a changelog entry to the top comments describing the update.
-2. **`src/main.js`**:
+2. **`src/core/sheet-address.js`**:
    - Update `EXPECTED_SCRIPT_VERSION = 'vNN'`.
 3. **`public/gas-code.txt`**:
    - Overwrite with the exact verbatim content of `apps-script/Code.gs`.

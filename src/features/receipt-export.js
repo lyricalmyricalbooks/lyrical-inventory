@@ -1,5 +1,4 @@
 /** Downloading every receipt as one ZIP. */
-import { $, showToast } from '../main.js';
 import { closeM, openM } from '../lib/modal.js';
 import { toCsv } from '../lib/csv.js';
 import { downloadBlob } from '../lib/download.js';
@@ -10,6 +9,8 @@ import { readCachedReceipt } from './book-expenses.js';
 import { resolveLocalReceiptFile } from './receipt-files.js';
 import { loadReceiptFolderHandle } from './receipt-folder.js';
 import { cloudReceiptOwners } from './receipt-reclaim.js';
+import { $ } from '../lib/dom.js';
+import { showToast } from '../lib/toast.js';
 
 // ── RECEIPT EXPORT
 // Handing someone an organized folder of receipts, without depending on the

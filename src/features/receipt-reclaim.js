@@ -1,12 +1,10 @@
 /** Moving receipts from the cloud to this computer's folder, and the list of uploads still waiting. */
-import { $, TAX_CENTER, saveState, showToast } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { costIconHtml } from './bento.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { saveTaxCenter } from './tax-records.js';
 import {
   cloudReceiptRefs, externalLinkRefs, isExternalLink, isOurCloudReceipt, receiptOwners, receiptRefsOf, toLocalRef,
   writeReceiptRefs,
@@ -15,6 +13,10 @@ import { describeDestination } from '../lib/receipt-naming.js';
 import { on } from '../lib/actions.js';
 import { saveReceiptToLocalFile } from './receipt-files.js';
 import { loadReceiptFolderHandle, setupReceiptFolder } from './receipt-folder.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 /**
  * Every expense the reclaim walks, bound to this app's live data.

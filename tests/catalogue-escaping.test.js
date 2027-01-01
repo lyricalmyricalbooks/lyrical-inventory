@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { escapeHtml } from '../src/lib/html.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mainJs = fs.readFileSync(path.resolve(__dirname, '../src/main.js'), 'utf8');
+const mainJs = fs.readFileSync(path.resolve(__dirname, '../src/features/all-books.js'), 'utf8');
 
 // CodeQL js/xss-through-dom, high severity, on the all-books overview.
 //

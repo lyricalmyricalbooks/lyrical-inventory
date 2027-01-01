@@ -9,7 +9,6 @@
 // Missing Costs cards (ids start "ledger-", so they never collide), which is
 // why "Show them again" on either list restores both.
 
-import { $, TAX_CENTER, isAuthor, showToast, today, saveState, healExpenseRates } from '../main.js';
 import { BOOKS, states, withActiveBook } from '../core/store.js';
 import { runLedgerChecks, foldFields, quietKey } from '../lib/ledger-checks.js';
 import { gapNoteState, snoozeUntil, DEFAULT_SNOOZE_DAYS } from '../lib/deduction-gaps.js';
@@ -19,12 +18,19 @@ import { escapeHtml } from '../lib/html.js';
 import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
-import { _setExpenseAmount, saveTaxCenter } from './tax-records.js';
+import { _setExpenseAmount } from './tax-records.js';
 import { openEditExpense } from './tax-entries.js';
 import { receipts } from './receipts-door.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/pages/ledger-checks.css';
+import { today } from '../lib/calendar-day.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { healExpenseRates } from '../core/missing-rates.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { saveState } from '../core/book-saves.js';
 
 /** Groups the filter row offers, and the kinds in each. */
 const FILTERS = [

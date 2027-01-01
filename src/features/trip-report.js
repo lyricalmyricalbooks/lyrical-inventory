@@ -1,5 +1,4 @@
 /** The printable report of one trip, with its receipts. */
-import { TAX_CENTER, showToast } from '../main.js';
 import { ensurePdfJs } from './invoices.js';
 import { pdfSource } from '../lib/external-scripts.js';
 import { _tcOpenTripName } from './tax-entries.js';
@@ -9,6 +8,8 @@ import { fmtLongDate } from '../lib/dates.js';
 import { fmt, getSym } from '../lib/money.js';
 import { deductibleAmount, deductibleRate } from '../lib/deductibility.js';
 import { _tcFindTripRecord } from './tax-records.js';
+import { TAX_CENTER } from '../core/tax-book.js';
+import { showToast } from '../lib/toast.js';
 
 // ── PRINTABLE TRIP REPORT ─────────────────────────────────────────────────
 // A standalone document (its own stylesheet, no app chrome) printed from a

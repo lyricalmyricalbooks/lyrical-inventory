@@ -1,12 +1,16 @@
 // Settings, Books and profit: how a book's sales are shared with its author, stage by stage, with a try-it-out preview.
 // The sums on real sales are in src/lib/earnings.js; calculateArtistEarnings hands them the book and its records.
-import { $, isAuthor, saveCatalogWithDeletions, showToast, syncCatalog } from '../main.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
 import { updateDash } from './dashboard.js';
 import { calcArtistEarnings, tierEffectiveCap } from '../lib/earnings.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
+import { saveCatalogWithDeletions } from '../core/catalogue.js';
+import { $ } from '../lib/dom.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
+import { syncCatalog } from './catalogue-refresh.js';
 
 let psActiveBookId = null;
 let psSimGross = null;   // "what-if" gross revenue for the live earnings preview
@@ -218,7 +222,7 @@ function renderProfitTierList() {
       const inp = document.createElement('input');
       inp.type = 'number';
       inp.inputMode = 'decimal';
-      inp.value = t.revenueUpTo || '';
+      inp.value = String(t.revenueUpTo || '');
       inp.placeholder = 'e.g. production cost';
       inp.style.width = '100%';
       let last = inp.value;

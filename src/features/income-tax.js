@@ -2,11 +2,9 @@
 // sales, costs and author payments behind each one. The owner can move a kind
 // of cost to another line and type the few numbers only they know. It changes
 // no sale and no expense. The sums are in src/lib/income-tax.js.
-import { TAX_CENTER, _fxRateCache, isAuthor, showToast, today } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { stockWorthAt } from './stock-count.js';
 import { openEditExpense } from './tax-entries.js';
-import { saveTaxCenter } from './tax-records.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
@@ -18,6 +16,11 @@ import { LEAVE_OUT, authorPayments, buildIncomeReturn, incomeCsvRows, linesFor }
 import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { countYear } from '../lib/stock-count.js';
 import { isTestBookEntry } from '../lib/test-book.js';
+import { today } from '../lib/calendar-day.js';
+import { _fxRateCache } from '../core/exchange-rates.js';
+import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
+import { isAuthor } from '../core/session.js';
+import { showToast } from '../lib/toast.js';
 
 const TYPES = [['sole', 'Me, on my own tax return'], ['corp', 'A corporation, on a T2'], ['other', 'Other, such as a partnership']];
 const OWN = [

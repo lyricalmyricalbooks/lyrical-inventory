@@ -39,8 +39,12 @@ export const CORE_PATHS = fs.existsSync(CORE_DIR)
       .map(f => path.join(CORE_DIR, f))
   : [];
 
-/** main.js and every feature, lib and core module, concatenated. */
-export const appSource = [MAIN_JS_PATH, ...FEATURE_PATHS, ...LIB_PATHS, ...CORE_PATHS]
+// src/app is what goes on around the pages: going from one to the next, loading the books, signing in.
+const APP_DIR = path.resolve(__dirname, '../../src/app');
+export const APP_PATHS = fs.readdirSync(APP_DIR).filter(f => f.endsWith('.js')).map(f => path.join(APP_DIR, f));
+
+/** main.js and every app, feature, lib and core module, concatenated. */
+export const appSource = [MAIN_JS_PATH, ...APP_PATHS, ...FEATURE_PATHS, ...LIB_PATHS, ...CORE_PATHS]
   .map(p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'))
   .join('\n');
 
@@ -107,6 +111,10 @@ export function extractDecl(name, source = mainJs) {
     'If it was renamed or moved, update the test that depends on it.'
   );
 }
+
+/** Every name src/app/page-names.js puts within the page's reach. */
+export const pageNames = () => new Set([...extractDecl('startPageNames').matchAll(/exposeToPage\(\{([\s\S]*?)\}\)/g)]
+  .flatMap((m) => m[1].split(',').map((n) => n.split(':')[0].trim())).filter(Boolean));
 
 /**
  * Compose several extracted declarations into one runnable unit.

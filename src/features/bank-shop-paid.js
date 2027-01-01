@@ -3,7 +3,6 @@
 // the bank check marked itself is ever put back. An invoice the money pays and an
 // e-transfer to an author go the same way. Loaded on demand, it is the bank
 // check's one way to main.js: that, and the Stripe key payouts are read with.
-import { renderHist, saveState, sheetsUrl } from '../main.js';
 import { BOOKS, states } from '../core/store.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { consignmentSyncPayload, histMirrorForLedger } from '../lib/consignment.js';
@@ -16,6 +15,9 @@ import { renderStores } from './bookshops.js';
 import { settlePayoutRequests, updateDash } from './dashboard.js';
 import { invoicePaymentTarget } from './invoices.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
+import { saveState } from '../core/book-saves.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { renderHist } from './history-page.js';
 
 function saleOf(id) {
   const [, bookId = '', ...rest] = String(id).split(':');

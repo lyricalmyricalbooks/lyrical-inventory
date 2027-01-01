@@ -1,6 +1,5 @@
 // What to charge for shipping: the suggested prices worked out from past
 // postage, the price box for each region, and the what-if sliders.
-import { $, saveState, showToast, today } from '../main.js';
 import { activeBook, BOOK_LIST, getState, states } from '../core/store.js';
 import { getWeightInKg, renderShippingAnalysisHub, shipAnalysisBookFilter } from './shipping-costs.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
@@ -10,6 +9,10 @@ import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { REGION_NAMES, shippingPriceCheck } from '../lib/shipping-price-check.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { now, on } from '../lib/actions.js';
+import { today } from '../lib/calendar-day.js';
+import { $ } from '../lib/dom.js';
+import { saveState } from '../core/book-saves.js';
+import { showToast } from '../lib/toast.js';
 
 function getShipRecoMode() {
   return storageRead(`lm-ship-reco-mode-${shipAnalysisBookFilter}`) || 'blended';

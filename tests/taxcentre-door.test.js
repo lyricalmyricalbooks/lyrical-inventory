@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 const drawn = vi.hoisted(() => vi.fn());
-vi.mock('../src/main.js', () => ({ showToast: vi.fn() }));
+vi.mock('../src/lib/toast.js', () => ({ showToast: vi.fn() }));
 vi.mock('../src/features/taxcentre.js', () => ({ renderTaxCenter: drawn }));
 
 describe('the Tax Centre before it has loaded', () => {

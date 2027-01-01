@@ -9,17 +9,14 @@
 // the page's buttons reach these through the Object.assign(window, …)
 // list in main.js's startup, as before.
 import { confirmDialog } from '../lib/modal.js';
-import {
-  $,
-  isTestBookId,
-  sheetsSpreadsheetUrl,
-  sheetsUrl,
-  showToast,
-} from '../main.js';
 import { activeBook } from '../core/store.js';
 import { escapeHtml } from '../lib/html.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
 import { on } from '../lib/actions.js';
+import { $ } from '../lib/dom.js';
+import { sheetsSpreadsheetUrl, sheetsUrl } from '../core/sheet-address.js';
+import { showToast } from '../lib/toast.js';
+import { isTestBookId } from '../core/test-books.js';
 
 let activeSimTab = 'Overview';
 
