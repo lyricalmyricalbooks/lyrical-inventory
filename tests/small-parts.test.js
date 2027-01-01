@@ -71,12 +71,15 @@ describe('the calendar', () => {
 describe('hover tips', () => {
   it('sets the title aside while it shows, and puts it back', () => {
     vi.useFakeTimers();
-    const b = field('<button class="t" title="Undo this sale">x</button>');
+    const b = field('<button class="t" title="Undo this sale"><i>x</i></button>');
     const over = (el) => el.dispatchEvent(Object.assign(new Event('pointerover', { bubbles: true }), { pointerType: 'mouse' }));
     over(b);
     vi.advanceTimersByTime(400);
     expect(b.hasAttribute('title')).toBe(false);
     expect(document.querySelector('.bn-tip').textContent).toBe('Undo this sale');
+    over(b.firstChild); // from the button onto its own icon: still the same tip
+    expect(document.querySelector('.bn-tip').matches(':popover-open')).toBe(true);
+    expect(b.hasAttribute('title')).toBe(false);
     over(document.body);
     expect(b.title).toBe('Undo this sale');
     vi.useRealTimers();

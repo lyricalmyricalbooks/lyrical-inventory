@@ -25,7 +25,7 @@ function take(/** @type {Element} */ el) {
 /** The nearest thing under the pointer with something to say. */
 function teller(/** @type {EventTarget | null} */ target) {
   for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
-    if (el.getAttribute('data-tip') || el.getAttribute('title')) return el;
+    if (el === held?.el || el.getAttribute('data-tip') || el.getAttribute('title')) return el; // the one showing has no title just now
     if (el instanceof SVGElement && el.localName !== 'svg' && el.querySelector(':scope > title')) return el;
   }
   return null;
