@@ -33,7 +33,7 @@ describe('Phone polish sweep (round 4)', () => {
 
   describe('#31 Website status figures', () => {
     it('shortens the longest label', () => {
-      expect(websiteLink).toMatch(/fact\('Website orders', /);
+      expect(websiteLink).toMatch(/fact\('globe', 'sky', 'Website orders', /);
       expect(websiteLink).not.toMatch(/Website orders in your books/);
     });
   });

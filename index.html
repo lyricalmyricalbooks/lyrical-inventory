@@ -1653,8 +1653,9 @@
   <div id="man-sale-sect">
   <div class="section-hed" style="margin-bottom:1.1rem;">Log an order</div>
   <div class="card">
+    <div class="bn-book" id="man-book"></div>
     <div class="order-grid">
-      <div class="form-group"><label for="m-qty">Qty<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: How many copies did you sell in this sale? Type the number." data-tip="How many copies did you sell in this sale? Type the number.">?</span></label><input type="number" inputmode="numeric" id="m-qty" value="1" min="1" data-on-input='["phint"]'></div>
+      <div class="form-group"><label for="m-qty">Qty<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: How many copies did you sell in this sale? Type the number." data-tip="How many copies did you sell in this sale? Type the number.">?</span></label><div class="bn-step"><button type="button" aria-label="One copy fewer" data-action='["stepCount","m-qty",-1]'>−</button><input type="number" inputmode="numeric" id="m-qty" value="1" min="1" data-on-input='["phint"]'><button type="button" aria-label="One copy more" data-action='["stepCount","m-qty",1]'>+</button></div></div>
       <div class="form-group">
         <label id="m-price-label" for="m-price">Price paid<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: The price for ONE copy, not the total. Paid in another currency? Choose it in the box on the left first." data-tip="The price for ONE copy, not the total. Paid in another currency? Choose it in the box on the left first.">?</span> <span id="m-fx-inline-result" style="display:none;color:var(--os-ink);font-weight:600;margin-left:8px;"></span></label>
         <div class="price-inline">
@@ -1680,15 +1681,15 @@
     </div>
     <!-- Channel and Payment type -->
     <div class="g2" style="margin-top:14px;">
-      <div class="form-group"><label for="m-chan">Channel<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment." data-tip="Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment.">?</span></label><select id="m-chan" data-phone-seg><option>Website</option><option>In Person</option><option>Book Fair</option><option>Other</option></select>
+      <div class="form-group"><label for="m-chan">Channel<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment." data-tip="Where did you sell it? Pick one: Website, In person, Book fair or Other. If a shop sold it for you, record it under that shop in Consignment.">?</span></label><select id="m-chan" data-phone-seg data-seg-wide><option data-icon="globe">Website</option><option data-icon="user">In Person</option><option data-icon="consignment">Book Fair</option><option data-icon="more">Other</option></select>
         <div class="field-note">Did a shop sell it for you? Record it under that shop instead.</div>
         <button type="button" class="btn sm sys-target" style="margin-top:10px;" data-action='["switchTab","consignment"]'>Open Bookshops</button></div>
       <div class="form-group needs-attention">
-        <label for="m-payment-type">Payment type<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Who got the money? If the buyer paid YOU, pick “directly to artist” — you will send the publisher their part later. If they paid the publisher, pick “directly to publisher”." data-tip="Who got the money? If the buyer paid YOU, pick “directly to artist” — you will send the publisher their part later. If they paid the publisher, pick “directly to publisher”.">?</span> <span class="req-badge">Required</span></label>
-        <select id="m-payment-type" required data-phone-seg>
+        <label for="m-payment-type">Payment type<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Who got the money? If the buyer paid YOU, pick “Paid to the artist” — you will send the publisher their part later. If they paid the publisher, pick “Paid to the publisher”." data-tip="Who got the money? If the buyer paid YOU, pick “Paid to the artist” — you will send the publisher their part later. If they paid the publisher, pick “Paid to the publisher”.">?</span> <span class="req-badge">Required</span></label>
+        <select id="m-payment-type" required data-phone-seg data-seg-wide>
           <option value="">— Select payment type —</option>
-          <option value="Payment directly to artist">Payment directly to artist</option>
-          <option value="Payment directly to publisher">Payment directly to publisher</option>
+          <option value="Payment directly to artist">Paid to the artist</option>
+          <option value="Payment directly to publisher">Paid to the publisher</option>
         </select>
       </div>
     </div>
@@ -1734,13 +1735,13 @@
   <div class="card">
     <div class="g3">
       <div class="form-group"><label for="g-ref">Recipient / Ref<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Who got the free copy? For example a reviewer, a magazine or a friend." data-tip="Who got the free copy? For example a reviewer, a magazine or a friend.">?</span></label><input type="text" id="g-ref" placeholder="e.g. reviewer, press"></div>
-      <div class="form-group"><label for="g-qty">Qty<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: How many free copies did you give away? Type the number." data-tip="How many free copies did you give away? Type the number.">?</span></label><input type="number" inputmode="numeric" id="g-qty" value="1" min="1" data-on-input='["updateGratuityExpenseHint"]'></div>
+      <div class="form-group"><label for="g-qty">Qty<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: How many free copies did you give away? Type the number." data-tip="How many free copies did you give away? Type the number.">?</span></label><div class="bn-step"><button type="button" aria-label="One copy fewer" data-action='["stepCount","g-qty",-1]'>−</button><input type="number" inputmode="numeric" id="g-qty" value="1" min="1" data-on-input='["updateGratuityExpenseHint"]'><button type="button" aria-label="One copy more" data-action='["stepCount","g-qty",1]'>+</button></div></div>
       <div class="form-group"><label for="g-date">Date<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: The day you gave the copies away. Click the calendar to pick it." data-tip="The day you gave the copies away. Click the calendar to pick it.">?</span></label><input type="date" id="g-date"></div>
     </div>
     <div class="g2" style="margin-top:14px;">
       <div class="form-group">
         <label for="g-source">Gratuity pile<span class="tip tip-mark" tabindex="0" role="img" aria-label="Help: Whose free copies were used? Pick your own pile (Author) if they came from the copies you keep." data-tip="Whose free copies were used? Pick your own pile (Author) if they came from the copies you keep.">?</span></label>
-        <select id="g-source" data-on-change='["updateGratuitySourceHint"]' data-phone-seg>
+        <select id="g-source" data-on-change='["updateGratuitySourceHint"]' data-phone-seg data-seg-wide>
           <option value="publisher">Publisher's pile</option>
           <option value="author">Author's pile</option>
         </select>
@@ -3866,6 +3867,7 @@
         </div>
 
         <div class="pos-checkout-stage">
+          <div class="pos-checkout-label pos-pay-head" aria-hidden="true">Payment method</div>
           <div class="pos-pay-seg" role="radiogroup" aria-label="How are they paying?">
             <button type="button" class="pos-pay-opt" role="radio" aria-checked="false" data-pay="Card" data-action='["posPickPayment","Card"]'>Card</button>
             <button type="button" class="pos-pay-opt" role="radio" aria-checked="true" data-pay="Cash" data-action='["posPickPayment","Cash"]'>Cash</button>
@@ -4797,7 +4799,7 @@
 
   <div class="sheets-setup bk-online" style="padding:1.25rem;margin-bottom:1rem;">
     <div class="bk-online-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-      <span class="bn-cost bk-online-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-cloud"/></svg></span>
+      <span class="bn-cost is-sky bk-online-ic" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#ic-cloud"/></svg></span>
       <div>
         <div style="font-weight:700;font-size:14px;color:var(--os-ink);margin-bottom:4px;">Automatic online copy (daily)</div>
         <div style="font-size:13px;color:var(--os-second);line-height:1.5;">The app saves everything online once a day.</div>
@@ -4946,7 +4948,7 @@
   <div class="modal-footer"><button class="btn" data-action='["attemptCloseModal","edit-store"]'>Cancel</button><button class="btn gold" data-action='["confirmEditStore"]'>Save changes</button></div>
 </div></div>
 
-<div class="overlay" id="m-send-books" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
+<div class="overlay" id="m-send-books" data-about-book style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📦</span>
@@ -4975,7 +4977,7 @@
   <div class="modal-footer"><button type="button" class="btn" data-action="box.not">Not this time</button><button type="button" class="btn" id="shop-box-print" data-action="box.print">Print packing list</button><button type="button" class="btn gold" id="shop-box-send" data-action="box.send">Send books</button></div>
 </div></div>
 
-<div class="overlay" id="m-bulk-send" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
+<div class="overlay" id="m-bulk-send" data-about-book style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📚</span>
@@ -4996,7 +4998,7 @@
   <div class="modal-footer"><button class="btn" data-action='["attemptCloseModal","bulk-send"]'>Cancel</button><button class="btn gold" data-action='["confirmBulkSend"]'>Send books</button></div>
 </div></div>
 
-<div class="overlay" id="m-record-sale" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
+<div class="overlay" id="m-record-sale" data-about-book style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">💰</span>
@@ -5005,7 +5007,7 @@
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","record-sale"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
   <div class="g2" style="margin-bottom:12px;"><div class="form-group"><label for="sale-qty">Qty sold by store</label><input id="sale-qty" type="number" inputmode="numeric" value="1" min="1" data-on-input='["updateConsignSalePreview"]'></div><div class="form-group"><label for="sale-date">Date</label><input id="sale-date" type="date" data-on-change='["onConsignSaleCurrencyChange"]'></div></div>
-  <div class="g2" style="margin-bottom:12px;"><div class="form-group"><label for="sale-price">Sale price per unit</label><div class="price-inline"><select id="sale-cur" aria-label="Currency the store sold in" data-on-change='["onConsignSaleCurrencyChange"]'></select><input id="sale-price" type="number" inputmode="decimal" value="40.00" step="0.01" data-on-input='["updateConsignSalePreview"]'></div></div><div class="form-group"><label for="sale-paid">Payment status</label><select id="sale-paid"><option value="pending">Pending</option><option value="paid">Paid</option></select></div></div>
+  <div class="g2" style="margin-bottom:12px;"><div class="form-group"><label for="sale-price">Sale price per unit</label><div class="price-inline"><select id="sale-cur" aria-label="Currency the store sold in" data-on-change='["onConsignSaleCurrencyChange"]'></select><input id="sale-price" type="number" inputmode="decimal" value="40.00" step="0.01" data-on-input='["updateConsignSalePreview"]'></div></div><div class="form-group"><label for="sale-paid">Payment status</label><select id="sale-paid" data-seg-wide><option value="pending">Pending</option><option value="paid">Paid</option></select></div></div>
   <div class="form-group consign-fx-row" id="sale-fx-row" hidden style="margin-bottom:12px;">
     <label for="sale-fx-rate">Exchange rate</label>
     <div class="consign-fx-rate"><span id="sale-fx-from">1 EUR =</span><input id="sale-fx-rate" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="e.g. 1.5100" data-on-input='["updateConsignSalePreview"]'><span id="sale-fx-to">CAD</span></div>
@@ -5022,7 +5024,7 @@
   <div class="modal-footer"><button class="btn" data-action='["attemptCloseModal","record-sale"]'>Cancel</button><button class="btn gold" data-action='["confirmSale"]'>Record sale</button></div>
 </div></div>
 
-<div class="overlay" id="m-consign-payment" style="display:none;z-index:1250;"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="cp-title">
+<div class="overlay" id="m-consign-payment" data-about-book style="display:none;z-index:1250;"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="cp-title">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">💸</span>
@@ -5041,7 +5043,7 @@
   <div class="modal-footer"><button class="btn" data-action='["attemptCloseModal","consign-payment"]'>Cancel</button><button class="btn gold" data-action='["confirmConsignPayment"]'>Mark paid</button></div>
 </div></div>
 
-<div class="overlay" id="m-return" style="display:none;"><div class="modal" role="dialog" aria-modal="true">
+<div class="overlay" id="m-return" data-about-book style="display:none;"><div class="modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">↩️</span>
@@ -5050,7 +5052,7 @@
     <button type="button" class="btn tx modal-close-btn" data-action='["attemptCloseModal","return"]' aria-label="Close dialog" title="Close (Esc)">✕</button>
   </div>
   <div class="g2" style="margin-bottom:12px;"><div class="form-group"><label for="ret-qty">Qty returned</label><input id="ret-qty" type="number" inputmode="numeric" value="1" min="1"></div><div class="form-group"><label for="ret-date">Date</label><input id="ret-date" type="date"></div></div>
-  <div class="form-group"><label for="ret-cond">Condition</label><select id="ret-cond"><option>Good — return to stock</option><option>Damaged — write off</option></select></div>
+  <div class="form-group"><label for="ret-cond">Condition</label><select id="ret-cond" data-seg-wide><option>Good — return to stock</option><option>Damaged — write off</option></select></div>
   <div class="form-group" style="margin-top:12px;"><label for="ret-notes">Notes</label><input id="ret-notes" placeholder="e.g. reason for return"></div>
   <div class="field-note modal-preview" id="ret-preview" aria-live="polite"></div>
   <div class="modal-footer"><button class="btn" data-action='["attemptCloseModal","return"]'>Cancel</button><button class="btn gold" data-action='["confirmReturn"]'>Record return</button></div>
@@ -5058,7 +5060,7 @@
 
 
 <!-- EDIT ENTRY MODAL -->
-<div class="overlay" id="m-edit-entry" style="display:none;"><div class="modal edit-modal" role="dialog" aria-modal="true">
+<div class="overlay" id="m-edit-entry" data-about-book style="display:none;"><div class="modal edit-modal" role="dialog" aria-modal="true">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">✏️</span>
@@ -5974,7 +5976,7 @@
 </div></div>
 
 <!-- PAYMENT QR MODAL -->
-<div class="overlay" id="m-payment-qr" style="display:none;"><div class="modal" role="dialog" aria-modal="true" style="max-width:720px;">
+<div class="overlay" id="m-payment-qr" data-about-book style="display:none;"><div class="modal" role="dialog" aria-modal="true" style="max-width:720px;">
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">💳</span>
@@ -6559,7 +6561,7 @@
 </div>
 
 <!-- STOCK TRANSFER MODAL (Publisher to/from Author) -->
-<div class="overlay" id="m-stock-transfer" style="display:none;z-index:1200;">
+<div class="overlay" id="m-stock-transfer" data-about-book style="display:none;z-index:1200;">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:480px;">
     <div class="modal-title">
       <div class="modal-title-left">

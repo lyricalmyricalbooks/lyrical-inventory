@@ -3,6 +3,9 @@ import { installBackClose } from '../lib/back-close.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { attemptCloseModal, clearFieldError, configureModals, refreshUnsavedMarkers, topOpenModalId } from '../lib/modal.js';
+import { nameBookInPopup } from '../features/bento.js';
+import { refreshPhoneSegs } from '../features/phone-forms.js';
+import { activeBook } from '../core/store.js';
 import { populateAddStoreDirectory } from '../features/bookshops.js';
 import { shippingScreen } from '../features/shipping-door.js';
 
@@ -32,12 +35,14 @@ function followModals() {
 
   configureModals({
     onStackChange: () => backClose.sync(),
-    prepareOpen: (id) => {
+    prepareOpen: (id, el) => {
       const d = id === 'send-books' ? 'send-date' : id === 'record-sale' ? 'sale-date' : 'ret-date';
       if ($(d)) $(d).value = today();
       if (id === 'add-store') {
         populateAddStoreDirectory();
       }
+      if (el.hasAttribute('data-about-book')) nameBookInPopup(el, activeBook);
+      refreshPhoneSegs(el);
     },
   });
 }

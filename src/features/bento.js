@@ -1,7 +1,8 @@
 // The pictures inside the bento tiles: a stock ring, small bar charts, book
 // covers and line icons. Everything here only draws figures other screens have
 // already worked out; it never changes a record.
-import { BOOKS } from '../core/store.js';
+import { BOOKS, BOOK_LIST } from '../core/store.js';
+import { on } from '../lib/actions.js';
 import { localDayPlus } from '../lib/calendar-day.js';
 import { draw } from '../lib/draw.js';
 import { folioIconFor } from '../lib/folio-icons.js';
@@ -24,10 +25,62 @@ function barsHtml(values, labels, said) {
   return `<span class="bn-bars" role="img" aria-label="${escapeHtml(said)}">${values.map((v, i) => `<i${v ? '' : ' class="is-none"'} style="--h:${Math.round(v / top * 100)}%" title="${escapeHtml(labels[i])}: ${v} ${v === 1 ? 'copy' : 'copies'}"></i>`).join('')}</span>`;
 }
 
-/** A small printed cover in one of the four pastel inks, with the book's title. */
+/** A small printed cover with the book's title. A book in the catalogue is always in its own colour (bookTone),
+ *  whatever list it is in; `i` picks the colour of one that isn't. */
 function coverHtml(book, i = 0) {
+  const at = BOOK_LIST.findIndex(b => b === book || (book?.id ? b.id === book.id : b.title === book?.title));
+  if (at >= 0) i = at;
   return `<span class="bn-cover is-${COVER_TONES[Math.max(0, i) % COVER_TONES.length]}" aria-hidden="true"><b>${escapeHtml(book?.title || '')}</b><small>${escapeHtml(book?.author || '')}</small></span>`;
 }
+
+/** A book's own colour, the same on every page: where it stands in the catalogue. */
+function bookTone(id) {
+  return COVER_TONES[Math.max(0, BOOK_LIST.findIndex(b => b.id === id)) % COVER_TONES.length];
+}
+
+/** The cover of a book in the catalogue, in its own colour. '' when the book isn't there any more.
+ *  @param {string} id @param {'chip'|'small'|'mid'|'large'} size a chip and a small one carry no lettering */
+function bookCoverHtml(id, size = 'chip') {
+  const at = BOOK_LIST.findIndex(b => b.id === id);
+  return at < 0 ? '' : coverHtml(BOOK_LIST[at], at).replace('bn-cover ', `bn-cover is-${size} `);
+}
+
+/** Covers laid over each other, for a list of books: four at most. @param {string[]} ids */
+function coverStackHtml(ids) {
+  return `<span class="bn-cover-stack">${ids.slice(0, 4).map(id => bookCoverHtml(id)).join('')}</span>`;
+}
+
+/** Pick a book by its cover: buttons that set the dropdown `selectId` (features/phone-forms.js). Eight at most, the ones in
+ *  `first` before the others; with a longer catalogue the dropdown stays in view for the rest. */
+function bookPickHtml(selectId, chosen = '', first = []) {
+  const ids = [...new Set([chosen, ...first, ...BOOK_LIST.map(b => b.id)])].filter(id => BOOKS[id]).slice(0, 8);
+  return `<div class="bn-pick" role="group" aria-label="Pick the book">${ids.map(id =>
+    `<button type="button" aria-pressed="${id === chosen}" data-pick-book="${escapeHtml(id)}" ${on.click('pickBook', selectId, id)}>${bookCoverHtml(id, 'small')}<span>${escapeHtml(BOOKS[id].title)}</span></button>`).join('')}</div>`;
+}
+
+/** Whether every book fits on the buttons, so the dropdown has nothing to add. */
+const everyBookPicked = () => BOOK_LIST.length <= 8;
+
+/** The book a form is about: its cover, title, author and price, and how many are left.
+ *  @param {{ id: string, title?: string, author?: string }} book @param {{ sub?: string, stock?: number, low?: boolean }} [more] */
+function bookLineHtml(book, { sub = '', stock, low = false } = {}) {
+  return `${bookCoverHtml(book.id, 'mid')}<div class="bn-book-txt"><strong>${escapeHtml(book.title)}</strong><span>${escapeHtml([book.author, sub].filter(Boolean).join(' · '))}</span></div>${
+    stock == null ? '' : `<span class="bn-waiting${low ? '' : ' is-calm'}">${stock} on hand</span>`}`;
+}
+
+/** A pop-up that works on the chosen book shows its cover and title at the top, on a computer.
+ *  @param {HTMLElement} popup @param {string} id */
+function nameBookInPopup(popup, id) {
+  const head = popup.querySelector('.modal-title-left');
+  if (!head) return;
+  head.querySelectorAll(':scope > :is(.bn-cover, .modal-title-book)').forEach(n => n.remove());
+  const cover = bookCoverHtml(id, 'small');
+  head.classList.toggle('has-book', !!cover);
+  if (cover) head.insertAdjacentHTML('beforeend', `${cover}<span class="modal-title-book">${escapeHtml(BOOKS[id]?.title || '')}</span>`);
+}
+
+/** An icon square in the top corner of a figure's tile, on a computer. @param {string} icon @param {string} tone */
+const cornerIconHtml = (icon, tone) => `<span class="bn-tile-ic bn-corner is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 
 /** A person as a round initial, always the same colour for the same name. */
 function personHtml(name) {
@@ -56,10 +109,10 @@ function lastTwelveMonths() {
 }
 
 /**
- * Today: the last 30 days as bars, how much of the print runs is left, what the
+ * Today: the last 30 days as bars, how many copies of each book are left (the lowest first), what the
  * stores owe, and the catalogue's covers on the Sell tile.
  */
-function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks, totalsText }) {
+function renderTodayBento({ books, stock, stockOf, titles, owed, storesOwing, owingBooks, totalsText }) {
   const host = $('today-figures');
   if (!host) return;
   const days = Array.from({ length: 30 }, (_, i) => localDayPlus(i - 29));
@@ -77,7 +130,7 @@ function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks,
     };
   })();
   const printed = books.reduce((n, b) => n + (Number(BOOKS[b.id]?.maxPrint) || 0), 0);
-  const pct = printed ? stock / printed * 100 : 0;
+  const shelf = books.map(b => ({ id: b.id, left: Number(stockOf(b.id)) || 0, of: Number(BOOKS[b.id]?.maxPrint) || 0 })).sort((a, b) => a.left - b.left);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   // One book owed: straight to its stores. Several: the all-books list.
   const owedAttrs = owingBooks.length === 1 ? `data-action="nav.book" data-book="${escapeHtml(String(owingBooks[0]))}" data-go="consignment"`
@@ -91,16 +144,17 @@ function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks,
     </button>
     <button type="button" class="bn-tile bn-stock" data-action="nav.book" data-book="all">
       <span class="bn-label">Copies on hand</span>
-      ${ringHtml(pct, `${Math.round(pct)}% of every print run is still on hand`)}
-      <strong class="bn-mid">${stock}</strong><span class="bn-sub">of ${printed} printed, ${plural(titles, 'title', 'titles')}</span>
+      <span class="bn-count"><strong class="bn-mid">${stock}</strong><span class="bn-sub">of ${printed} printed, ${plural(titles, 'title', 'titles')}</span></span>
+      <span class="bn-shelf">${shelf.slice(0, 4).map(b => `<span title="${escapeHtml(BOOKS[b.id].title)}">${bookCoverHtml(b.id)}<span class="bn-shelf-name"><span>${escapeHtml(BOOKS[b.id].title)}</span><i class="is-${bookTone(b.id)}" style="--w:${b.of ? Math.min(100, b.left / b.of * 100).toFixed(1) : 0}%"></i></span><b>${b.left}</b></span>`).join('')}</span>
+      ${shelf.length > 4 ? `<span class="bn-sub">and ${shelf.length - 4} more</span>` : ''}
     </button>
     <button type="button" class="bn-tile bn-owe${storesOwing ? ' needs' : ''}" ${owedAttrs}>
       <span class="bn-tile-ic" aria-hidden="true">${moreIconHtml('consignment')}</span>
       <span class="bn-label">Stores owe you</span>
       <strong class="bn-mid">${escapeHtml(owed || 'Nothing')}</strong><span class="bn-sub">${storesOwing ? `From ${plural(storesOwing, 'store', 'stores')}` : 'Every store is settled'}</span>
     </button>`);
-  const shelf = $('today-covers');
-  if (shelf) draw(shelf, books.slice(0, 4).map((b, i) => coverHtml(BOOKS[b.id], i)).join(''));
+  const covers = $('today-covers');
+  if (covers) draw(covers, books.slice(0, 4).map(b => coverHtml(BOOKS[b.id], BOOK_LIST.indexOf(BOOKS[b.id]))).join(''));
 }
 
 /** Dashboard: the stock ring, the revenue tile's twelve months, and the book's cover. */
@@ -118,7 +172,10 @@ function renderDashBento({ id, book, state }) {
   const units = unitsByStep([{ id: book.id, hist: state.hist }], months.map(m => m.key), monthOf);
   put('#d-revenue-kpi', 'bn-bars-slot', `${barsHtml(units, months.map(m => m.name), 'Copies sold each month for the last twelve months')}<span class="bn-axis" aria-hidden="true"><span>${months[0].name}</span><span>Copies sold each month</span><span>${months[11].name}</span></span>`);
   const cover = $('bc-cover-dash');
-  if (cover) draw(cover, coverHtml(book, Math.max(0, Object.keys(BOOKS).indexOf(id))));
+  if (cover) draw(cover, bookCoverHtml(id, 'large'));
+  // The top of a book's page is in the book's own colour.
+  const top = $('book-context-dash');
+  if (top) top.dataset.tone = bookTone(id);
   // The extra figures are open on a wide screen, where there is room for them.
   const more = document.querySelector('#tab-dashboard .kpi-more');
   if (more && !more.dataset.placed) { more.dataset.placed = '1'; more.open = window.matchMedia('(min-width: 1024px)').matches; }
@@ -178,7 +235,7 @@ function storeBarHtml(st) {
   const sold = Math.max(0, Number(st.sold) || 0), left = Math.max(0, Number(st.outstanding) || 0);
   const each = Math.max(1, Math.ceil((sold + left) / 28));
   const spines = (n, cls, from) => Array.from({ length: n ? Math.max(1, Math.round(n / each)) : 0 }, (_, i) =>
-    `<i class="${cls}${cls === 'is-shelf' ? ` is-${COVER_TONES[(from + i * 3) % COVER_TONES.length]}` : ''}" style="--h:${SPINES[(from + i * 7) % SPINES.length]}%"></i>`).join('');
+    `<i class="is-${COVER_TONES[(from + i * 3) % COVER_TONES.length]} ${cls}" style="--h:${SPINES[(from + i * 7) % SPINES.length]}%"></i>`).join('');
   const from = String(st.name || '').length;
   const pct = Math.round(sold / sent * 100);
   return `<div class="store-bar store-shelf"><span class="store-shelf-books${left + sold ? '' : ' is-bare'}" role="img" aria-label="${left} still on the shelf, ${sold} sold, out of ${sent} sent">${spines(left, 'is-shelf', from)}${spines(sold, 'is-sold', from + left)}</span><span class="store-shelf-said"><b>${pct}% sold</b><span>${left ? `${left} still on the shelf` : sold ? 'Nothing left on the shelf' : 'All sent back'}</span></span></div>`;
@@ -193,8 +250,15 @@ const COST_ICONS = [
   [/design|edit|art|illustrat|photo/i, 'pencil', 'lilac'], [/office|suppl|equipment/i, 'folder', 'mint'],
 ];
 
+const costLook = (/** @type {string} */ category) => COST_ICONS.find(([re]) => re.test(String(category || ''))) || [null, 'receipt-doc', 'plain'];
+
+/** What a cost was for, in words on that kind's colour. */
+function costTagHtml(category) {
+  return `<span class="pile-chip is-${costLook(category)[2]}">${escapeHtml(category || 'Other')}</span>`;
+}
+
 function costIconHtml(category) {
-  const [, icon, tone] = COST_ICONS.find(([re]) => re.test(String(category || ''))) || [null, 'receipt-doc', 'plain'];
+  const [, icon, tone] = costLook(category);
   return `<span class="bn-cost is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 }
 
@@ -254,6 +318,13 @@ function moveHtml(tiles) {
 }
 
 export {
+  costTagHtml,
+  bookCoverHtml,
+  bookLineHtml,
+  bookPickHtml,
+  bookTone,
+  coverStackHtml,
+  everyBookPicked,
   moveHtml,
   personHtml,
   dayLeafHtml,
@@ -267,6 +338,7 @@ export {
   costIconHtml,
   statTilesHtml,
   renderExpenseTiles,
+  nameBookInPopup, cornerIconHtml,
   renderCustomerTiles,
   showOnlyTodo,
 };

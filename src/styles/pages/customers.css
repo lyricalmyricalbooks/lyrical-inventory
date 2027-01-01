@@ -117,7 +117,23 @@
   .cust-fold { display: inline-block }
   .cust-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 }
-.pending-card .pile-chip { border: 0; padding: 0; background: none; font: inherit; --on: inherit }
+@media (min-width: 769px) {
+  .pending-card-actions .btn.gold { background: var(--on); color: var(--os-ink) }
+  .pending-card-actions .btn.gold:hover { background: var(--os-hover) }
+  .pending-card .pile-chip { border: 0; padding: 2px 10px; border-radius: var(--os-r-pill); color: var(--os-ink); font: inherit }
+  .pile-chip.is-mint { background: var(--os-mint) }
+  .pile-chip.is-apricot { background: var(--os-apricot) }
+  .pile-chip.is-sky { background: var(--os-sky) }
+  .pile-chip.is-lilac { background: var(--os-lilac) }
+  .cust-again { display: inline-block; white-space: nowrap; margin-left: 4px; padding: 3px 10px; border-radius: var(--os-r-pill); background: var(--os-mint); font: 600 12.5px/1.4 var(--os-font) }
+  .cust-action-btn.is-quiet { background: none; color: var(--os-second) }
+  .cust-action-btn.is-quiet:hover { background: var(--os-hover); color: var(--os-ink) }
+}
+@media (max-width: 768px) {
+  .pending-card .pile-chip { border: 0; padding: 0; background: none; font: inherit; --on: inherit }
+  .cust-again, .cust-tbl .bn-cover-stack { display: none }
+}
+.cust-tbl .bn-titled > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 #ml-autoadd { border-radius: var(--os-r-badge) }
 #tab-customers .empty-state { min-height: 0 }
 @media (min-width: 1024px) {
@@ -184,7 +200,11 @@
   #cust-body > tr.phone-record { grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 2px; padding: 14px 16px }
 }
 @media (min-width: 769px) {
-  #tab-customers table.cust-tbl tr { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr) 54px 46px 92px 96px 190px; column-gap: 16px; align-items: center; padding: 14px 20px 14px 24px; display: grid }
+  #tab-customers table.cust-tbl tr { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) 54px 46px 92px 96px 214px; column-gap: 16px; align-items: center; padding: 14px 20px 14px 24px; display: grid }
+}
+/* A narrower list: the two buttons stand on each other, so names, addresses and titles get the room. */
+@container cust-table (min-width: 620px) and (max-width: 1060px) {
+  #tab-customers table.cust-tbl tr { grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) 50px 40px 84px 92px 122px; column-gap: 12px }
 }
 @media (max-width: 768px) {
   #campaign-wizard-card > div:last-child > div { display: grid !important }

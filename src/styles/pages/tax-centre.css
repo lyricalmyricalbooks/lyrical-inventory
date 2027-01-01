@@ -541,6 +541,17 @@
 .tc-receipt-tile .tc-tile-label { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 15px/1.35 var(--os-font) }
 .tc-receipt-tile .tc-tile-hint { font: 400 13px/1.4 var(--os-font) }
 .tc-receipt-tile .tc-tile-icon { line-height: 1; flex-shrink: 0; place-items: center; display: grid; width: 40px; height: 40px; border-radius: var(--os-r-field); background: color-mix(in srgb, var(--os-ink) 9%, transparent) }
+.tc-tile-go { display: none }
+@media (min-width: 769px) {
+  .tc-receipt-tile .tc-tile-icon.is-mint { background: var(--os-mint) }
+  .tc-receipt-tile .tc-tile-icon.is-sky { background: var(--os-sky) }
+  .tc-receipt-tile .tc-tile-icon.is-lilac { background: var(--os-lilac) }
+  .tc-receipt-tile.is-warning:not(.is-selected-filter) { background: var(--os-apricot) }
+  .tc-receipt-tile.is-warning .tc-tile-icon { background: var(--os-tile) }
+  .tc-receipt-tile.is-warning { grid-column: span 2; gap: 16px; align-items: center }
+  .tc-receipt-tile.is-warning .tc-tile-num { font-size: 40px }
+  .tc-receipt-tile .tc-tile-go { display: grid; align-items: center; flex: none; min-height: 40px; padding: 0 18px; border-radius: var(--os-r-pill); background: var(--os-ink); color: var(--os-on-ink); font: var(--os-button) }
+}
 .tcc-expense-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; cursor: pointer; flex: none; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 0; border-top: 1px solid var(--os-hair); background: none; --on: inherit }
 .tcc-row-desc { color: var(--os-ink); overflow: hidden; text-overflow: ellipsis; font: 600 15px/1.4 var(--os-font); white-space: normal }
 .tcc-row-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 0; font: 400 13px/1.4 var(--os-font); color: var(--os-second) }

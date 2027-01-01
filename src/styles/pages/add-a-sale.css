@@ -9,7 +9,10 @@
   .phone-mode-opt { cursor: pointer }
   :is(.phone-mode-opt, .phone-seg-opt) { touch-action: manipulation }
 }
-.order-preview:has(.pill.red) .order-preview-after { color: var(--os-text-bad); font-weight: 700 }
+.order-preview:has(.pill.red) .order-preview-after { font-weight: 700 }
+@media (max-width: 768px) {
+  .order-preview:has(.pill.red) .order-preview-after { color: var(--os-text-bad) }
+}
 @media (max-width: 768px) {
   #tab-manual .price-inline > * { min-width: 0; width: 100% }
   #tab-manual .order-preview-figures { flex-direction: column; align-items: stretch }
@@ -17,6 +20,7 @@
 }
 @media (min-width: 769px) {
   #tab-manual .order-grid { grid-template-columns: .65fr 1.6fr }
+  #tab-manual #man-sale-sect .g2 { grid-template-columns: minmax(0, 1fr); gap: 18px }
   #tab-manual .manual-more { margin-top: 14px }
 }
 @media (max-width: 768px) {
@@ -72,11 +76,16 @@
 #tab-manual .req-badge { min-height: 0; padding: 2px 8px }
 #tab-manual .order-preview * { text-align: left; justify-items: start }
 #tab-manual .order-preview-status { margin: 0; padding: 0; border: 0; justify-content: flex-start; width: auto }
-#tab-manual .order-preview { align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 20px 22px; border: 0; border-radius: var(--os-r-tile); background: var(--os-inset); text-align: left; justify-items: start; display: flex; flex-direction: row; gap: 14px 24px; --on: var(--os-tile) }
+#tab-manual .order-preview { align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 20px 22px; border: 0; border-radius: var(--os-r-tile); background: var(--os-inset); text-align: left; justify-items: start; display: flex; flex-direction: row; gap: 14px 24px }
 #tab-manual .order-preview-figures { flex-wrap: wrap; justify-content: flex-start; margin: 0; display: flex; gap: 12px 36px }
 #tab-manual .order-preview-cell { gap: 4px; display: grid }
 #tab-manual .order-preview :is(.order-preview-label, .order-preview-value, .order-preview-arrow, .order-preview-lbl) { color: var(--os-ink) }
 #tab-manual .order-preview .order-preview-value { font: 700 24px/1.15 var(--os-font); letter-spacing: -.03em }
+@media (min-width: 769px) {
+  #tab-manual .order-preview { background: var(--os-rail) }
+  #tab-manual .order-preview :is(.order-preview-label, .order-preview-value, .order-preview-arrow, .hint-text) { color: var(--os-rail-ink) }
+  #tab-manual .order-preview .order-preview-value { font-size: 30px }
+}
 #tab-manual .order-preview .order-preview-label { font: 500 13px/1.3 var(--os-font) }
 #tab-manual .order-preview .order-preview-value * { font: inherit }
 @media (min-width: 769px) {

@@ -471,7 +471,8 @@
   .sp-need .sp-need-top { align-items: center; gap: 12px }
   .sp-need .sp-meta { margin-top: 4px }
   .sp-need:not(:has(.sp-fields)) { align-items: center; justify-content: space-between; gap: 20px; display: flex; flex-direction: row }
-  .sp-need .sp-fields { display: grid; grid-template-columns: minmax(0, 2.6fr) 64px minmax(80px, 1fr) minmax(70px, .8fr) minmax(64px, .7fr); gap: 10px }
+  .sp-need .sp-fields { display: grid; grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 14px 10px }
+  .sp-need .sp-f-book { grid-column: 1 / -1 }
   .sp-need .sp-field { min-width: 0; width: auto }
   .sp-need-actions .sp-secondary { background: var(--os-inset); --on: var(--os-tile) }
 }

@@ -6,7 +6,7 @@ import { $ } from '../lib/dom.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmtD } from '../lib/money.js';
-import { personHtml, renderCustomerTiles } from './bento.js';
+import { coverStackHtml, personHtml, renderCustomerTiles } from './bento.js';
 import { _custSpendStr, buildCustomerList } from './customers-buyers.js';
 import {
   _custActiveFilters, _custApplyFilter, _custSyncBookFilterOptions, _renderCustFilterBar, _renderCustFilterToggle,
@@ -143,14 +143,14 @@ export function renderCustomersAudience() {
         ? ''
         : (onList
           ? `<button class="btn sm cust-action-btn" disabled title="Already on your newsletter list" style="opacity:.55;">✓ On list</button>`
-          : `<button class="btn sm gold cust-action-btn" ${on.click('addBuyerToMailingList', String(encodeURIComponent(r.email)))} title="Add to your newsletter list">＋ List</button>`);
-      const supBtn = `<button class="btn sm cust-action-btn" ${on.click('toggleCustomerSuppress', String(encodeURIComponent(r.email)))} title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
+          : `<button class="btn sm cust-action-btn" ${on.click('addBuyerToMailingList', String(encodeURIComponent(r.email)))} title="Add to your newsletter list">＋ Newsletter</button>`);
+      const supBtn = `<button class="btn sm cust-action-btn is-quiet" ${on.click('toggleCustomerSuppress', String(encodeURIComponent(r.email)))} title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
-        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--os-muted);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
+        <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--os-muted);/* faint-ok: em-dash placeholder */">—</span>'}${r.orders > 1 ? ' <span class="cust-again">Came back</span>' : ''}</span></span></td>
         <td>${emailCell}</td>
         <td class="r">${r.orders}</td>
         <td class="r">${r.units || '—'}</td>
-        <td class="text-cell"><span>${escapeHtml(Array.from(r.books).join(', ')) || '—'}</span></td>
+        <td class="text-cell"><span class="bn-titled">${coverStackHtml([...r.bookIds])}<span>${escapeHtml(Array.from(r.books).join(', ')) || '—'}</span></span></td>
         <td class="r money-cell">${_custSpendStr(r.spend) || '—'}</td>
         <td class="date-cell">${r.last ? fmtD(r.last) : '—'}</td>
         <td>${Array.from(r.sources).map(s => `<span class="pill gray" style="font-size:12.5px;">${escapeHtml(s)}</span>`).join(' ')}</td>

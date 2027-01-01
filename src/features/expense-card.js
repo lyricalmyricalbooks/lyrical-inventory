@@ -1,5 +1,6 @@
 // The book page's card of expenses an author is waiting to be paid back.
 import { changeBook } from '../actions/change-book.js';
+import { costTagHtml } from './bento.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import { exposeToPage, on, registerActions } from '../lib/actions.js';
@@ -59,7 +60,7 @@ export function renderPendingExpenses() {
           <span class="pill amber">⏳ Awaiting payment</span>
           <span class="pending-card-num">${fmt(e.amount, cur)}</span>
         </div>
-        <div class="pending-card-meta"><span class="pending-card-when">${fmtD(e.date)}</span><span class="pending-card-sep" aria-hidden="true"> · </span><span class="pile-chip">${escapeHtml(e.cat)}</span><span class="pending-card-sep" aria-hidden="true"> · </span><strong class="pending-card-desc">${escapeHtml(e.desc)}</strong></div>
+        <div class="pending-card-meta"><span class="pending-card-when">${fmtD(e.date)}</span><span class="pending-card-sep" aria-hidden="true"> · </span>${costTagHtml(e.cat)}<span class="pending-card-sep" aria-hidden="true"> · </span><strong class="pending-card-desc">${escapeHtml(e.desc)}</strong></div>
         <div class="pending-card-note">${escapeHtml(e.ref) || ''}</div>
       </div>
       <div class="pending-card-actions">

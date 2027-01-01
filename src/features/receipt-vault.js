@@ -91,10 +91,30 @@ function _tcRenderReceiptStorage() {
   const isSelected = (type) => _tcLedgerSpecialFilter === type ? ' is-selected-filter' : '';
 
   // Stat grid tiles
+  // What is missing comes first on a computer: it is the only tile that asks for anything.
+  const wide = window.matchMedia?.('(min-width: 769px)').matches !== false;
+  /** @type {string[]} */
   const tiles = [];
+  /** @type {string[]} */
+  const missing = [];
+  if (s.withoutReceipts) {
+    missing.push(`
+      <div class="tc-receipt-tile is-warning${isSelected('missing')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'missing')} data-keys title="Click to filter ledger to expenses missing receipts">
+        <div class="tc-tile-icon">⚠️</div>
+        <div class="tc-tile-body">
+          <div class="tc-tile-num">${s.withoutReceipts.toLocaleString()}</div>
+          <div class="tc-tile-label">Missing receipt</div>
+          <div class="tc-tile-hint">Add them before you file your taxes</div>
+        </div>
+        <span class="tc-tile-go" aria-hidden="true">See which ones</span>
+      </div>
+    `);
+  }
+  if (wide) tiles.push(...missing);
+
   tiles.push(`
     <div class="tc-receipt-tile${isSelected('local')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'local')} data-keys title="Click to filter ledger to expenses stored in your local folder">
-      <div class="tc-tile-icon">📁</div>
+      <div class="tc-tile-icon is-mint">📁</div>
       <div class="tc-tile-body">
         <div class="tc-tile-num">${s.localFiles}</div>
         <div class="tc-tile-label">In your folder</div>
@@ -105,7 +125,7 @@ function _tcRenderReceiptStorage() {
 
   tiles.push(`
     <div class="tc-receipt-tile ${s.cloudFiles ? 'is-active' : ''}${isSelected('cloud')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'cloud')} data-keys title="Click to filter ledger to expenses saved in cloud backup">
-      <div class="tc-tile-icon">☁️</div>
+      <div class="tc-tile-icon is-sky">☁️</div>
       <div class="tc-tile-body">
         <div class="tc-tile-num">${s.cloudFiles}</div>
         <div class="tc-tile-label">Backed up online</div>
@@ -117,24 +137,11 @@ function _tcRenderReceiptStorage() {
   if (s.linkedFiles) {
     tiles.push(`
       <div class="tc-receipt-tile${isSelected('linked')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'linked')} data-keys title="Click to filter ledger to expenses with external receipt links">
-        <div class="tc-tile-icon">🔗</div>
+        <div class="tc-tile-icon is-lilac">🔗</div>
         <div class="tc-tile-body">
           <div class="tc-tile-num">${s.linkedFiles}</div>
           <div class="tc-tile-label">Web links</div>
         <div class="tc-tile-hint">Receipts saved as a link to another website</div>
-        </div>
-      </div>
-    `);
-  }
-
-  if (s.withoutReceipts) {
-    tiles.push(`
-      <div class="tc-receipt-tile is-warning${isSelected('missing')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'missing')} data-keys title="Click to filter ledger to expenses missing receipts">
-        <div class="tc-tile-icon">⚠️</div>
-        <div class="tc-tile-body">
-          <div class="tc-tile-num">${s.withoutReceipts}</div>
-          <div class="tc-tile-label">Missing receipt</div>
-        <div class="tc-tile-hint">Add them before you file your taxes</div>
         </div>
       </div>
     `);
@@ -152,6 +159,7 @@ function _tcRenderReceiptStorage() {
       </div>
     `);
   }
+  if (!wide) tiles.push(...missing);
 
   // Actionable advisory alerts (dismissible)
   const notices = [];

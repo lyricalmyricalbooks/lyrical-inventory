@@ -47,6 +47,15 @@ a.todo-fix { text-decoration: none }
   .todo-kind .todo-dismiss { grid-column: 2; grid-row: 1; margin: -10px -12px 0 0; position: static }
 }
 .todo-kind .todo-row::before, .todo-kind .todo-row :is(.todo-ico, .todo-label) { display: none }
+.todo-row > .bn-cover { display: none }
+@media (min-width: 769px) {
+  .todo-row > .bn-cover { display: flex }
+  .todo-kind .todo-row.has-cover { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px }
+  .todo-kind .todo-row.has-cover > .todo-copy { flex-basis: 170px }
+  .todo-tile.is-stock > .bn-tile-ic { background: var(--os-mint) }
+  .todo-tile:is(.is-orders, .is-website, .is-setup) > .bn-tile-ic { background: var(--os-sky) }
+  .todo-tile.is-catalogue > .bn-tile-ic { background: var(--os-lilac) }
+}
 .todo-kind .todo-row + .todo-row { border-top: 1px solid var(--os-hair) }
 @media (max-width: 768px) {
   .todo-kind .todo-row-actions .btn { grid-column: 1 / -1; justify-self: start; width: auto }

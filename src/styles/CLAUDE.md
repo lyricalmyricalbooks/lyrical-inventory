@@ -21,7 +21,10 @@ The owner asked for one Colophon bento style in place of about 30 stacked sheets
 ## The look: Colophon bento
 
 - Warm paper page, white tiles with large corners, no lines or shadows, Archivo throughout. DM Mono is for printed invoices only.
-- **Colour only when something needs the owner.** Tiles are white. Apricot means late, low or waiting. Small icon squares are the one place the pastels decorate.
+- **Colour comes from the book, or means something is waiting.** Tiles are white. Apricot is late, low, owed or waiting. Small icon squares carry the other pastels. Charts take the `--viz-*` tokens (`base.css`).
+- **A book is shown by its cover** wherever it is named (`bookCoverHtml`, `coverStackHtml`, `bookLineHtml` in `bento.js`), always in its own colour (`bookTone`). A pop-up about the chosen book says so with `data-about-book`.
+- **A choice of a few is buttons, not a dropdown,** on a computer: `data-seg-wide` on the `<select>` (`features/phone-forms.js`), `bookPickHtml` for a book, `.bn-step` for a count.
+- Say how much is waiting beside the thing that opens it (`.bn-waiting`).
 - One black button on a screen or a card, and it is the next step ("Ask for CA$28.80", "Buy the label"). Others are grey, rare ones go under More. No arrows on buttons.
 - Page name and one line under it sit in the top bar (`src/features/page-head.js`, words from the page's `data-page-line`).
 - Warnings fold into one line at the top (`src/features/needs-you.js`).

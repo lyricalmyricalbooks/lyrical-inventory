@@ -6,6 +6,7 @@ import { bareIsbn } from '../lib/app-search.js';
 import { $ } from '../lib/dom.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
+import { bookCoverHtml } from './bento.js';
 import { posOversellSummary, posStockView } from '../lib/pos-stock.js';
 import { buildPOSCartRows, posBaseUnit, posOnHandFor, posRenderOversellNote, posStockLines } from './pos-cart.js';
 import { renderFairMode } from './pos-fair.js';
@@ -108,15 +109,17 @@ function posBookCardHtml(book) {
            <button class="btn sm danger-btn pos-card-btn pos-card-btn-danger" ${on.click('removePosBook', String(book.id))} title="Remove POS-only book" aria-label="Remove POS-only book">✕</button>
          </div>`
     : '';
-  const isActiveClass = qty > 0 ? ' is-active' : '';
+  const isActiveClass = `${qty > 0 ? ' is-active' : ''}${stockView.pill === 'red' ? ' is-out' : ''}`;
   return `
       <div class="card pos-card${isActiveClass}" style="display:flex; flex-direction:column; justify-content:space-between; padding:1.2rem;${posOnly ? 'border:1.5px solid var(--os-line);' : ''}">
         <div>
           ${badge}
-          <div class="pos-card-title">${escapeHtml(book.title)}</div>
-          <div class="pos-card-sub">${priceLabel}</div>
-          ${stockPill}
-          ${soldNote}
+          <div class="pos-card-top">${bookCoverHtml(book.id, 'mid')}<div>
+            <div class="pos-card-title">${escapeHtml(book.title)}</div>
+            <div class="pos-card-sub">${priceLabel}</div>
+            ${stockPill}
+            ${soldNote}
+          </div></div>
         </div>
         <div>
           <div class="pos-qty-wrapper">
