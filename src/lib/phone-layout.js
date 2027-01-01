@@ -33,7 +33,6 @@ const RECORDS = {
   'sheets-log-body': { lead: 0, summary: [1, 4] },
   // Payments: reconciled list. Customer leads; Date, Amount, Status and Undo
   // stay visible on the card, so the Undo button never scrolls off-screen.
-  'recon-matched-body': { lead: 2, summary: [0, 1, 3, 4] },
   'system-backup-list': { lead: 0, summary: [1, 2, 3] },
   // Pop-up windows sit outside the page panels but get the same record cards.
   'tc-trip-detail-body': { lead: 1, summary: [0, 5, 6] },
@@ -151,6 +150,7 @@ function enhanceSections(nav) {
       // A leading emoji is decoration the phone hides; the option is the words.
       const words = button.cloneNode(true);
       words.querySelectorAll('.lead-emoji').forEach(el => el.remove());
+      words.querySelectorAll('[class*="badge"]').forEach(el => { el.textContent = el.style.display === 'none' || !el.textContent.trim() ? '' : ` (${el.textContent.trim()})`; });
       const option = new Option(words.textContent.trim(), String(index));
       option.disabled = button.disabled || button.hidden || button.style.display === 'none';
       option.selected = button.classList.contains('active') || button.getAttribute('aria-selected') === 'true';

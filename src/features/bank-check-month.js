@@ -6,7 +6,7 @@ import { accountsHeld, monthsHeld } from '../lib/bank-combine.js';
 import { renderDepositsView } from '../lib/bank-enterprise-view.js';
 import { bankCopies } from '../lib/bank-ledger.js';
 import {
-  calm, monthSteps, renderChoice, renderGlance, renderReceipts, renderStatements, renderStripeAsk, renderSure,
+  calm, renderChoice, renderGlance, renderReceipts, renderStatements, renderStripeAsk, renderSure,
   renderTellPreview, renderYes,
 } from '../lib/bank-month-view.js';
 import { firstStep, firstTaxMonth, monthsOfLines, monthTitle, monthToOpen, planMonth, stepCount } from '../lib/bank-month.js';
@@ -69,8 +69,9 @@ export function verdicts() {
   return bank.judged;
 }
 
-const didNow = () => whatWasDone({ charges: withEveryDate(sorted), answers: bank.data.answers, depositAnswers: bank.data.depositAnswers, depositLinks: bank.data.depositLinks });
-const doneByItself = () => (Object.values(bank.data.auto).some(a => a?.done) ? doneForYou(bank.data.auto, didNow(), bank.data.lines) : []);
+/** What stands for each line now, in short codes. */
+export const didNow = () => whatWasDone({ charges: withEveryDate(sorted), answers: bank.data.answers, depositAnswers: bank.data.depositAnswers, depositLinks: bank.data.depositLinks });
+export const doneByItself = () => (Object.values(bank.data.auto).some(a => a?.done) ? doneForYou(bank.data.auto, didNow(), bank.data.lines) : []);
 
 /** Notes what it would have done, before the owner answers, so the two weeks can be scored. */
 export function noteTrial(ids) {
@@ -103,7 +104,7 @@ export function renderMonthView(view, { charges, deposits, reconMap }) {
   else body = renderStatements(view, monthNeeds(view) === 'balance' ? bank.typing : null);
   const stuck = bank.stripeProblem === 'permission' && deposits.all.some(r => r.proc?.processor === 'stripe' && !r.ans);
   const choice = mode === 'choose' ? renderChoice(trialResult(bank.data.auto, didNow())) : '';
-  return `${monthSteps(view, active, currency, mode)}${choice}${body}${stuck ? renderStripeAsk() : ''}`;
+  return `${choice}${body}${stuck ? renderStripeAsk() : ''}`;
 }
 
 /** The questions with the shop's name said properly. */

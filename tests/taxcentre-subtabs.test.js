@@ -22,12 +22,10 @@ describe('Tax Centre, Receipts & Stripe Sub-Navigation Layout', () => {
     expect(html).toContain(`data-action='["switchReceiptsSubTab","email-import"]'`);
   });
 
-  it('defines the Stripe page subtab buttons (Payments to reconcile, Stripe fees) in index.html', () => {
+  it('keeps the payments and the fees on the Stripe page, and a way from one to the other in index.html', () => {
     expect(html).toContain('id="tab-reconcile"');
-    expect(html).toContain('id="btn-stripetab-payments"');
-    expect(html).toContain('id="btn-stripetab-fees"');
+    expect(html).toContain('id="stripe-kept"');
     expect(html).toContain(`data-action='["switchStripeSubTab","payments"]'`);
-    expect(html).toContain(`data-action='["switchStripeSubTab","fees"]'`);
   });
 
   it('defines the section container elements in index.html', () => {

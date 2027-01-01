@@ -237,8 +237,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-event
   .pub-shell { padding-left: 72px }
 }
 }
-@media (min-width: 769px) {
-}
 .sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: auto 44px }
 td.r { font-feature-settings: "tnum" 1, "cv05" 1; font-variant-numeric: tabular-nums }
 .tbl td { padding: 11px 16px; border-bottom: 1px solid var(--os-hair); color: var(--os-ink); vertical-align: middle }
@@ -296,13 +294,10 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .dz-remove:hover { background: var(--os-red); color: var(--os-text-bad) }
 .scan-read-head .card-x { margin: 0 calc(-1 * 12px) 0 auto }
 .email-import-workspace .modal-tabs { width: 100% }
-.email-import-workspace .modal-tab-btn { flex: 1; flex-direction: column }
 @media (max-width: 768px) {
   .email-import-workspace .modal-tabs { scroll-snap-type: x proximity }
-  .email-import-workspace .modal-tab-btn { flex: 0 0 auto; scroll-snap-align: start }
 }
 .segmented-control .modal-tab-btn { display: inline-flex }
-.tc-receipt-alert.is-warn { background: oklch(0.78 0.18 75 / 0.12); border: 1px solid oklch(0.78 0.18 75 / 0.4) }
 .log-line.ok { color: var(--os-text-good) }
 .log-status.ok { background: var(--os-dot-good) }
 .sheets-last-sync.is-warn { color: var(--os-text-warn); font-weight: 600 }
@@ -459,8 +454,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
   .finder-draft > summary > .pill { grid-row: 2; grid-column: 1 }
 }
 .metric-banner-table thead th.r { text-align: right }
-.erd-table td.r > div { flex-wrap: nowrap }
-.erd-table td.r select { width: auto; flex: 0 0 auto }
 @media (max-width: 768px) {
   :is(.tab-panel, .modal) .phone-records tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between }
   :where(.tab-panel, .modal) label > input[type=checkbox]:not(:is(.tc-toggle-wrap, .email-card-check, .email-select-all) *) { position: relative; margin: 0; cursor: pointer }
@@ -518,7 +511,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 :where(.tbl-wrap.sys-sticky-head) .tbl thead th { position: sticky; top: 0px; z-index: 10 }
 .tbl tbody tr:hover .edit-btn { opacity: 1 }
 :where(.tbl tbody tr:hover) .edit-btn { background: var(--os-inset); border-color: var(--os-hair); color: var(--os-second) }
-.erd-table td.r input[type="number"] { flex: 1 1 auto; min-width: 0 }
 :where(.all-consignment-table .tbl tbody tr:nth-child(even)) { background: var(--os-hover) }
 :where(.all-consignment-table .tbl tbody tr:hover) { background: var(--os-inset) }
 @media (max-width: 768px) {
@@ -669,7 +661,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .bn-pick > button[aria-pressed="true"] { border-color: var(--os-ink); background: var(--os-tile) }
 @media (max-width: 768px) {
   .bn-pick, #man-book { display: none }
-  #tab-reconcile .bn-cover.is-small { display: none }
 }
 .todo-tile strong { justify-self: end; font: 700 30px/1 var(--os-font); letter-spacing: -.035em }
 .todo-tile small { white-space: nowrap; font: 600 12.5px/1.3 var(--os-font); padding: 4px 9px; border-radius: var(--os-r-pill); background: var(--on) }
@@ -1071,8 +1062,6 @@ table thead, table thead tr { background: transparent; border-bottom: 1px solid 
 .todo-group { margin: 0 0 26px; padding: 0; background: transparent; --on: inherit }
 .todo-group-title { margin: 0 0 12px }
 :where(.modal) { width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 28px }
-@media (min-width: 1024px) {
-}
 @media (max-width: 768px) {
   .modal { overflow: auto; margin: 0; padding: 22px 18px }
 }
@@ -1130,7 +1119,6 @@ div:has(> .pending-card) { display: grid; grid-template-columns: minmax(0, 1fr);
 @media (min-width: 1024px) {
   #d-pending-expenses-list .pending-card .pill.amber, #d-pending-expenses-list .pending-card ~ .pending-card .btn.outline { display: none }
 }
-.tc-receipt-tile .tc-tile-icon .ic { width: 19px; height: 19px }
 .rf:has(> .finder-gate.is-start):not(:has(> .finder-gate[hidden])) .finder-list > .empty-state { display: none }
 #settings-sec-catalog .sec-head { margin-bottom: 18px }
 #settings-sec-catalog .section-subcopy { font: 400 14px/1.5 var(--os-font) }
@@ -1196,13 +1184,9 @@ html:has(.overlay[style*="flex"]) { background: color-mix(in srgb, var(--os-grou
   .hist-ledger .chip-status { font-size: 12.5px !important }
 }
 .cm-note.is-danger { background: var(--os-red) }
-.email-import-tabs .modal-tab-btn { position: relative; display: grid; place-content: center start; justify-items: start; gap: 2px; min-height: 74px; padding: 14px 16px 14px 70px; border-radius: var(--os-r-small); text-align: left; white-space: normal }
-.email-import-tabs .modal-tab-btn:not(.active) { background: var(--os-tile) }
-.email-tab-sub { font: 400 13px/1.4 var(--os-font); opacity: .75 }
 .mock-sheets-grid .r { font-variant-numeric: tabular-nums; text-align: right }
 @media (max-width: 768px) {
   .iv-footer-actions .lead-emoji, .exp-ledger .date-cell::before { display: none }
-  .email-import-tabs .modal-tab-btn { min-height: 60px; padding: 10px 12px 10px 56px }
 }
 @media (min-width: 769px) {
   :where(:is(#tab-expenses, #tab-customers, #tab-history) .tbl) :is(th, td):first-child { padding-left: 20px !important }

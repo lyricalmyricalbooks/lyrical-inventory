@@ -23,6 +23,9 @@ export const INVENTORY_VALUATION_WINDOW_NAMES = [
   'openInventoryValuationModal', 'printInventoryValuationReport',
 ];
 
+// The Money page (features/money-page.js).
+export const MONEY_WINDOW_NAMES = ['moneyPress', 'renderMoney'];
+
 export const SHEETS_TAB_WINDOW_NAMES = [
   'clearSimulatedSheet', 'renderMockSpreadsheet', 'selectSimSheetTab', 'simulatePostToSheets', 'updateSheetsTabUI',
 ];
@@ -81,7 +84,7 @@ export const TAX_CENTRE_WINDOW_NAMES = [
   'tcShowRecurringCharges', 'tcMoveRecurringDay', 'tcKeepRecurringDay', 'tcOpenSubscriptionsFromAlert',
   'tcReviewSubscriptionDoubles', 'tcCloseSubscriptionDoublesNote', 'setTcLedgerPage', 'dismissReceiptNotice',
   'resetDismissedReceiptNotices', 'switchTaxCenterSubTab', 'switchReceiptsSubTab', 'receiptsSubNavKeydown',
-  'renderReceiptsPage', 'tcSubNavKeydown', 'tcFilterLedgerByReceiptStorage', 'openTaxSeasonPreflightModal',
+  'renderReceiptsPage', 'tcSubNavKeydown', 'tcFilterLedgerByReceiptStorage', 'findReceiptsInEmail', 'showEveryMissingReceipt', 'openTaxSeasonPreflightModal',
   'tcJumpToFixPreflightIssues', 'executeFullTaxSeasonExport', 'tcSetVaultView', 'tcGallerySearchInput',
   'tcGalleryFilterChange', '_tcRenderReceiptGallery', 'setTcGalleryPage', 'openReceiptLightbox', 'tcLightboxZoom',
   'tcLightboxRotate', 'tcLightboxReset', 'tcLightboxNav', 'tcExpenseRowDragOver', 'tcExpenseRowDragLeave', 'tcExpenseRowDrop',

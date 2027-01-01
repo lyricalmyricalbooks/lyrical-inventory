@@ -10,7 +10,7 @@ import { qrToSvg } from '../../lib/qrcode.js';
 import { recordInvoicePayment } from '../../actions/invoice-paid.js';
 import { effectivePaymentLink, invoicePaymentTarget, invoiceShownPayLink } from '../../features/invoices.js';
 import { S, box, btn, choose, coverOf, dots, esc, item, list, many, money, note, pageTop, row, sec, sheet, shortDate, sums, typed } from './kit.js';
-import { codeOn, invoices } from './money.js';
+import { codeOn, invoices } from '../../features/money-sums.js';
 
 /** @param {string} id */
 export const invoiceOf = (id) => invoices().find((r) => String(r.inv.id) === id) || null;

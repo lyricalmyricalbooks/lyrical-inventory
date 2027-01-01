@@ -10,9 +10,11 @@ import { BOOK_LIST } from '../core/store.js';
 import { cloudCostsRow, preloadCloudCosts, renderCloudCosts } from './cloud-costs.js';
 import { loadLetterhead } from './letterhead.js';
 import { pickProfitBook } from './profit-settings.js';
+import { oneMoneyMenu, setMoneyMenu } from './money-nav.js';
 import { taxCentre } from './taxcentre-door.js';
 import { BACKEND_FEATURES, isCloudRoute } from '../lib/cloud-api.js';
 import { draw } from '../lib/draw.js';
+import { showToast } from '../lib/toast.js';
 import { escapeHtml } from '../lib/html.js';
 import { renderConnections } from '../lib/integration-watch.js';
 import { moreIconHtml, settingsIconFor } from '../lib/more-icons.js';
@@ -67,6 +69,7 @@ function settingsHomeGroups() {
         { title: 'Books and profit', sub: 'Book list, print runs and author profit shares',
           status: bookCount === 1 ? '1 book' : `${bookCount} books`, tone: 'plain', part: 'catalog' },
         { title: 'Stripe', sub: 'Payments, card reader & Stripe fees, on the Stripe screen', status: 'Open', tone: 'plain', screen: 'reconcile' },
+        { title: 'Money in the menu', sub: 'One Money page, or Stripe, Expenses and Receipts on their own', status: oneMoneyMenu() ? 'One page' : 'Three pages', tone: 'plain', screen: 'moneymenu' },
         { title: 'BookNet', sub: 'The file that tells bookshops and libraries about your books', status: 'Open', tone: 'plain', screen: 'booknet' },
       ],
     },
@@ -144,6 +147,7 @@ const settingsActions = {
     const { part, screen } = el.dataset;
     if (part) switchSettingsSubTab(part);
     else if (screen === 'notifications') openNotificationsPanel();
+    else if (screen === 'moneymenu') { setMoneyMenu(!oneMoneyMenu()); renderSettingsHome(); showToast(oneMoneyMenu() ? 'The menu has one Money page' : 'The menu has Stripe, Expenses and Receipts again'); }
     else if (screen) switchTab(screen);
   },
   'settings.open': (el) => openSettingsSection(el.dataset.part || 'home'),

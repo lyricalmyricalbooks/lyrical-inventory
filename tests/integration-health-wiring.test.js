@@ -108,11 +108,11 @@ describe('the mark that outlives the card', () => {
   it('is on the navigation for every watched service', () => {
     // Settings holds the shipping keys, so one mark there stands for every
     // shipping service. Stripe fees and the receipt scan each have their own
-    // sidebar screen since the Tax Centre split, so each carries its own mark.
+    // old menu entry, and the Money entry that stands for both carries both.
     expect(indexContent).toContain('data-health-badge="shippo,canadapost,shipping-email"');
     expect(indexContent.match(/data-health-badge="shippo,canadapost,shipping-email"/g)).toHaveLength(1);
-    expect(indexContent.match(/data-health-badge="stripe-fees"/g)).toHaveLength(1);
-    expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(1);
+    expect(indexContent.match(/data-health-badge="stripe-fees"/g)).toHaveLength(2);
+    expect(indexContent.match(/data-health-badge="receipt-scan"/g)).toHaveLength(2);
   });
 
   it('starts hidden and is announced to a screen reader', () => {

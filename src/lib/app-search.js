@@ -48,6 +48,7 @@ const PAGE_ALIASES = Object.freeze({
   dashboard: ['Dashboard', 'Stock'],
   history: ['Orders', 'Sales'],
   consignment: ['Consignment', 'Stores', 'Invoices'],
+  money: ['To sort', 'Money in', 'Money out', 'Owed', 'Bookkeeping'],
   reconcile: ['Payments'],
   receipts: ['Bank'],
   taxcenter: ['Tax Center', 'GST', 'HST'],

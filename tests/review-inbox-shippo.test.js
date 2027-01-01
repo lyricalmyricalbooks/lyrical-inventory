@@ -333,7 +333,7 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
     await app.settle(5);
 
     const results = document.getElementById('email-receipt-results');
-    expect(results.textContent).toContain('Shippo label not matched');
+    expect(results.textContent).toContain('No Shippo label fits');
     const select = results.querySelector('[data-erd-field="shippoPick"]');
     expect(select).not.toBeNull();
 
@@ -342,8 +342,8 @@ describe('Review Inbox — Shippo receipt filing end-to-end', () => {
     await app.settle(5);
 
     const updated = document.getElementById('email-receipt-results');
-    expect(updated.textContent).toContain('Marked as a separate Shippo charge');
-    expect(updated.textContent).not.toContain('Shippo label not matched');
+    expect(updated.textContent).toContain('A Shippo charge of its own');
+    expect(updated.textContent).not.toContain('No Shippo label fits');
 
     await win.importEmailReceiptDrafts();
     await app.settle(12);

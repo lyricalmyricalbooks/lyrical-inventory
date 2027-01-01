@@ -18,7 +18,7 @@ const row = (id) => document.querySelector(`#recon-needs [data-recon-id="${id}"]
 const doneRow = (id) => document.querySelector(`#recon-matched [data-recon-id="${id}"]`);
 const type = (el, value, event = 'input') => { el.value = value; el.dispatchEvent(new Event(event, { bubbles: true })); };
 const press = async (el) => { el.click(); await app.settle(); };
-const byText = (root, label) => all('button', root).find((b) => text(b) === label);
+const byText = (root, label) => all('button', root).find((b) => text(b) === label || b.getAttribute('aria-label') === label);
 
 /** A charge as Stripe sends it: minor units, seconds, the intent expanded. */
 const charge = (id, amount, over = {}) => ({
@@ -62,10 +62,10 @@ describe('what each payment is taken for', () => {
   it('puts payments it can place in one pile, one Confirm each, and the rest under "Needs a book"', async () => {
     await sync(charge('ch_tag', 40, { metadata: { book_id: 'bk' } }), charge('ch_price', 40, { created: 1700000000 }), charge('ch_which', 25));
     expect(asked[0].auth).toBe('Bearer rk_test_abcd1234');
-    expect(text($('recon-sec-ready'))).toBe('Worked out by the app · 2 to confirm');
-    expect(text($('recon-sec-need'))).toBe('Needs a book · 1 waiting');
-    expect(text(row('ch_tag'))).toContain('Payment link');
-    expect(text(row('ch_price'))).toContain('Price match');
+    expect(text($('recon-sec-ready'))).toBe('Worked out by the app');
+    expect(text($('recon-sec-need'))).toBe('The only one that needs you');
+    expect(text(row('ch_tag'))).toContain('paid through its link');
+    expect(text(row('ch_price'))).toContain('matched by price');
     // Two books cost 25, so nothing is picked, both are offered first, and it can't be recorded yet.
     expect($('recon-book-ch_which').value).toBe('');
     expect(all('optgroup', $('recon-book-ch_which'))[0].textContent).toMatch(/Night Walks.*Tide Tables/);
@@ -82,7 +82,7 @@ describe('what each payment is taken for', () => {
       charge('ch_typed', 31),
       charge('ch_failed', 40, { status: 'failed' }),
     );
-    expect(text($('recon-needs'))).toBe('All caught up — every payment is sorted.');
+    expect(text($('recon-needs'))).toBe('All caught upEvery payment is sorted.');
     expect(text(doneRow('ch_back'))).toContain('Refunded in Stripe — no stock to deduct.');
     expect(text(doneRow('ch_author'))).toContain('Author transfer');
     expect(text(doneRow('ch_typed'))).toContain('Likely logged');
@@ -93,7 +93,7 @@ describe('what each payment is taken for', () => {
   it('sends a payment naming an unpaid invoice to that invoice, never to a new sale', async () => {
     await app.resetBook('other', { hist: [], invoices: [{ id: 'i1', num: 'INV-2026-7', status: 'sent', date: '2026-11-01', storeName: 'Quay Books', currency: 'CA$', total: 60, subtotal: 60, items: [] }] });
     await sync(charge('ch_inv', 60, { description: 'Invoice INV-2026-7' }), charge('ch_lost', 60, { description: 'Invoice INV-2026-99' }));
-    expect(text(row('ch_lost'))).toContain('invoice INV-2026-99 isn’t in this app');
+    expect(text(row('ch_lost'))).toContain('Invoice INV-2026-99 isn’t in this app');
     expect(row('ch_inv').querySelector('select')).toBeNull();
     await press(byText(row('ch_inv'), 'Open invoice INV-2026-7'));
     expect($('tab-consignment').classList.contains('active')).toBe(true);
@@ -117,7 +117,7 @@ describe('recording', () => {
     expect(live('bk')[0]).toMatchObject({ qty: 2, price: 40, sheetsId: 'stripe-ch_two', shipEmail: 'ch_two@example.com' });
     expect(app.main.states.bk.stock).toBe(98);
     expect(app.toast()).toBe('✓ Logged 2× Harbour Lights → stock 98');
-    expect(text($('recon-needs'))).toContain('✓ Confirmed');
+    expect(text($('recon-needs'))).toContain('Confirmed');
     expect(app.cloud.lastSave('bk').state.hist[0].sheetsId).toBe('stripe-ch_two');
   });
 
@@ -148,7 +148,7 @@ describe('recording', () => {
     expect(live('twin')[0]).toMatchObject({ qty: 2, price: 25, num: 'FAIR-1' });
     await sync(...charges, charge('ch_next', 50, { description: 'market stall' }));
     expect(text(row('ch_next'))).toContain('Tide Tables');
-    expect(text(row('ch_next'))).toContain('Picked before');
+    expect(text(row('ch_next'))).toContain('picked before');
   });
 
   it('converts another currency at the rate she types, and keeps what was really paid', async () => {
@@ -177,7 +177,7 @@ describe('recording', () => {
 describe('setting aside and Undo', () => {
   it('Dismiss sets a payment aside on every device, and Undo brings it back with no question', async () => {
     await sync(charge('ch_gift', 7));
-    await press(byText(row('ch_gift'), 'Dismiss'));
+    await press(byText(row('ch_gift'), 'Not a book sale'));
     expect(row('ch_gift')).toBeNull();
     expect(text(doneRow('ch_gift'))).toContain('Not a book sale');
     // A device with an empty memory still knows, through the shared Tax Centre.
@@ -205,25 +205,21 @@ describe('setting aside and Undo', () => {
 });
 
 describe('the page around the list', () => {
-  it('keeps the book, copies, paid, currency and rate in one row, with the look left to the stylesheet', async () => {
+  it('keeps the copies, paid, currency, rate and order number to change, with the look left to the stylesheet', async () => {
     await sync(charge('ch_card', 7), charge('ch_line', 40, { metadata: { book_id: 'bk' } }));
-    expect(all('.sp-fields label', row('ch_card')).map(text)).toEqual(['Book', 'Qty', 'Paid', 'Currency', 'Rate']);
-    expect(row('ch_card').querySelector('details.sp-order input').id).toBe('recon-num-ch_card');
+    for (const field of ['book', 'qty', 'amount', 'currency', 'rate', 'num']) expect(row('ch_card').querySelector(`#recon-${field}-ch_card`), field).not.toBeNull();
     expect(all('#recon-needs [style]')).toEqual([]);
-    await press(byText(row('ch_card'), 'Dismiss'));
-    // The phone turns this table into cards by the id of its body.
-    expect($('recon-matched-body').contains(doneRow('ch_card'))).toBe(true);
+    await press(byText(row('ch_card'), 'Not a book sale'));
+    expect(doneRow('ch_card')).not.toBeNull();
   });
 
-  it('opens the payment methods on a wide screen once, then leaves them as she put them', () => {
+  it('leaves the payment methods folded until she opens them, and then as she put them', () => {
     const fold = $('pm-settings');
-    delete fold.dataset.foldInit;
-    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
-    app.window.renderReconcile();
-    expect(fold.open).toBe(true);
-    fold.open = false;
     app.window.renderReconcile();
     expect(fold.open).toBe(false);
+    fold.open = true;
+    app.window.renderReconcile();
+    expect(fold.open).toBe(true);
   });
 
   it('offers the search for a long list only, and finds a payment by name or amount', async () => {
@@ -268,9 +264,8 @@ describe('the page around the list', () => {
     expect($('recon-sync-btn').disabled).toBe(false);
   });
 
-  it('arrow keys move between Payments and Stripe fees', () => {
-    $('btn-stripetab-payments').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    expect($('btn-stripetab-fees').getAttribute('aria-selected')).toBe('true');
+  it('shows the fees in place of the payments, and the way back', () => {
+    app.window.switchStripeSubTab('fees');
     expect($('stripe-sec-payments').style.display).toBe('none');
     app.window.switchStripeSubTab('payments');
     expect($('stripe-sec-payments').style.display).toBe('');

@@ -5,8 +5,9 @@
 // A fair tap with no title, at a price two books share, can't be placed by
 // the app. She picks the book by hand, and on the next fair day she picks the
 // same book for the same tap again. Once she has picked it, the app offers
-// that book next time. It is only ever a suggestion: a remembered book goes
-// to "Ready", where she confirms it; it never records a sale by itself.
+// that book next time. It is a suggestion: a remembered book goes to "Ready",
+// where she confirms it. One with words on it may record itself, once the
+// owner has switched that on (sureBook below, stripe-auto-sales.js).
 //
 // WHAT "A PAYMENT LIKE THIS" MEANS
 // Same currency, same amount to the cent, and the same note on it (the
@@ -51,6 +52,9 @@ export function rememberedBook(entries, payment) {
   });
   return best ? best.bookId : '';
 }
+
+/** The same, only for a payment with words on it: an untitled tap at a price two books share is never sure. */
+export const sureBook = (entries, payment) => (String(payment?.description || '').trim() ? rememberedBook(entries, payment) : '');
 
 /**
  * The list with this pick added, older picks for the same kind of payment

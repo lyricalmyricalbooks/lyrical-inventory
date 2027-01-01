@@ -332,11 +332,11 @@ export async function settleSubscriptionDouble(expenseId, { merge }) {
 }
 
 /** Discard one drafted receipt for good. */
-export async function discardReviewedReceipt(draft) {
+export async function discardReviewedReceipt(draft, { quiet = false } = {}) {
   const target = _findWaitingDraft(draft);
   const i = target ? mail.drafts.indexOf(target) : -1;
   if (i < 0) return false;
-  await screens.dismissEmailReceiptDraft(i);
+  await screens.dismissEmailReceiptDraft(i, { quiet });
   return true;
 }
 

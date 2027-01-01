@@ -178,7 +178,7 @@ function autoRecorder(resolve, recorded = new Set()) {
   const book = { ...BOOKS.b1, listPrice: 31, title: 'Test Book' };
   const deps = {
     ...currencyDeps, BOOKS: { b1: book }, states: { b1: { stock: 8 } },
-    stripeSalePlan, stripeSaleAutoEnabled: () => flags.enabled, booksInDescription: () => [],
+    stripeSalePlan, placedBeforeState: () => 'new', stripeSaleAutoEnabled: () => flags.enabled, booksInDescription: () => [],
     _reconLikelyAlreadyLogged: () => false, stripeSaleAutoSince: () => 1000, stripeSaleRulesSince: () => flags.rulesSince || 0,
     resolveStripeRate: resolve, _reconRecordedChargeIds: () => recorded,
     classifyStripePayment: () => ({ kind: recorded.has(payment.id) ? 'recorded' : flags.kind, bookId: 'b1' }),
@@ -220,7 +220,7 @@ it.each(['disabled', 'dismissed'])('does not record when the owner changed the p
 it('never records by itself a payment she undid from the Payments list', async () => {
   const api = autoRecorder(async () => ({ rate: 1.55, source: 'Frankfurter', date: '2026-10-07' }));
   const outcome = await buildHarness({ names: ['autoRecordStripeSale'], deps: {
-    ...currencyDeps, stripeSaleAutoEnabled: () => true,
+    ...currencyDeps, placedBeforeState: () => 'new', stripeSaleAutoEnabled: () => true,
     getReconMemory: () => ({ recorded: {}, dismissed: {}, reopened: { [payment.id]: true } }),
   }, returns: '{ autoRecordStripeSale }' }).autoRecordStripeSale({ ...payment, created: 2000 }, { kind: 'direct', bookId: 'b1' });
   expect(outcome).toBe(null);
@@ -323,7 +323,7 @@ describe('pressing Sync records the sales that are ready', () => {
     const repaint = [];
     const api = buildHarness({ names: ['recordReadyStripeSales'], deps: {
       window: { IS_PUBLISHER: true }, isAuthor: () => false, RECON_AUTO_BUDGET_MS: 15000,
-      stripeSaleAutoEnabled: () => enabled, stripeOrderNumber,
+      placedBeforeState: () => 'new', stripeSaleAutoEnabled: () => enabled, stripeOrderNumber,
       classifyStripePayment: p => ({ kind: p.kind, bookId: 'b1' }),
       autoRecordStripeSale: async p => { asked.push(p.id); return outcomes[p.id] || null; },
       getReconMemory: () => mem, saveReconMemory: () => repaint.push('saved'),
@@ -377,7 +377,7 @@ it('leaves the one-time alert alone when Sync finds a payment that needs her', a
   let raised = 0;
   const outcome = await buildHarness({ names: ['autoRecordStripeSale'], deps: {
     ...currencyDeps, BOOKS: { b1: { ...BOOKS.b1, listPrice: 31 } }, states: { b1: {} }, stripeSalePlan,
-    stripeSaleAutoEnabled: () => true, booksInDescription: () => [], _reconLikelyAlreadyLogged: () => false,
+    placedBeforeState: () => 'new', stripeSaleAutoEnabled: () => true, booksInDescription: () => [], _reconLikelyAlreadyLogged: () => false,
     stripeSaleAutoSince: () => 1000, stripeSaleRulesSince: () => 0, resolveStripeRate: async () => ({}),
     _reconRecordedChargeIds: () => new Set(), classifyStripePayment: () => ({ kind: 'direct', bookId: 'b1' }),
     readRaisedStripeSales: () => [], noteRaisedStripeSale: () => { raised++; }, noteUnmatchedReaderPayment: () => {},

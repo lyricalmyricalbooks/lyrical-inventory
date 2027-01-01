@@ -196,9 +196,9 @@ describe('the fortnightly sweep and the ledger', () => {
     expect(appSource).toContain("if (id === 'stripe-fees') return sweepStripeFees({ force: true });");
   });
 
-  it('marks the Stripe screen when Stripe stops answering', () => {
+  it('marks Stripe, and the Money entry that leads to it, when Stripe stops answering', () => {
     expect(indexContent.match(/data-health-badge="stripe-fees"/g))
-      .toHaveLength(1);
+      .toHaveLength(2);
   });
 });
 

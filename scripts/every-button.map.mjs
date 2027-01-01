@@ -16,7 +16,7 @@ export const LOOKS = names(`
   checklist.do checklist.qty checklist.editBook
   bookForm.close nav.booknet booknet.addPerson booknet.cancel booknet.edit booknet.reload booknet.removePerson
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy fair.count fair.countLess fair.countMore fair.countRest fair.why
-  fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
+  findReceiptsInEmail setStripeKeptYear fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
   formatLetterhead keepLetterheadSelection pasteLetterheadPlainText handleSelectExistingStore histSearchInput insertTemplateTag invoice.togglePayBox
   invoice.webpage invoice.editBusinessDetails nav.book nav.more nav.tab phint pickBook posMobileView posPickPayment posPriceQuick posPricePreview
   posResetPrice savePosPrice moneyCard.setUpPayLink posSearchFilter posSetCurrency posSyncPaymentSeg posRemoveItem posUpdateQty posCheckout pos.scan ql.close ql.listen ql.read
@@ -24,7 +24,7 @@ export const LOOKS = names(`
   retakeReceiptPhoto captureReceiptPhoto snapReceipt snapReceiptChosen useReceiptPhoto search.close search.open selectBookAccentPreset selectProfileTab settings.open settings.go
   setActivityFilter setConSection setConStatusFilter setCustomerBookFilter setCustomerChannelFilter setCustomerOrdersFilter
   setCustomerSpendFilter setHelpAudience setInventoryAdjustmentMode setInvoiceBillToMode setManualMode setProdCostCalcFilter
-  setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepCount stepStockTransfer stripeSubNavKeydown
+  setShippoDestCategoryFilter setStockTransferDirection ship.getAllRates ship.openArchive stepBookModal stepCount stepStockTransfer
   stopIntelTurn sendIntelMessage intelComposerKey tcExpFileChosen tcExpFileDragOver tcExpFileDragLeave tcOpenTripDropdown tcExpFileClear tcExpFileDrop tcFilterTripDropdown tcGalleryFilterChange
   tcGallerySearchInput tcJumpToFixPreflightIssues tcLedgerSearchInput tcLedgerTypeFilter tcLightboxNav tcLightboxReset tcLightboxRotate
   tcLightboxZoom tcNewTripValidate tcPendingValidate tcSetTripsView tcSetVaultView tcSubNavKeydown tcToggleTripDropdown tcYearChange
@@ -216,7 +216,6 @@ export const BY = {
   undo_subscription_change: names('tc.rec.undoLog'),
   forget_subscription_links: names('tc.rec.clearSignals'),
   file_stripe_fees: names('insertStripeFeesIntoLedger'),
-  hide_receipt_notice: names('dismissReceiptNotice'),
   show_put_away: names('resetDismissedReceiptNotices restoreDismissedTodoSignals'),
   // Copies and this device (src/agent/steps/app.js)
   booknet_file: names('booknet.download'),
@@ -240,6 +239,7 @@ export const OWN = {
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
   'Which steps of a new book\'s checklist are for it': names('checklist.show checklist.hide checklist.skip checklist.back phoneStepSkip phoneStepBack'),
+  'Answering what waits on the Money page, one press at a time, and switching its jobs on (the assistant files bank lines, receipts and payments with its own cards)': names('moneyPress'),
   'Putting a shop\'s box off': names('box.not'),
   'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save fair.settle'),
   'What the tax return says': names('gst.dates gst.fill gst.how gst.none gst.own gst.since gst.undo gst.use inc.map inc.own inc.type slip.home slip.who slip.back'),

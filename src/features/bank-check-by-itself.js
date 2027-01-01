@@ -1,7 +1,7 @@
 // What the app answers by itself, and saying yes to the rest of the month at once.
 import { autoMode } from '../lib/auto-done.js';
 import { AI_BATCH, aiExamples, bankAiPrompt, bankAiSchema, readBankAi, shopKey } from '../lib/bank-brain.js';
-import { isMoneyInLine, matchedIds } from '../lib/bank-deposits.js';
+import { isMoneyInLine } from '../lib/bank-deposits.js';
 import { shopWords } from '../lib/bank-match.js';
 import { yesWords } from '../lib/bank-month-view.js';
 import { missingReceipts, monthTitle } from '../lib/bank-month.js';
@@ -12,11 +12,18 @@ import { explainPayouts, noteOpenDeposits, readPayouts, syncLedger, syncShopSale
 import { autoNow, booksReady, costOf, foundFor, monthPlan, noteTrial, verdicts } from './bank-check-month.js';
 import { brain, sorted } from './bank-check-sorting.js';
 import { audit, bank, categories, lineById, load, save, unticked, withEveryDate } from './bank-check-state.js';
+import { doBankJobs } from './bank-check-jobs.js';
+import { writeYes } from './bank-check-yes.js';
 import { render } from './bank-check-view.js';
 
 /** After new lines or a fresh look: does what it may, or notes what it would have done. */
 export async function keepUp() {
   if (!bank.data.lines.length || !booksReady()) return;
+  await everydayCosts();
+  await doBankJobs();
+}
+
+async function everydayCosts() {
   const { mode } = autoMode(bank.data.prefs?.auto);
   if (mode === 'off') return;
   if (mode === 'on') { await doForYou(); return; }
@@ -125,26 +132,6 @@ export async function sayYes(which = 'yes') {
   audit('yes_all', `Said yes to ${list.length} line(s) in ${monthTitle(bank.shownMonth)}`);
   bank.message = `${list.length} line${list.length === 1 ? '' : 's'} sorted.`; bank.offer = null; bank.madeSub = '';
   await commit();
-}
-
-/** What a yes to this line means, written down. */
-function writeYes(y, now) {
-  const { id } = y;
-  if (y.kind === 'author') bank.data.answers[id] = { as: 'author', books: y.books, at: now };
-  else if (y.kind === 'refund') bank.data.refunds[y.charge.id] = { by: id, at: now };
-  else if (y.kind === 'charge') {
-    const { as, category } = y.item.suggest;
-    bank.data.answers[id] = as === 'business' && category ? { as, cat: category, at: now } : { as, at: now };
-  } else if (y.kind === 'match') {
-    const m = y.row.bestMatch;
-    bank.data.depositAnswers[id] = { value: m.answer || 'payout', at: now };
-    bank.data.depositLinks[id] = { id: m.id, ids: matchedIds(m), label: m.label, pay: true, inv: true, at: now };
-  } else {
-    const { answer: value, cat, chargeId } = y.row.hint;
-    bank.data.depositAnswers[id] = { value, at: now };
-    if (value === 'other_income') bank.data.depositCats[id] = { value: cat || 'Other Business Income', at: now };
-    if (chargeId) bank.data.refunds[chargeId] = { by: id, at: now };
-  }
 }
 
 /** Out of the sure list, and asked about in step two. */

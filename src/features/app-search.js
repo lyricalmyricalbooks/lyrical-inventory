@@ -56,7 +56,7 @@ const SETTINGS_PAGES = [{ tab: 'booknet', title: 'BookNet' }, { tab: 'backups', 
 function menuPages() {
   return [...document.querySelectorAll('#pub-sidebar .snav')].flatMap((b) => {
     const tab = pageOpenedBy(b);
-    return tab && b.style.display !== 'none' && !b.hidden ? [{ tab, title: b.querySelector('.snav-label')?.textContent }] : [];
+    return tab && b.style.display !== 'none' && (!b.hidden || b.dataset.menuMoney === 'old') ? [{ tab, title: b.querySelector('.snav-label')?.textContent }] : [];
   }).concat(SETTINGS_PAGES);
 }
 

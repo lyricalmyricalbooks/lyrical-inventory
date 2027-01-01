@@ -19,6 +19,7 @@ import { VERTEX_DEFAULT_LOCATION, VERTEX_DEFAULT_MODEL } from '../lib/vertex-cha
 import { migrateCanadaPostCredentials, readCanadaPostCredentialSet } from '../lib/carriers/canadapost.js';
 import { _tcRenderCashFlowSummary } from './cash-flow.js';
 import { _tcRenderCategoryPanel, renderDeductionGaps } from './cost-gaps.js';
+import { renderMoneyStrip } from './money-nav.js';
 import { _tcRenderPendingPanel } from './pending-expenses.js';
 import { _tcRenderReceiptStorage, _tcVaultViewMode, _tcRenderReceiptGallery } from './receipt-vault.js';
 import { _tcRenderRecurringSubscriptions } from './subscriptions.js';
@@ -83,6 +84,8 @@ export {
   setTcGalleryPage, tcGalleryFilterChange, tcGallerySearchInput, tcLightboxNav, tcLightboxReset, tcLightboxRotate,
   tcLightboxZoom, tcSetVaultView,
 } from './receipt-vault.js';
+export { findReceiptsInEmail } from './find-receipts.js';
+export { showEveryMissingReceipt } from './receipt-overview.js';
 export { executeFullTaxSeasonExport, openTaxSeasonPreflightModal, tcJumpToFixPreflightIssues } from './tax-preflight.js';
 export {
   _tcBuildCashFlowChart, _tcCashFlowBucketRows, _tcDeltaChip, _tcRenderCashFlowSummary,
@@ -293,6 +296,7 @@ function switchReceiptsSubTab(subTabName) {
       }
     }
   });
+  renderMoneyStrip();
   if (activeReceiptsSubTab === 'vault') {
     if (_tcVaultViewMode === 'gallery') {
       _tcRenderReceiptGallery();

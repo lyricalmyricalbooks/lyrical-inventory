@@ -3,6 +3,7 @@
 import { states } from '../core/store.js';
 import { attentionBooks, automationTodoInput, booksReady, visibleAttentionResult } from './attention.js';
 import { bookCoverHtml, todoBoardHtml } from './bento.js';
+import { moneyWaiting } from './money-nav.js';
 import { initNeedsYou, renderNeedsYou } from './needs-you.js';
 import {
   RAIL_NOTIFICATION_LIMIT, refreshNotifications, renderNotificationBell, renderRailLatestNotifications,
@@ -128,17 +129,19 @@ export function drawNeedsYou(result = visibleAttentionResult()) {
 // list words ("4 bank charges need an answer"), so the two never disagree.
 // Today's workspace rows get theirs from the same reading.
 // The phone's More sheet copies the menu, badges included.
-function updateMoneyBadges() {
+export function updateMoneyBadges() {
   if (!window.IS_PUBLISHER || isAuthor()) {
     eachElement('[data-money-badge]', el => { el.hidden = true; });
     return;
   }
   const input = (() => { try { return automationTodoInput(); } catch (_) { return null; } })();
   drawTodayWaiting(input);
+  /** @type {Record<string, number>} */
   const counts = {
     receipts: Number(input?.bankChargesToSort) || 0,
     stripe: (Number(input?.cardPaymentsToMatch) || 0) + (Array.isArray(input?.stripeFeeYearsToFile) ? input.stripeFeeYearsToFile.length : 0),
   };
+  counts.money = Math.max(moneyWaiting(), counts.receipts + counts.stripe);
   eachElement('[data-money-badge]', el => {
     const n = counts[el.dataset.moneyBadge] || 0;
     el.textContent = n > 99 ? '99+' : String(n);

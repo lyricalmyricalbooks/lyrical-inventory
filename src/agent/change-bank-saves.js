@@ -3,12 +3,11 @@
 // files it. Bank answers are written down one by one and saved together once the card is through (settleBank), because
 // one save brings the whole ledger into step.
 import {
-  copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileReviewedReceipts, openBankDesk,
-  returnReviewedReceipt, reviewableReceiptDrafts
+  copyOfReceipt, discardReviewedReceipt, editReviewedReceipt, fileWithUndo, openBankDesk, reviewableReceiptDrafts,
+  takeReceiptBack, whyReceiptStays,
 } from '../features/receipts.js';
 import { cleanBankRules } from '../lib/bank-sort.js';
 import { cleanEnterpriseRules } from '../lib/bank-rules.js';
-import { dismissalKey } from '../lib/receipt-dismissals.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { changeBook } from '../actions/change-book.js';
 import { cloud } from '../data/cloud.js';
@@ -46,12 +45,8 @@ export function receiptsNow() {
 }
 
 const costs = () => (TAX_CENTER.businessExpenses ||= []);
-const plans = () => (TAX_CENTER.recurring ||= []);
 const byId = (list) => new Map(list.map((x) => [String(x.id), x]));
-const same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 const insert = (list, row, index) => { if (!list.some((x) => String(x.id) === String(row.id))) list.splice(Math.min(index, list.length), 0, plain(row)); };
-/** Put a row back exactly as it was, keeping the object others hold. */
-const reset = (row, was) => { for (const k of Object.keys(row)) if (!(k in was)) delete row[k]; Object.assign(row, plain(was)); };
 
 export const BANK_SAVES = {
   async file_bank(e, { rec }) {
@@ -73,24 +68,7 @@ export const BANK_SAVES = {
     const copy = copyOfReceipt(rec);
     if (!copy) throw Error('That receipt is no longer waiting.');
     for (const [field, value] of Object.entries(e.fix)) editReviewedReceipt(rec, field, value);
-    const was = byId(plain(costs()));
-    const wasPlans = byId(plain(plans()));
-    const out = await fileReviewedReceipts([rec]);
-    if (!out || out.saved === false || out.held) {
-      const said = copyOfReceipt(rec)?._attachError;
-      returnReviewedReceipt(copy);
-      throw Error(!out ? 'That receipt is no longer waiting.' : out.saved === false ? 'The receipt was not filed. Check your connection and try again.' : said || 'It is not clear what that receipt belongs to. Open Receipts by email to file it.');
-    }
-    // Filing also posts any subscription that fell due, so only what this receipt touched is its own to take back.
-    const ref = dismissalKey(copy);
-    const mine = (x) => [x.ref, x.receiptRef].includes(ref) || (copy.msgId && x.emailMsgId === copy.msgId) || (was.has(String(x.id)) && !same(x.receiptFiles, was.get(String(x.id)).receiptFiles));
-    const touched = costs().filter((x) => mine(x) && !same(x, was.get(String(x.id))));
-    const subs = new Set(touched.map((x) => String(x.recurringId || '')).filter(Boolean));
-    return {
-      receipt: copy, files: touched[0]?.receiptFiles || [], tax: true,
-      rows: touched.map((x) => ({ id: x.id, was: was.get(String(x.id)) || null, now: plain(x) })),
-      plans: plans().filter((x) => subs.has(String(x.id)) && !same(x, wasPlans.get(String(x.id)))).map((x) => ({ id: x.id, was: wasPlans.get(String(x.id)), now: plain(x) })),
-    };
+    return fileWithUndo(rec, copy);
   },
   async drop_receipt(_e, { rec }) {
     const copy = copyOfReceipt(rec);
@@ -129,11 +107,7 @@ export function whyBankStays(l) {
     if (line.locked) return 'That month is matched to your bank and finished since, so nothing was undone.';
     return settledAs(line) === l.after ? '' : SINCE;
   }
-  const now = byId(costs());
-  const subs = byId(plans());
-  for (const r of l.rows || []) { if (!now.has(String(r.id))) return GONE; if (!same(now.get(String(r.id)), r.now)) return SINCE; }
-  for (const p of l.plans || []) { if (!subs.has(String(p.id))) return GONE; if (!same(subs.get(String(p.id)), p.now)) return SINCE; }
-  return '';
+  return { gone: GONE, since: SINCE }[whyReceiptStays(l)] || '';
 }
 
 export async function takeBankBack(l) {
@@ -148,11 +122,5 @@ export async function takeBankBack(l) {
     bankNow().restore(snapshot, back.length && snapshot.link ? String(snapshot.link).split(',') : []);
     return;
   }
-  for (const { id, was } of l.rows || []) {
-    if (was) reset(costs().find((x) => String(x.id) === String(id)), was);
-    else TAX_CENTER.businessExpenses = costs().filter((x) => String(x.id) !== String(id));
-  }
-  for (const { id, was } of l.plans || []) reset(plans().find((x) => String(x.id) === String(id)), was);
-  if (l.rows?.length) await saveTaxCenter();
-  returnReviewedReceipt(l.receipt, l.files);
+  await takeReceiptBack(l);
 }

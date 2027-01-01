@@ -8,7 +8,7 @@ import {
 import { bankNeedText, banksNeedingYou } from '../lib/bank-health.js';
 import { artistPayoutsForBank, bankCopies, manualMatchCandidates } from '../lib/bank-ledger.js';
 import { accountLabel } from '../lib/bank-match.js';
-import { monthActions, renderAutoRules } from '../lib/bank-month-view.js';
+import { monthActions, monthSteps, renderAutoRules } from '../lib/bank-month-view.js';
 import { monthsOfLines, monthTitle, monthWords } from '../lib/bank-month.js';
 import { prettyShop } from '../lib/bank-names.js';
 import {
@@ -21,7 +21,7 @@ import { fromCents, toCents } from '../lib/cents.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { monthLocks } from '../lib/month-close.js';
 import { moreIconHtml } from '../lib/more-icons.js';
-import { monthPlan, openMonth, renderMonth, renderMonthView } from './bank-check-month.js';
+import { autoNow, monthPlan, openMonth, renderMonth, renderMonthView } from './bank-check-month.js';
 import { renderAside, renderDone, renderReview } from './bank-check-piles.js';
 import {
   askAbove, buildRegisterRows, categoryFor, computeDeposits, depositPool, ensureReconDraft, filterChargesResult,
@@ -114,6 +114,7 @@ export function render() {
         <div class="bm-ring">${ringHtml(view.total ? view.answered / view.total * 100 : 100, `${view.answered} of ${view.total} lines have an answer`)}<b aria-hidden="true">${view.answered} of ${view.total}</b></div>
         <div class="bank-tally"><p class="bank-tally-title">${esc(words.title)}</p><p class="bank-tally-sub">${esc(words.sub)}</p></div>
         <div class="bank-head-actions">${monthActions({ months: monthsOfLines(bank.data.lines), month: bank.shownMonth, name: monthTitle, canSync: banks.length > 0, busy: bank.busy, piles: PILES.map(([value, label]) => [value, label, PILE_NOTE[value]]), reopen: monthLocks(view, bank.data.reconciliations).length > 0 })}</div>
+        ${view.closed && !bank.step ? '' : monthSteps(view, bank.doneAt.step, cur, autoNow())}
       </section>
       ${renderMessage()}` : '';
   bank.host.innerHTML = `

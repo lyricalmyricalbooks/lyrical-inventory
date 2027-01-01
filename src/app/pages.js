@@ -1,5 +1,5 @@
 // Going from page to page, and from book to book.
-import { bookNetScreen, intelScreen, openCallScreen, sheetsTab } from '../core/lazy-screens.js';
+import { bookNetScreen, intelScreen, moneyScreen, openCallScreen, sheetsTab } from '../core/lazy-screens.js';
 import { isAuthor } from '../core/session.js';
 import { usePracticeSheet, useRealSheet } from '../core/sheet-address.js';
 import { BOOKS, BOOK_LIST, activeBook, isSafeKey, setActiveBook } from '../core/store.js';
@@ -33,6 +33,7 @@ import { openHelpPage } from '../features/help-page.js';
 import { renderHist } from '../features/history-page.js';
 import { renderInvoices } from '../features/invoices.js';
 import { updateManualForm } from '../features/manual-sale.js';
+import { isInMoney, renderMoneyStrip } from '../features/money-nav.js';
 import { syncMoreNavState } from '../features/more-sheet.js';
 import { setPageHead } from '../features/page-head.js';
 import { renderAllQRCodes, renderAuthorQRPage } from '../features/payment-qr.js';
@@ -138,7 +139,7 @@ const SHELL_TAB_LABELS = {
   'all-overview': 'All books',
   dashboard: 'Books', website: 'Website orders', manual: 'Add a sale',
   consignment: 'Bookshops', history: 'History', expenses: 'Expenses',
-  pos: 'Sell', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
+  pos: 'Sell', money: 'Money', taxcenter: 'Tax Centre', receipts: 'Receipts', reconcile: 'Stripe', qrcodes: 'QR codes',
   customers: 'Customers', opencall: 'Open Call', sheets: 'Settings', backups: 'Backups',
   myqr: 'My QR Code', webanalytics: 'Web analytics', shipping: 'Shipping',
   booknet: 'BookNet', todo: 'To-do', intel: 'Intelligence', today: 'Today', help: 'Help'
@@ -156,6 +157,7 @@ const DRAW_ON_ARRIVAL = {
   // The reimbursement banner is on this page as well as the dashboard.
   expenses: () => { renderExpenses(); renderArtistReimburseBanner(); updateExpenseForm(); },
   opencall: () => openCallScreen.call('renderOpenCall'),
+  money: () => moneyScreen.call('renderMoney'),
   reconcile: () => renderReconcile(),
   customers: () => renderCustomers(),
   receipts: () => taxCentre.call('renderReceiptsPage'),
@@ -209,8 +211,9 @@ export function switchTab(name) {
   closeHeaderMenus();
   closeSideAccount();
 
+  const home = IN_SETTINGS.has(name) ? 'sheets' : isInMoney(name) ? 'money' : name;
   document.querySelectorAll('.tab-btn, .header-action-btn, .header-menu-item, .snav, .mnav-btn').forEach((b) => {
-    b.classList.toggle('active', pressPasses(b, IN_SETTINGS.has(name) ? 'sheets' : name));
+    b.classList.toggle('active', pressPasses(b, home));
   });
 
   syncMoreNavState(name);
@@ -219,7 +222,7 @@ export function switchTab(name) {
   // (no-op when the sidebar/active item is absent — e.g. authors / mobile).
   document.querySelector('#pub-sidebar .snav.active')?.scrollIntoView({ block: 'nearest' });
 
-  setPageHead(name, SHELL_TAB_LABELS[name]);
+  setPageHead(name, SHELL_TAB_LABELS[isInMoney(name) ? 'money' : name]);
 
   // Reflect the active destination on the parent category trigger so a grouped
   // tool (e.g. Payments under Money) still lights its menu button.
@@ -245,6 +248,7 @@ export function switchTab(name) {
   const phoneViewKey = phoneScope + (panel?.id || name);
   if (panel) panel.dataset.phoneViewKey = phoneViewKey;
   phonePages.enter(phoneViewKey);
+  renderMoneyStrip();
 
   if (needsBook) {
     showBookChoice(name);

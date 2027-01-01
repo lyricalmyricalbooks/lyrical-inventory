@@ -5,14 +5,6 @@
 .edit-exp-receipt-link { color: var(--os-ink); text-decoration: underline }
 .edit-exp-receipt-actions { display: flex; gap: 4px; flex: none }
 .tc-field-extracted { animation: tcFieldExtractFlash 2s ease }
-.tc-gallery-card { background: var(--os-inset); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); overflow: hidden; display: flex; flex-direction: column; cursor: pointer; --on: var(--os-tile) }
-.tc-gallery-thumb-wrap { position: relative; height: 120px; background: var(--os-inset); display: flex; align-items: center; justify-content: center; overflow: hidden; border-bottom: 1px solid var(--os-hair); --on: var(--os-tile) }
-.tc-gallery-pdf-badge, .tc-gallery-img-thumb { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--os-second) }
-.tc-gallery-card-badges { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px }
-.tc-gallery-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1 }
-.tc-gallery-card-title { font-weight: 600; font-size: 12.5px; color: var(--os-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.tc-gallery-card-meta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--os-second) }
-.tc-alert-dismiss { position: absolute; top: 4px; right: 4px; background: none; border: none; color: var(--os-muted); cursor: pointer; padding: 0; width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: var(--os-r-field); font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center; touch-action: manipulation; --on: inherit }
 .cf-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem }
 .cf-head-left { display: flex; align-items: center; gap: 12px }
 .cf-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
@@ -197,8 +189,6 @@
 @container (max-width: 520px) {
   .sc-compare { display: block }
 }
-.tc-tile-hint { margin-top: 2px }
-.tc-alert-cta { margin-top: 8px; align-self: flex-start }
 .tc-rule-add { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end; margin-bottom: 16px }
 .tc-rules { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--os-hair) }
 .tc-rule-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; gap: 12px; align-items: center; padding: 8px 0 }
@@ -226,7 +216,6 @@
   .sc-compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   .sc-compare tbody, .sc-compare tr { display: block; width: auto }
 }
-.tc-receipt-stat-head span { font-weight: 500; font-size: 12.5px; color: var(--os-second) }
 .sc-compare tbody th { padding: 8px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; width: 32% }
 .sc-compare tbody td { padding: 8px 12px; border-top: 1px solid var(--os-hair); text-align: left; vertical-align: top; overflow-wrap: anywhere; width: 34%; font-variant-numeric: tabular-nums; color: var(--os-second) }
 @container (max-width: 520px) {
@@ -235,12 +224,6 @@
   .sc-compare tbody td { display: block; width: auto; padding: 2px 0; border-top: 0 }
   .sc-compare tbody td::before { content: attr(data-label); display: inline-block; min-width: 11ch; margin-right: 8px; font-size: 12.5px; font-weight: 700; color: var(--os-second) }
 }
-.tc-receipt-tile .tc-tile-body { min-width: 0; flex: 1 }
-.tc-gallery-card:hover { border-color: var(--os-line) }
-.tc-receipt-alert .tc-alert-glyph { font-size: 14px; line-height: 1.2; flex-shrink: 0 }
-.tc-receipt-alert .tc-alert-info { display: flex; flex-direction: column; gap: 2px; flex: 1 }
-.tc-receipt-alert.is-info { background: var(--os-inset); border: 1px solid var(--os-line); --on: var(--os-tile) }
-.tc-alert-dismiss:hover { color: var(--os-ink); background: var(--os-inset) }
 .cf-stat-delta:empty, .cf-chart-wrap:empty { display: none }
 .cf-kpi-val.cf-kpi-good { color: var(--os-text-good) }
 .cf-kpi-val.cf-kpi-bad { color: var(--os-text-bad) }
@@ -290,14 +273,10 @@
 @container (max-width: 520px) {
   .sc-actions .btn { flex: 1 1 100% }
 }
-.tc-receipt-tile.is-notice { border-color: transparent; background: var(--os-inset); --on: var(--os-tile) }
-.tc-receipt-tile.is-selected-filter { background: var(--os-ink); border-color: transparent }
 @media (max-width: 768px) {
   .fm-fair-btn.is-set { color: var(--os-ink); font-size: 15px; text-decoration: none }
 }
 .finder-alert.is-info { border-inline-start-color: var(--os-ink) }
-.tc-receipt-alert .tc-alert-info strong { font-weight: 700; color: var(--os-ink) }
-.tc-receipt-alert .tc-alert-info span { color: var(--os-second) }
 .tc-trip-card:hover::before, .tc-cat-tbl tbody tr:hover .tc-cat-chevron, .tc-cat-tbl tbody tr:focus-within .tc-cat-chevron { opacity: 1 }
 .cf-stat .cf-ic svg { stroke-width: 1.75 }
 .cf-detail-table tr:last-child td { border-bottom: 0 }
@@ -305,11 +284,9 @@
 @container (max-width: 520px) {
   .sc-compare tbody tr:first-child { border-top: 0 }
 }
-.tc-receipt-tile.is-active .tc-tile-num, .tc-receipt-tile.is-notice .tc-tile-num { color: var(--os-ink) }
 .tc-trip-selected-preview .clear-btn:hover { color: var(--os-text-bad) }
 .rec-row.is-inactive .rec-name, .rec-row.is-inactive .rec-amount-cell { opacity: .62 }
 .rec-rate-chip.is-down:hover { background: var(--os-mint) }
-.tc-receipt-tile.is-selected-filter .tc-tile-num, .tc-receipt-tile.is-selected-filter .tc-tile-label, .tc-receipt-tile.is-selected-filter .tc-tile-hint { color: var(--os-on-ink) }
 @media (max-width: 768px) {
   #tab-taxcenter :is(.tc-ledger-actions, .tc-form-actions-row, .tc-form-actions-buttons, .email-import-actions) { flex-wrap: wrap; min-width: 0 }
   #tab-taxcenter .email-manual-grid { grid-template-columns: minmax(0, 1fr) }
@@ -472,7 +449,6 @@
 :is(.tc-vault-view-switch, .tc-trips-view-toggle) { padding: 4px; border: 0; border-radius: var(--os-r-pill); background: var(--os-tile) }
 :is(.tc-vault-view-btn, .tc-trips-view-btn) { min-height: 34px; padding: 0 16px; border: 0; border-radius: var(--os-r-pill); background: transparent; font: 600 13px/1 var(--os-font) }
 .tc-trip-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; color: var(--os-second); cursor: pointer; user-select: none; border: 0; border-radius: var(--os-r-pill); background: var(--os-inset); --on: var(--os-tile) }
-.tc-receipt-tile.is-warning { color: var(--os-ink) }
 .cf-chart-bar.is-income { background: var(--os-dot-good); border-radius: var(--os-r-mini) var(--os-r-mini) 0 0 }
 .cf-chart-bar.is-expense { background: var(--os-dot-needs); border-radius: var(--os-r-mini) var(--os-r-mini) 0 0 }
 .cf-kpi-val { color: var(--os-ink); font: 700 19px/1.2 var(--os-font); letter-spacing: -.02em; font-size: 19px }
@@ -489,9 +465,6 @@
 .tc-trip-card-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--os-second); font: 400 13px/1.5 var(--os-font) }
 .tc-trip-cat-bar { background: var(--os-inset); display: flex; margin-bottom: 14px; overflow: hidden; height: 10px; border-radius: var(--os-r-pill); --on: var(--os-tile) }
 .tc-trip-card-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; font-size: 13px; border-top: 1px solid var(--os-hair); color: var(--os-muted); border-color: var(--os-hair) }
-.tc-receipt-stat-grid > * { align-content: start; border: 0; background: var(--os-tile); --on: var(--os-inset) }
-.tc-receipt-stat-grid > * *, .tc-receipt-alert-stack > * :not(button):not(button *) { color: var(--os-ink) }
-.tc-receipt-alert-stack > * { border: 0; border-radius: var(--os-r-small); background: var(--os-hover); --on: var(--os-tile) }
 @media (min-width: 1024px) {
   .cf-card > * { margin: 0 }
   .tc-search-bar { grid-template-columns: 1fr 200px; display: grid; gap: 10px }
@@ -508,7 +481,7 @@
 .tc-cat-tbl .con-row-progress { min-width: 160px; width: 100%; height: 10px }
 .rec-stat { position: relative; overflow: hidden; padding: 18px 20px; border: 0; border-radius: var(--os-r-small); background: var(--os-hover); --on: var(--os-tile) }
 .tc-trip-stat-card { border: 0; border-radius: var(--os-r-small); padding: 18px 20px; background: var(--os-tile); --on: var(--os-inset) }
-.tc-trip-stat-card:nth-child(2), .tc-trip-stat-card:nth-child(3), .tc-trip-stat-card:nth-child(4), .tc-receipt-stat-grid > :nth-child(2), .tc-receipt-stat-grid > :nth-child(3) { background: var(--os-tile); --on: var(--os-inset) }
+.tc-trip-stat-card:nth-child(2), .tc-trip-stat-card:nth-child(3), .tc-trip-stat-card:nth-child(4) { background: var(--os-tile); --on: var(--os-inset) }
 .modal :is(.field-note, .modal-sub, .modal-intro, .sub, .hint) { font-size: 14px; line-height: 1.5 }
 .rec-filter.is-on .rec-filter-count { background: transparent; color: inherit; --on: inherit }
 @media (min-width: 1024px) {
@@ -522,35 +495,9 @@
   #tc-rules-card .tc-rule-add { display: grid; grid-template-columns: 1fr 1fr }
   .cf-card > #tc-cf-kpis { order: 4; align-content: start; display: grid; grid-template-columns: 1fr 1fr }
 }
-.tc-receipt-stat-head { flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; color: var(--os-ink); font: 600 14px/1.4 var(--os-font); display: none }
-.tc-receipt-stat-grid { display: grid; gap: var(--os-gap); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) }
-.tc-receipt-tile { display: flex; gap: 8px; cursor: pointer; user-select: none; align-items: flex-start; border-color: var(--os-hair); border-width: 1px; min-height: 148px; padding: 20px; border-radius: var(--os-r-tile) }
-.tc-receipt-alert-stack { display: flex; flex-direction: column; gap: 8px; margin-top: var(--os-gap) }
-.tc-receipt-alert { position: relative; display: flex; font-size: 12.5px; line-height: 1.45; color: var(--os-ink); align-items: center; gap: 14px; padding: 16px 20px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
-@media (max-width: 768px) {
-  .tc-receipt-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
-  .tc-receipt-tile { flex-direction: column; gap: 12px; min-height: 124px; padding: 16px }
-}
-.tc-alert-info strong { font: 600 15px/1.4 var(--os-font) }
-.tc-alert-info span { font: 400 13px/1.45 var(--os-font) }
 #tc-cf-stats .cf-stat.cf-expense, #tc-cf-stats #tc-net-card { background: var(--os-inset); --on: var(--os-tile)}
 @media (min-width: 1024px) {
   #tc-rules-card .tc-rule-add .btn { grid-column: 1 / -1 }
-}
-.tc-receipt-tile .tc-tile-num { font: 700 30px/1.1 var(--os-font); letter-spacing: -.04em }
-.tc-receipt-tile .tc-tile-label { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 15px/1.35 var(--os-font) }
-.tc-receipt-tile .tc-tile-hint { font: 400 13px/1.4 var(--os-font) }
-.tc-receipt-tile .tc-tile-icon { line-height: 1; flex-shrink: 0; place-items: center; display: grid; width: 40px; height: 40px; border-radius: var(--os-r-field); background: color-mix(in srgb, var(--os-ink) 9%, transparent) }
-.tc-tile-go { display: none }
-@media (min-width: 769px) {
-  .tc-receipt-tile .tc-tile-icon.is-mint { background: var(--os-mint) }
-  .tc-receipt-tile .tc-tile-icon.is-sky { background: var(--os-sky) }
-  .tc-receipt-tile .tc-tile-icon.is-lilac { background: var(--os-lilac) }
-  .tc-receipt-tile.is-warning:not(.is-selected-filter) { background: var(--os-apricot) }
-  .tc-receipt-tile.is-warning .tc-tile-icon { background: var(--os-tile) }
-  .tc-receipt-tile.is-warning { grid-column: span 2; gap: 16px; align-items: center }
-  .tc-receipt-tile.is-warning .tc-tile-num { font-size: 40px }
-  .tc-receipt-tile .tc-tile-go { display: grid; align-items: center; flex: none; min-height: 40px; padding: 0 18px; border-radius: var(--os-r-pill); background: var(--os-ink); color: var(--os-on-ink); font: var(--os-button) }
 }
 .tcc-expense-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; cursor: pointer; flex: none; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 0; border-top: 1px solid var(--os-hair); background: none; --on: inherit }
 .tcc-row-desc { color: var(--os-ink); overflow: hidden; text-overflow: ellipsis; font: 600 15px/1.4 var(--os-font); white-space: normal }

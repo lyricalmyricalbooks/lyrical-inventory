@@ -4,7 +4,7 @@
 const ICON_FOR_TAB = {
   today: 'today', dashboard: 'dashboard', todo: 'todo', website: 'orders', manual: 'pencil',
   consignment: 'consignment', history: 'history', expenses: 'expenses', intel: 'intel', pos: 'sell',
-  taxcenter: 'tax', reconcile: 'payments', qrcodes: 'qr', customers: 'customers', opencall: 'opencall',
+  taxcenter: 'tax', reconcile: 'payments', money: 'payments', qrcodes: 'qr', customers: 'customers', opencall: 'opencall',
   webanalytics: 'analytics', shipping: 'shipping', sheets: 'settings',
   backups: 'backups', help: 'help', booknet: 'books',
 };
@@ -20,7 +20,7 @@ export function moreIconHtml(name) {
 
 const ICON_FOR_SETTING = {
   catalog: 'books', reconcile: 'payments', cloudservices: 'cloud', sync: 'table',
-  shipping: 'shipping', ai: 'sparkles', letterhead: 'mail', notifications: 'bell', backups: 'backups', booknet: 'books', cloudcosts: 'expenses',
+  shipping: 'shipping', ai: 'sparkles', letterhead: 'mail', notifications: 'bell', backups: 'backups', booknet: 'books', moneymenu: 'payments', cloudcosts: 'expenses',
 };
 
 /** The icon name for a row on Settings › All settings. */

@@ -17,8 +17,9 @@ import { fmtD } from '../lib/dates.js';
 import { downloadBlob } from '../lib/download.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import { returnCsvRows, salesOf } from '../lib/gst-return.js';
-import { incomeCsvRows, onlyOnPaper } from '../lib/income-tax.js';
-import { expenseMissingReceipt, isLocalReceipt } from '../lib/receipt-storage.js';
+import { incomeCsvRows } from '../lib/income-tax.js';
+import { costsWithoutReceipt } from '../lib/money-figures.js';
+import { isLocalReceipt } from '../lib/receipt-storage.js';
 import { redrawInPlace } from '../lib/redraw-in-place.js';
 import { countYear } from '../lib/stock-count.js';
 import { keepUntil, packMissing, summaryHtml, transactionRows } from '../lib/tax-pack.js';
@@ -46,7 +47,7 @@ function gather(y) {
   const gst = { registered: TAX_CENTER.gst?.registered || '', returns: gstReturns(y) };
   const income = incomeReturn(y);
   const slips = authorSlips(y);
-  const noReceipt = allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => String(e.date || '').startsWith(String(y)) && isReal(e._bookId) && !onlyOnPaper(e) && !String(e.ref || '').startsWith('stripe-') && expenseMissingReceipt(e)).length;
+  const noReceipt = costsWithoutReceipt(allCanonicalExpenses({ taxCenter: TAX_CENTER, states }).filter((e) => String(e.date || '').startsWith(String(y)) && isReal(e._bookId))).length;
   return { year: y, stock, gst, income, slips, missing: packMissing({ year: y, stock, gst, income, incomeType: TAX_CENTER.incomeTax?.type, slips, noReceipt }) };
 }
 
