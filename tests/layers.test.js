@@ -91,8 +91,8 @@ describe('the layers', () => {
 
 describe('asking another screen', () => {
   const read = (file) => fs.readFileSync(path.join(src, file), 'utf8');
-  /** What each file offers: app/screens.js for the screens that are always there, and the three that load when first needed. */
-  const offers = Object.fromEntries(['app/screens.js', 'features/shipping.js', 'features/taxcentre.js', 'features/receipts.js'].map((file) => {
+  /** What each file offers: app/screens.js for the screens that are always there, and the ones that load when first needed. */
+  const offers = Object.fromEntries(['app/screens.js', 'features/shipping.js', 'features/taxcentre.js', 'features/receipts.js', 'features/opencall.js'].map((file) => {
     const list = read(file).split('offerScreens({')[1].split('}')[0];
     return [file, [...list.matchAll(/[a-zA-Z_]\w*/g)].map((m) => m[0])];
   }));
@@ -106,7 +106,7 @@ describe('asking another screen', () => {
     expect(offered.length).toBe(new Set(offered).size);
   });
 
-  it('asks Shipping, the Tax Centre and Receipts only from files that load with them', () => {
+  it('asks Shipping, the Tax Centre, Receipts and Open Call only from files that load with them', () => {
     const together = (start) => {
       const seen = new Set([start]);
       for (const file of seen) uses[file].forEach((other) => seen.add(other));

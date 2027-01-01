@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('Open Call outbox', () => {
   it('"Send all" holds back unsubscribed addresses', () => {
-    const src = readFileSync(path.resolve(__dirname, '../src/features/opencall.js'), 'utf8');
+    const src = readScreen('opencall');
     const fn = src.slice(src.indexOf('async function ocOutboxSendAll'));
     expect(fn.slice(0, 2000)).toMatch(/_isCustomerSuppressed\(c\.email\)\) \{ held\.push/);
   });

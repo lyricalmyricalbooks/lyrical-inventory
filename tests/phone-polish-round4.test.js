@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ const html = read('index.html');
 const css = readStyles();
 // The Website orders queue moved out of main.js into its own feature module.
 const websiteOrders = read('src/features/website-orders.js');
-const opencall = read('src/features/opencall.js');
+const opencall = readScreen('opencall');
 const websiteLink = read('src/features/website-link.js');
 
 describe('Phone polish sweep (round 4)', () => {
@@ -62,7 +63,7 @@ describe('Phone polish sweep (round 4)', () => {
 
   describe('#34 Open Call duplicate actions', () => {
     it('shows Add and Import once, in the empty box while the list is empty', () => {
-      expect(opencall).toMatch(/\$\{total \|\| ocAddOpen \? `<button type="button" class="btn gold" \$\{on\.click\('ocToggleAddPanel'\)\}/);
+      expect(opencall).toMatch(/\$\{total \|\| call\.addOpen \? `<button type="button" class="btn gold" \$\{on\.click\('ocToggleAddPanel'\)\}/);
       expect(opencall).toMatch(/\$\{total \? `<button type="button" class="btn" id="oc-import-gmail-btn"/);
     });
 

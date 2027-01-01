@@ -1,3 +1,4 @@
+import { readScreen } from './helpers/features.js';
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,7 +92,7 @@ describe('writes skipped when nothing changed', () => {
 
 describe('legacy open-call migration reads nothing of its own', () => {
   it('works from the loaded books instead of re-reading every book', () => {
-    const oc = read('src/features/opencall.js');
+    const oc = readScreen('opencall');
     const start = oc.indexOf('async function migrateLegacyOpenCalls(');
     const body = oc.slice(start, oc.indexOf('\n}\n', start));
     expect(body).not.toMatch(/cloud\.loadBook\(/);
