@@ -3,7 +3,7 @@
 import { on } from '../../lib/actions.js';
 import { receipts } from '../../features/receipts-door.js';
 import { EXPENSE_CATEGORIES } from '../../features/book-expenses.js';
-import { S, big, btn, chips, clear, dots, esc, field, ic, item, list, loading, many, money, pageTop, row, sec, sheet, shortDate, sums, to, tool } from './kit.js';
+import { S, big, btn, chips, clear, dots, esc, finder, ic, item, list, loading, many, money, pageTop, row, sec, sheet, shortDate, sums, to, tool } from './kit.js';
 
 /** @typedef {{ id: string, out: boolean, date: string, amount: number, currency: string, name: string, account: string, locked: boolean, place: string, as: string, cat: string, guess: string, guessCat: string, bill: { id: string, name: string } | null, maybe: { id: string, label: string } | null, with: string }} Line */
 /** @type {any} */
@@ -72,17 +72,21 @@ export function bankLineSheet(id) {
   };
 }
 const MOST = 80;
+/** The lines that fit what is picked and typed. */
+export function bankLinesList() {
+  const words = (S.typed.bank || '').trim().toLowerCase(), kind = S.pick.banklines || 'all';
+  const some = lines().filter((l) => (kind === 'open' ? isOpen(l) : kind === 'in' ? !l.out : kind === 'aside' ? l.place === 'aside' : kind === 'done' ? l.place === 'done' : true) && (!words || `${l.name} ${l.amount.toFixed(2)} ${l.cat} ${l.date}`.toLowerCase().includes(words)));
+  return `${list(some.slice(0, MOST).map((l) => row({ t: l.name, d: [shortDate(l.date), isOpen(l) ? 'no answer yet' : says(l)].join(', '), warn: isOpen(l), end: `${l.out ? '' : '+'}${sum(l)}`, act: sheet('bank-line', l.id) })), 'No line has that in it.')}
+      ${some.length > MOST ? `<p class="sm pad">The latest ${MOST}. Type a shop to find an older one.</p>` : ''}`;
+}
 /** @returns {import('./kit.js').Screen} */
 export function bankLinesScreen() {
   if (!bankReady()) return { hd: pageTop('Every line'), bd: loading('Opening your bank lines') };
-  const all = lines(), words = (S.typed.bank || '').trim().toLowerCase(), kind = S.pick.banklines || 'all';
-  const some = all.filter((l) => (kind === 'open' ? isOpen(l) : kind === 'in' ? !l.out : kind === 'aside' ? l.place === 'aside' : kind === 'done' ? l.place === 'done' : true) && (!words || `${l.name} ${l.amount.toFixed(2)} ${l.cat} ${l.date}`.toLowerCase().includes(words)));
   return {
     hd: pageTop('Every line'),
-    bd: `${field('Find a line', 'bank', 'type="search" placeholder="Shop or amount"')}
-      ${chips('banklines', [['all', 'All'], ['open', 'To answer', all.filter(isOpen).length], ['done', 'In your books'], ['aside', 'Set aside'], ['in', 'Money in']], 'all')}
-      ${list(some.slice(0, MOST).map((l) => row({ t: l.name, d: [shortDate(l.date), isOpen(l) ? 'no answer yet' : says(l)].join(', '), warn: isOpen(l), end: `${l.out ? '' : '+'}${sum(l)}`, act: sheet('bank-line', l.id) })), 'No line has that in it.')}
-      ${some.length > MOST ? `<p class="sm pad">The latest ${MOST}. Type a shop to find an older one.</p>` : ''}`,
+    bd: `${finder('Find a line', 'bank', 'Shop or amount')}
+      ${chips('banklines', [['all', 'All'], ['open', 'To answer', lines().filter(isOpen).length], ['done', 'In your books'], ['aside', 'Set aside'], ['in', 'Money in']], 'all')}
+      <div data-found>${bankLinesList()}</div>`,
   };
 }
 /** @returns {import('./kit.js').Sheet} */

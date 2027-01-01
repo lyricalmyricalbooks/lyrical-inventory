@@ -152,6 +152,14 @@ describe('bookshops', () => {
     expect(s.stores[0].amountOwed).toBe(48);
   });
 
+  it.each([[60, 1.5, 1.5], [45, 1.5, 1.125]])('is paid in its own money for exactly what is owed (%s owed)', async (owed, was, rate) => {
+    const s = fresh(); s.harbour.stores[0].amountOwed = owed;
+    Object.assign(s.harbour.ledger[1], { amountDue: owed, sale: { currency: 'EUR', unitPrice: 33.33, gross: 66.67, due: 40, rate: was } });
+    await app.resetBook('harbour', s.harbour);
+    await open('shop', 'driftwood books'); window.openPhoneSheet('got-paid', 'driftwood books'); await wait(60);
+    await press('They paid', sheet()); await app.settle(); await wait(200);
+    expect(app.main.states.harbour.ledger.find((e) => e.id === 102)).toMatchObject({ status: 'paid', payment: { currency: 'EUR', amount: 40, rate, convertedTotal: owed, difference: 0 } });
+  });
   it('adds a shop and starts its first box', async () => {
     await open('shops'); window.openPhoneSheet('new-shop'); await wait(60);
     const set = (key, v) => { const el = sheet().querySelector(`#ph-${key}`); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };

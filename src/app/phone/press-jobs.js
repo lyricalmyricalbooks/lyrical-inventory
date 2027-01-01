@@ -30,13 +30,14 @@ export const JOB_TOOLS = {
   'bank-page': (id) => { go(hashOf('page', 'receipts')); quietly(() => { void receipts.call('openBankCheckAt', id || ''); }); },
 };
 
-/** @param {string} bookId @param {string} number */
+/** One parcel can hold several books, each with its own line: they all went, and all come back. @param {string} bookId @param {string} number */
 export function phoneParcelSent(bookId, number) {
-  const rows = (states[bookId]?.hist || []).filter((/** @type {any} */ h) => normalizeShippingOrderNumber(h.num) === number && !h.shipped && !h.voided);
+  const ids = number ? Object.keys(states) : [bookId];
+  const rows = ids.flatMap((id) => (states[id]?.hist || []).filter((/** @type {any} */ h) => normalizeShippingOrderNumber(h.num) === number && !h.shipped && !h.voided).map((/** @type {any} */ h) => ({ id, h })));
   closeSheet(() => {
-    for (const h of rows) void setOrderShipped(bookId, h, true);
+    for (const { id, h } of rows) void setOrderShipped(id, h, true);
     redraw();
-    if (rows.length) saved('Marked as sent', () => { for (const h of rows) void setOrderShipped(bookId, h, false); });
+    if (rows.length) saved('Marked as sent', () => { for (const { id, h } of rows) void setOrderShipped(id, h, false); });
   });
 }
 /** @param {string} number */

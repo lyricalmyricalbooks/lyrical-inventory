@@ -106,6 +106,8 @@ export function typeKey(was, k, max) {
 }
 /** @param {string} label @param {string} key @param {string} [more] other attributes */
 export const field = (label, key, more = '') => `<label class="fld"><span>${label}</span><input id="ph-${key}" autocomplete="off" ${on.input('showPhoneTyped', key, now('value'))} value="${esc(S.typed[key] || '')}" ${more}></label>`;
+/** A field that looks things up in the list under it ([data-found]), as you type. @param {string} label @param {string} key @param {string} place */
+export const finder = (label, key, place) => `<label class="fld"><span>${label}</span><input id="ph-${key}" type="search" autocomplete="off" enterkeyhint="search" placeholder="${esc(place)}" ${on.input('showPhoneFound', key, now('value'))} value="${esc(S.typed[key] || '')}"></label>`;
 /** What is typed in a box, or what it started with. @param {string} key @param {string | number} [was] */
 export const typed = (key, was = '') => S.typed[key] ?? String(was);
 /** A box with something in it already: its type, what it starts with. @param {string} label @param {string} key @param {string | number} [was] @param {{ type?: string, mode?: string, place?: string, under?: string }} [how] */

@@ -42,7 +42,9 @@ import { MONEY_TOOLS } from './press-money.js';
 import { JOB_TOOLS } from './press-jobs.js';
 import { TAX_TOOLS } from './press-tax.js';
 import { MORE_TOOLS } from './press-more.js';
+import { bankLinesList } from './bank.js';
 import { callList } from './call.js';
+import { ledgerList } from './tax.js';
 import { peopleList } from './people.js';
 import { putOff } from './today.js';
 
@@ -160,7 +162,7 @@ export function showPhoneTyped(key, value) {
   if (document.activeElement?.id !== `ph-${key}`) redraw();
 }
 /** What is typed in a search box changes the list under it, and leaves the box alone. @type {Record<string, () => string>} */
-const LISTS = { sell: sellList, people: peopleList, call: callList };
+const LISTS = { sell: sellList, people: peopleList, call: callList, bank: bankLinesList, ledger: ledgerList };
 /** @param {string} key @param {string} value */
 export function showPhoneFound(key, value) { S.typed[key] = value; redrawList((LISTS[key] || sellList)()); }
 /** @param {string} key @param {string} k @param {number} max @param {string} was */

@@ -102,6 +102,25 @@ describe('what is done there is kept', () => {
     expect(words()).not.toContain('Nell Grant');
     await undo(); await until(() => !h().shipped);
   });
+  it('marks every book in one parcel as sent, and all of them back', async () => {
+    const { altrove, hound } = app.main.states, one = altrove.hist.find((x) => x.num === '#LM-1259'), two = { ...structuredClone(one), sheetsId: undefined };
+    hound.hist.push(two);
+    const other = () => hound.hist.find((x) => x.num === '#LM-1259');
+    await open('shipping'); await press('Nell Grant'); await press('It’s already sent', sheet()); await until(() => one.shipped && other().shipped);
+    expect(words()).not.toContain('Nell Grant');
+    await undo(); await until(() => !one.shipped && !other().shipped);
+    hound.hist.splice(hound.hist.indexOf(other()), 1);
+  });
+  it.each([['banklines', 'bank', 'green grocer', /GREEN GROCER/], ['ledger', 'ledger', 'hill street', /Hill Street/]])('finds a line on %s while you type', async (screen, key, said, hit) => {
+    await open(screen); await until(() => hit.test(words()));
+    const box = layer().querySelector(`#ph-${key}`), rows = () => [...layer().querySelectorAll('[data-found] .row')].map((r) => words(r)), before = rows().length;
+    box.focus(); box.value = said; box.dispatchEvent(new Event('input', { bubbles: true })); await wait();
+    expect(layer().querySelector(`#ph-${key}`)).toBe(box);
+    expect(rows().length).toBeGreaterThan(0); expect(rows().length).toBeLessThan(before);
+    box.value = 'zzzz'; box.dispatchEvent(new Event('input', { bubbles: true })); await wait();
+    expect(words()).toContain('No line has that in it.');
+    box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); box.blur();
+  });
   it('says which order a postage cost was for', async () => {
     await open('postage');
     window.showPhoneChoice('postage:7007', '#LM-1256'); await wait();

@@ -218,8 +218,10 @@ export function savePaid(key) {
   for (const { bookId, e } of unpaidSales(s)) {
     if (off[rowKey({ bookId, e })]) continue;
     const code = codeOf(bookId), due = expectedConsignmentPayment(e, code);
-    // A sale made in the shop's own currency is paid in it, at the rate the sale already has.
-    const rec = due.currency === code ? null : consignmentPaymentRecord({ amountDue: e.amountDue, bookCur: code, payCur: due.currency, payAmount: due.amount, fxRate: Number(e.sale?.rate), date: today() });
+    // A sale made in the shop's own currency is paid in it. Its own rate holds only while it still gives what is owed:
+    // when a book changes currency the sum owed is restated and the sale's rate is not.
+    const owed = Number(e.amountDue) || 0, was = Number(e.sale?.rate), fxRate = roundCents(due.amount * was) === roundCents(owed) ? was : owed / due.amount;
+    const rec = due.currency === code && roundCents(due.amount) === roundCents(owed) ? null : consignmentPaymentRecord({ amountDue: owed, bookCur: code, payCur: due.currency, payAmount: due.amount, fxRate, date: today() });
     const out = payShopSale(bookId, e, rec).result;
     if (out.ok) done.push({ bookId, e, owed: out.owed || 0 });
   }

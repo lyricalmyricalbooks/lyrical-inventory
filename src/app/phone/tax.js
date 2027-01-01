@@ -13,7 +13,7 @@ import { checkSteps } from '../../features/ledger-checks.js';
 import { moneyLinkHtml } from '../../features/money-links.js';
 import { datesFor } from '../../features/tax-dates.js';
 import { taxCentre } from '../../features/taxcentre-door.js';
-import { S, app, barChart, big, btn, chips, clear, coverOf, dots, esc, field, figures, ic, item, list, loading, many, mark, money, monthName, note, pageTop, row, sec, sheet, shortDate, sums, to, tool } from './kit.js';
+import { S, app, barChart, big, btn, chips, clear, coverOf, dots, esc, figures, finder, ic, item, list, loading, many, mark, money, monthName, note, pageTop, row, sec, sheet, shortDate, sums, to, tool } from './kit.js';
 
 /** Fetched the first time one of these screens opens, then drawn again. */
 const centre = () => { const m = taxCentre.module(); if (!m) void taxCentre.get().then(() => dispatchEvent(new Event('website-link-changed')), () => {}); return m; };
@@ -121,21 +121,28 @@ function opens(r) {
   return '';
 }
 const MOST = 60;
-/** @returns {import('./kit.js').Screen} */
-export function ledgerScreen() {
+/** The lines that fit what is picked and typed, and what they come to. */
+export function ledgerList() {
   const m = centre();
-  if (!m) return notYet('Ledger');
-  const year = yearPicked(), kind = S.pick.ledger || 'all', words = (S.typed.ledger || '').trim().toLowerCase(), all = m._tcBuildLedger(year).allLedger, missing = all.filter(noReceipt).length;
+  if (!m) return '';
+  const kind = S.pick.ledger || 'all', words = (S.typed.ledger || '').trim().toLowerCase(), all = m._tcBuildLedger(yearPicked()).allLedger;
   const rows = all.filter((/** @type {any} */ r) => (kind === 'in' ? r.isIncome : kind === 'out' ? !r.isIncome : kind === 'none' ? noReceipt(r) : true) && (!words || `${r.date} ${r.type} ${r.desc} ${r.cat} ${r.ref} ${r.origAmount}`.toLowerCase().includes(words)))
     .sort((/** @type {any} */ a, /** @type {any} */ b) => String(b.date || '').localeCompare(String(a.date || '')));
   const sum = (/** @type {(r: any) => boolean} */ of) => rows.filter(of).reduce((/** @type {number} */ n, /** @type {any} */ r) => n + (r.baseAmount || 0), 0), inn = sum((r) => r.isIncome), out = sum((r) => !r.isIncome);
   const some = Number(S.pick['ledger-more'] || MOST);
+  return `<div class="card">${sums([['In', cad(inn)], ['Out', cad(out)], ['Left', `${inn < out ? '−' : ''}${cad(Math.abs(inn - out))}`, true]])}</div><div class="in1"></div>
+      ${list(rows.slice(0, some).map((/** @type {any} */ r) => row({ t: r.desc || r.type, d: [r.date && shortDate(r.date), r.cat || r.type, noReceipt(r) && 'no receipt'].filter(Boolean).join(', '), warn: noReceipt(r), end: `${r.isIncome ? '+' : '−'}${cad(Math.abs(r.baseAmount || 0))}`, small: r.hasRateError ? 'no rate yet' : r.origCurrency && r.origCurrency !== 'CAD' ? money(r.origAmount, r.origCurrency) : '', act: opens(r) })), 'No line has that in it.')}
+      ${rows.length > some ? `<div class="acts">${btn(`Show more, ${rows.length - some} left`, on.click('showPhoneChoice', 'ledger-more', String(some + MOST)), 'w s')}</div>` : ''}`;
+}
+/** @returns {import('./kit.js').Screen} */
+export function ledgerScreen() {
+  const m = centre();
+  if (!m) return notYet('Ledger');
+  const missing = m._tcBuildLedger(yearPicked()).allLedger.filter(noReceipt).length;
   return {
     hd: pageTop('Ledger', dots(sheet('tax'))),
-    bd: `${field('Find a line', 'ledger', 'type="search" placeholder="What, number or category"')}${yearChips()}${chips('ledger', [['all', 'All'], ['in', 'Sales'], ['out', 'Costs'], ['none', 'No receipt', missing]], 'all')}
-      <div class="card">${sums([['In', cad(inn)], ['Out', cad(out)], ['Left', `${inn < out ? '−' : ''}${cad(Math.abs(inn - out))}`, true]])}</div><div class="in1"></div>
-      ${list(rows.slice(0, some).map((/** @type {any} */ r) => row({ t: r.desc || r.type, d: [r.date && shortDate(r.date), r.cat || r.type, noReceipt(r) && 'no receipt'].filter(Boolean).join(', '), warn: noReceipt(r), end: `${r.isIncome ? '+' : '−'}${cad(Math.abs(r.baseAmount || 0))}`, small: r.hasRateError ? 'no rate yet' : r.origCurrency && r.origCurrency !== 'CAD' ? money(r.origAmount, r.origCurrency) : '', act: opens(r) })), 'No line has that in it.')}
-      ${rows.length > some ? `<div class="acts">${btn(`Show more, ${rows.length - some} left`, on.click('showPhoneChoice', 'ledger-more', String(some + MOST)), 'w s')}</div>` : ''}`,
+    bd: `${finder('Find a line', 'ledger', 'What, number or category')}${yearChips()}${chips('ledger', [['all', 'All'], ['in', 'Sales'], ['out', 'Costs'], ['none', 'No receipt', missing]], 'all')}
+      <div data-found>${ledgerList()}</div>`,
   };
 }
 
