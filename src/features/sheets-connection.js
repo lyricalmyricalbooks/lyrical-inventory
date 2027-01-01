@@ -5,7 +5,8 @@ import {
 } from '../core/sheet-address.js';
 import { activeBook } from '../core/store.js';
 import { isTestBookId } from '../core/test-books.js';
-import { _processQueue, _sheetsQueue, scheduleMoneyOutSheetSyncAll } from './sheets-bridge.js';
+import { _processQueue, _sheetsQueue } from '../core/sheet-queue.js';
+import { scheduleMoneyOutSheetSyncAll } from './sheets-bridge.js';
 import { exposeToPage } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { BACKEND_FEATURES, isCloudRoute, loadBackendRoutes } from '../lib/cloud-api.js';

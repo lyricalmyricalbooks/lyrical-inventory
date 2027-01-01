@@ -11,7 +11,7 @@ import { fromCents, toCents } from '../lib/cents.js';
 import { maybeAutoPayInvoiceForLedger } from './bookshop-sales.js';
 import { settlePayoutRequests } from './dashboard.js';
 import { invoicePaymentTarget } from './invoices.js';
-import { makeEventId, syncToSheets } from './sheets-bridge.js';
+import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { settleLedgerSalePaid } from '../core/store-ledger.js';

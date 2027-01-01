@@ -26,8 +26,8 @@ import { localDay, today } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
-import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { addSaleToState, syncHistoryVoidDeletion } from '../actions/sales-ledger.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {

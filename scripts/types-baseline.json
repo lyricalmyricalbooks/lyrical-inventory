@@ -1,4 +1,11 @@
 {
+ "src/actions/consignment-moves.js": {
+  "TS2339": 5
+ },
+ "src/actions/sales-ledger.js": {
+  "TS2339": 9,
+  "TS2345": 1
+ },
  "src/agent/change-rules.js": {
   "TS2554": 1
  },
@@ -176,10 +183,6 @@
   "TS2353": 1,
   "TS2739": 1
  },
- "src/features/consignment-moves.js": {
-  "TS2339": 5,
-  "TS2362": 1
- },
  "src/features/customers.js": {
   "TS2339": 4
  },
@@ -274,10 +277,6 @@
   "TS2362": 1,
   "TS2363": 1
  },
- "src/features/sales-ledger.js": {
-  "TS2339": 9,
-  "TS2345": 2
- },
  "src/features/sheets-bridge.js": {
   "TS2339": 3
  },
@@ -336,7 +335,6 @@
   "TS2345": 4
  },
  "src/features/website-orders.js": {
-  "TS2339": 2,
   "TS2362": 1,
   "TS2363": 1,
   "TS2365": 1

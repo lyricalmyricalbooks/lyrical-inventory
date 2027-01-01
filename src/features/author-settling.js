@@ -3,7 +3,7 @@
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { authorSettlementDue } from './author-links.js';
 import { settlePayoutRequests, syncArtistSettlementSales } from './dashboard.js';
-import { makeEventId, syncToSheets } from './sheets-bridge.js';
+import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { applyArtistSettlement, planSettlementForPayment, pricedExpensesFromTag } from '../lib/artist-settlement.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';

@@ -19,6 +19,7 @@ import { reconcileSync, renderReconcile } from '../features/payments-list.js';
 import { renderProfitSettings } from '../features/profit-settings.js';
 import { renderReviewInbox } from '../features/review-inbox.js';
 import { refreshSettingsHome } from '../features/settings-home.js';
+import { pruneScope, renderSheetsLog, updateBulkProgress } from '../features/sheets-bridge.js';
 import { checkSheetsVersion } from '../features/sheets-connection.js';
 import { sweepStripeInvoicePayments } from '../features/stripe-watch.js';
 import { openSyncClashes } from '../features/sync-review.js';
@@ -47,6 +48,7 @@ export function startScreens() {
     renderProfitSettings,
     renderReviewInbox,
     refreshSettingsHome,
+    pruneScope, renderSheetsLog, updateBulkProgress,
     checkSheetsVersion,
     sweepStripeInvoicePayments,
     openSyncClashes,

@@ -3,8 +3,8 @@
 // are in bookshops.js; the ledger table is in bookshop-ledger.js.
 import { activeBook, BOOKS, getBook, getState } from '../core/store.js';
 import { moveHtml } from './bento.js';
-import { recordStoreReturn, recordStoreSale } from './consignment-moves.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { recordStoreReturn, recordStoreSale } from '../actions/consignment-moves.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { consignmentSyncPayload } from '../lib/consignment.js';
 import {

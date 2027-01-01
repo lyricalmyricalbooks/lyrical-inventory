@@ -68,7 +68,8 @@ import {
   settleUpHtml,
   settleUpModel,
 } from '../lib/settle-up-view.js';
-import { makeEventId, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
+import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
+import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { on } from '../lib/actions.js';
 import { fetchLiveRate } from '../core/exchange-rates.js';
 import { $, setFigure as animateCountValue } from '../lib/dom.js';

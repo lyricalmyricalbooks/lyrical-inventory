@@ -23,12 +23,12 @@ npm run e2e            # browser walk-throughs: fair day, website order, offline
 npm run shots          # phone screenshots (scripts/phone-shots/)
 ```
 
-On Windows PowerShell, use `npm.cmd` in place of `npm` if scripts are blocked.
+On Windows PowerShell, use `npm.cmd` if scripts are blocked.
 
 CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
 can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
 "Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
-`deploy.yml` publishes `main` to GitHub Pages once CI has passed on it, so a red `main` is not live. It can fail silently after a merge ("artifact not found"), so check the deploy run after merging.
+`deploy.yml` publishes `main` to GitHub Pages once CI has passed on it, so a red `main` is not live. It can fail silently ("artifact not found"), so check it after merging.
 
 ## Layout
 
@@ -36,6 +36,7 @@ can affect the app (its `changes` job). `ready to merge` is green when all of th
 index.html              App shell (single page, offline PWA)
 src/main.js             Starts the app, nothing else; nothing imports it
 src/app/                Joins it up: pages, sign-in, names buttons may call
+src/actions/            What may be done to a book (a sale, a void...), through changeBook
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or job (pos, invoices, shipping...)
 src/lib/                Shared helpers, mostly pure (cents.js for money, csv, carriers/...)
@@ -43,7 +44,7 @@ src/firebase.js         Firestore + Auth
 src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
                         pages/ one sheet per page; see src/styles/CLAUDE.md
 apps-script/            Google Apps Script (Code.gs; copy verbatim to public/gas-code.txt, see warning below)
-backend/server.js       Optional local Node helper for development (npm run dev:backend / dev:all); not deployed
+backend/server.js       Optional local Node helper (npm run dev:backend / dev:all); not deployed
 android/                Android wrapper assets
 tests/                  Vitest tests
 docs/                   Carrier API rules (Canada Post, Chit Chats), receipt finder setup, design hand-offs
@@ -70,13 +71,14 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 
 ## Constraints every change and suggestion must respect
 > [!IMPORTANT]
-> - **Vanilla JS:** No framework (no React/Vue/Svelte) and no runtime dependencies. Vite is the bundler and must stay a thin build step — don't add framework runtimes or a heavier toolchain on top of it.
+> - **Vanilla JS:** No framework (no React/Vue/Svelte) and no runtime dependencies. Vite is the bundler and must stay a thin build step: no heavier toolchain on top of it.
 > - **Serverless Backend:** Firebase Firestore database and static hosting on GitHub Pages. No server or secret keys in client code.
 > - **Offline Resilience:** Must work fully offline (PWA) and synchronize local queue states later.
-> - **Local helper server:** `backend/server.js` (`npm run dev:backend`) is a local helper for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
+> - **Local helper server:** `backend/server.js` is for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
 > - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
 > - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. Other code is refused (`scripts/page-policy.mjs`).
-> - **Layout:** `lib` < `core` < `features` < `app`, and no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
+> - **Layout:** `lib` < `core` < `actions` < `features` < `app`, no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
+> - **Changing a book:** only with `changeBook` (`src/actions/change-book.js`), never by hand plus `saveState`.
 
 > [!WARNING]
 > **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.
@@ -122,7 +124,7 @@ The owner reads recent commits in the app's **What's new** window ([src/lib/what
 - `For you: <one sentence on what changed for them>`
 - `Try it: <where to click to use it>` — only when there is something to try.
 
-Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave those lines out.
+Internal work (tests, refactors, CI) is hidden automatically; leave them out.
 
 ## Customizations & Style Guidelines
 - **Raise the UX/UI at every point you can.** The owner's standing ask (2026-12-01): the experience and look are not good enough yet, so every change that touches a screen leaves that screen clearly better on phone and desktop (clearer wording, spacing, hierarchy, states, touch targets), within Colophon and the existing layout. It is part of the same change, never a separate polish step; backend-only, test-only and database-only work is exempt.
@@ -162,4 +164,4 @@ Purely internal work (tests, refactors, docs, CI) is hidden automatically; leave
 
 ## Claude Code notes
 - `.claude/skills/run-lyrical-inventory/` runs and screenshots the app; use it for every change the owner can see.
-- `.agents/skills/` holds the longer procedures (offline sync, ledger, tests, release). Read the one that fits the change; they are not needed for small fixes.
+- `.agents/skills/` holds the longer procedures (offline sync, ledger, tests, release): read the one that fits.

@@ -3,7 +3,7 @@ import { saveState } from '../core/book-saves.js';
 import { renderCurrent, switchTab, updateAllOverview } from '../core/navigation.js';
 import { activeBook, getState, states, withActiveBook } from '../core/store.js';
 import { mintArtistTransferBundleLink, mintArtistTransferPayLink } from './author-links.js';
-import { recordOrder, recordOrderPendingTransfer } from './sales-ledger.js';
+import { recordOrder, recordOrderPendingTransfer } from '../actions/sales-ledger.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
 import { applyReceiptAddition, isReceiptAddition, receiptAdditionApplied } from '../lib/expense-receipts.js';

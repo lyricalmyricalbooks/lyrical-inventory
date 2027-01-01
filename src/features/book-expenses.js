@@ -7,7 +7,8 @@ import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, no
 import { storageRead } from '../lib/safe-storage.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
-import { syncToSheets, notifyPublisherSubmission } from './sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
+import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { expenseTotalsCopy, expenseLedgerTotals, totalsByCurrency } from '../lib/expense-totals.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { receiptLinkLabel, MAX_RECEIPT_PICKS } from '../lib/receipt-picks.js';

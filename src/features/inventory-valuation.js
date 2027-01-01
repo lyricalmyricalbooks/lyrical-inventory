@@ -15,7 +15,7 @@
 // throwing at click time.
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
 import { posCadRate } from './pos.js';
-import { makeEventId, syncToSheets } from './sheets-bridge.js';
+import { makeEventId, syncToSheets } from '../core/sheet-queue.js';
 import { coverHtml } from './bento.js';
 import { closeM, openM } from '../lib/modal.js';
 import { fmtPaperD } from '../lib/dates.js';

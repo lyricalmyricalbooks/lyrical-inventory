@@ -6,7 +6,7 @@
 // are in consignment-moves.js.
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { moveHtml, personHtml, storeBarHtml } from './bento.js';
-import { shipToStore } from './consignment-moves.js';
+import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
@@ -443,9 +443,7 @@ export function confirmBulkSend() {
   if (!picks.length) { showToast('Select at least one store and a quantity', 'warn'); return; }
   const totalQty = picks.reduce((a, p) => a + p.qty, 0);
   if (totalQty > s.stock) { showToast(`Only ${s.stock} in stock — you selected ${totalQty}`, 'err'); return; }
-  picks.forEach((p, i) => {
-    shipToStore(activeBook, p.st.id, { qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes, id: Date.now() + i, save: false });
-  });
-  closeM('bulk-send'); renderStores(); screens.renderLedger(); screens.updateDash(); saveState(activeBook);
+  shipToStores(activeBook, picks.map(p => ({ storeId: p.st.id, qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes })));
+  closeM('bulk-send'); renderStores(); screens.renderLedger(); screens.updateDash();
   showToast(`✓ Sent ${totalQty} book${totalQty > 1 ? 's' : ''} to ${picks.length} store${picks.length > 1 ? 's' : ''}`);
 }

@@ -24,8 +24,8 @@
 // checks again. Loaded on first use, so it costs nothing at start-up.
 
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
-import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
-import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from './consignment-moves.js';
+import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from '../actions/sales-ledger.js';
+import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from '../actions/consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';

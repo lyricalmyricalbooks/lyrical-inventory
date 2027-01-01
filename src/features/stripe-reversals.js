@@ -2,7 +2,7 @@
 // raised once each, and the publisher's one-tap reversal with its Undo. The
 // background check (stripe-watch.js) finds them; nothing is reversed by itself.
 import { BOOKS, states, withActiveBook } from '../core/store.js';
-import { unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
+import { unvoidHistEntry, voidHistEntry } from '../actions/sales-ledger.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { localDay } from '../lib/calendar-day.js';
 import { fmtD } from '../lib/money.js';

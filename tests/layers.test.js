@@ -2,6 +2,7 @@
 //   main.js      starts everything; nothing imports it
 //   app          going from page to page, signing in, what the buttons may call
 //   features     one file per screen or job          agent   the assistant, which works the screens
+//   actions      what may be done to a book: a sale, a void, copies to a shop. The only place that changes its records
 //   core         the books, saving, who is signed in
 //   lib          helpers that know nothing about the app
 // Nor may files need each other in a circle: then none can be understood, tested or loaded without the rest. When one
@@ -14,10 +15,11 @@ const src = path.resolve(import.meta.dirname, '../src');
 const MAY_USE = {
   lib: ['lib'],
   core: ['core', 'lib', 'test-profile-boot.js'],
-  features: ['features', 'agent', 'core', 'lib', 'test-profile-boot.js'],
-  agent: ['agent', 'features', 'core', 'lib'],
-  app: ['app', 'agent', 'features', 'core', 'lib', 'test-profile-boot.js'],
-  'main.js': ['app', 'features', 'core', 'lib', 'firebase.js', 'test-profile-boot.js'],
+  actions: ['actions', 'core', 'lib'],
+  features: ['features', 'agent', 'actions', 'core', 'lib', 'test-profile-boot.js'],
+  agent: ['agent', 'features', 'actions', 'core', 'lib'],
+  app: ['app', 'agent', 'features', 'actions', 'core', 'lib', 'test-profile-boot.js'],
+  'main.js': ['app', 'features', 'actions', 'core', 'lib', 'firebase.js', 'test-profile-boot.js'],
   'firebase.js': ['lib'],
   'test-profile-boot.js': ['lib'],
 };

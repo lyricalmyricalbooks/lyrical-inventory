@@ -23,7 +23,7 @@
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
 import { BOOK_LIST, BOOKS, defaultState, states, withActiveBook } from '../core/store.js';
-import { voidHistEntry } from './sales-ledger.js';
+import { voidHistEntry } from '../actions/sales-ledger.js';
 import { calculateArtistEarnings } from './profit-settings.js';
 import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedArtistSettlement } from './dashboard.js';
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';

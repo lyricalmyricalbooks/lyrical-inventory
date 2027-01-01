@@ -67,6 +67,7 @@ import { scheduleWebsiteFeedPublish } from './features/website-link.js';
 import { startActions } from './app/actions.js';
 import { startIntegrations } from './app/integrations.js';
 import { startLoadBooks } from './app/load-books.js';
+import { lastChanges } from './actions/change-book.js';
 import { startMoveToFirestore } from './app/move-to-firestore.js';
 import { switchBook, switchTab } from './app/pages.js';
 import { startPageNames } from './app/page-names.js';
@@ -78,7 +79,7 @@ import { initStartup, startSignIn } from './app/sign-in.js';
 // Tells the boot watchdog in index.html that the bundle and every import it needs loaded, so it stands down instead of
 // reporting a failed start.
 window.__lmAppLoaded = true;
-describeAppInErrors({ role: () => (authorIsSignedIn() ? 'author' : 'anon'), book: () => activeBook });
+describeAppInErrors({ role: () => (authorIsSignedIn() ? 'author' : 'anon'), book: () => activeBook, changes: lastChanges });
 installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGetIdToken() : ''));
 
 // ── How the pieces reach each other

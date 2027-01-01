@@ -11,7 +11,7 @@ import { closeM, openM } from '../lib/modal.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import { printPage } from '../lib/print-look.js';
 import { boxCopies, boxLine, paceWords, planBoxes } from '../lib/shop-topup.js';
-import { shipToStore } from './consignment-moves.js';
+import { shipToStore } from '../actions/consignment-moves.js';
 import { today } from '../lib/calendar-day.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';

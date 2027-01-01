@@ -2,7 +2,7 @@
 import { saveState } from '../core/book-saves.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { activeBook, getBook, getState, states } from '../core/store.js';
-import { recordGratuity } from './sales-ledger.js';
+import { recordGratuity } from '../actions/sales-ledger.js';
 import { exposeToPage } from '../lib/actions.js';
 import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { today } from '../lib/calendar-day.js';
@@ -69,7 +69,7 @@ export async function submitGratuity(ev) {
     const expenseIt = $('g-expense-cb') && $('g-expense-cb').checked;
     const expenseEach = expenseIt ? (parseFloat($('g-exp-val').value) || 0) : 0;
     // The save itself (stock, history row, optional expense, Sheet row) is
-    // recordGratuity in features/sales-ledger.js, shared with Quick log.
+    // recordGratuity in actions/sales-ledger.js, shared with Quick log.
     const bookId = activeBook;
     const done = await recordGratuity(bookId, { qty, ref, notes, date, gratSource, expenseEach });
     if (!done.ok) { showToast('⚠ Not enough stock on hand', 'warn'); return; }

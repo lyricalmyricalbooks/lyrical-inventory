@@ -23,7 +23,7 @@ import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { saveState } from '../core/book-saves.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { registerSyncView, renderFairSyncPill } from './sync-status.js';
-import { recordOrder, voidHistEntry } from './sales-ledger.js';
+import { recordOrder, voidHistEntry } from '../actions/sales-ledger.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';

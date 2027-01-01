@@ -3,7 +3,7 @@
 // What a payment is, and writing its sale, is in stripe-payments.js.
 import { BOOKS, BOOK_LIST, activeBook, states } from '../core/store.js';
 import { moneyLinkHtml } from './money-links.js';
-import { voidHistEntry } from './sales-ledger.js';
+import { voidHistEntry } from '../actions/sales-ledger.js';
 import { recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 import { _stripeFmtMoney } from './stripe-fees.js';
 import {

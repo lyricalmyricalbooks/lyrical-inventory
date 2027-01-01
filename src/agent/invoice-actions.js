@@ -16,7 +16,7 @@ import {
   attachStripeLink, bumpInvoiceSeq, dropInvoice, emailInvoice, invoicePaymentTarget, linkInvoiceSales, nextInvoiceNumber,
   recordInvoicePayment, renderInvoices, wantsStripeLink,
 } from '../features/invoices.js';
-import { syncToSheets } from '../features/sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';

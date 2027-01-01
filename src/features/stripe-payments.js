@@ -3,7 +3,7 @@
 // writing the sale to the right book. The Payments page (payments-list.js) and
 // the background check both use this.
 import { BOOKS, states } from '../core/store.js';
-import { writeOrderToLedger } from './sales-ledger.js';
+import { writeOrderToLedger } from '../actions/sales-ledger.js';
 import { localDay, today } from '../lib/calendar-day.js';
 import { stripeChargeOfRow } from '../lib/money-trail.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';

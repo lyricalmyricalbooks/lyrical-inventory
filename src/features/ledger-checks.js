@@ -20,7 +20,7 @@ import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
 import { _setExpenseAmount } from './tax-records.js';
 import { receipts } from './receipts-door.js';
-import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
+import { voidHistEntry, unvoidHistEntry } from '../actions/sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
 import '../styles/pages/ledger-checks.css';
 import { today } from '../lib/calendar-day.js';

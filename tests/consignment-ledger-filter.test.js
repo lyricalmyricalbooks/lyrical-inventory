@@ -18,7 +18,7 @@ const root = process.cwd();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const css = readStyles();
 // The send, sale and return rows are minted by the shared consignment steps.
-const movesJs = fs.readFileSync(path.join(root, 'src/features/consignment-moves.js'), 'utf8');
+const movesJs = fs.readFileSync(path.join(root, 'src/actions/consignment-moves.js'), 'utf8');
 
 // A ledger shaped like the real one: shipments and returns are minted with
 // amountDue 0, only Sale rows carry money and a paid/pending status.

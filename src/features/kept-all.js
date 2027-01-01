@@ -2,7 +2,7 @@
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';

@@ -34,10 +34,10 @@ export const LIB_PATHS = fs.existsSync(LIB_DIR)
 // src/core holds the shared book data (core/store.js: BOOKS, states,
 // getState, defaultState, …), moved out of main.js for the same reason.
 const CORE_DIR = path.resolve(__dirname, '../../src/core');
-export const CORE_PATHS = fs.existsSync(CORE_DIR)
-  ? fs.readdirSync(CORE_DIR).filter(f => f.endsWith('.js'))
-      .map(f => path.join(CORE_DIR, f))
-  : [];
+// src/actions, what may be done to a book, sits right on top of core and counts with it.
+const ACTIONS_DIR = path.join(path.dirname(CORE_DIR), 'actions');
+export const CORE_PATHS = [CORE_DIR, ACTIONS_DIR]
+  .flatMap(dir => fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => path.join(dir, f)));
 
 // src/app is what goes on around the pages: going from one to the next, loading the books, signing in.
 const APP_DIR = path.resolve(__dirname, '../../src/app');

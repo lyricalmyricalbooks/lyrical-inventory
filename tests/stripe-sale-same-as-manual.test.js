@@ -39,8 +39,20 @@ function harness({ currency = 'CAD', invoices = [] } = {}) {
     renderHist: vi.fn(),
     updateDash: vi.fn(),
   };
+  // actions/change-book.js, in short: the change, the figures, one save, then the sheet (its own test is change-book.test.js).
+  let rows = [];
+  deps.sendRow = (row) => rows.push(row);
+  deps.changeBook = (id, _what, change) => {
+    if (!states[id]) throw new Error('Unknown book');
+    rows = [];
+    const result = change(states[id], BOOKS[id]);
+    deps.recomputeAfters(states[id], BOOKS[id]);
+    deps.saveState(id);
+    rows.forEach((row) => deps.syncToSheets(typeof row === 'function' ? row() : row));
+    return { result };
+  };
   const api = buildHarness({
-    names: ['recordOrder', 'writeOrderToLedger', 'addSaleToState', '_reconApplySaleToBook'],
+    names: ['recordOrder', 'redrawAfterSale', 'writeOrderToLedger', 'newSaleSheetRow', 'addSaleToState', '_reconApplySaleToBook'],
     deps,
     returns: '{ recordOrder, _reconApplySaleToBook }',
   });

@@ -72,7 +72,7 @@ import { describeReminderArming, invoiceReminderState, reminderSettings } from '
 import { pdfLinkPlacements, pdfSafeLinkUrl } from '../lib/pdf-links.js';
 import { followableUrl } from '../lib/receipt-links.js';
 import { createStripePriceAndLink } from '../lib/stripe-payment-link.js';
-import { syncToSheets } from './sheets-bridge.js';
+import { syncToSheets } from '../core/sheet-queue.js';
 import { buildWebsiteInvoice, followWebsiteInvoice, isExtraLine, isWebsiteInvoice, websiteInvoiceId } from '../lib/website-invoice.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';

@@ -61,7 +61,7 @@ import {
 } from '../lib/link-details.js';
 import { coverHtml } from './bento.js';
 import { addWebsiteInvoice, updateWebsiteInvoice } from './invoices.js';
-import { syncHistRowToSheets, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
+import { syncHistRowToSheets, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from '../actions/sales-ledger.js';
 import { _fxRateCache, fetchHistoricalRate } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { scheduleRender } from '../core/navigation.js';
