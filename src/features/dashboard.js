@@ -57,7 +57,7 @@ import {
   unpaidSalesSummary,
   tierEffectiveCap,
 } from '../lib/earnings.js';
-import { escapeHtml, safeHttpUrl, jsArg } from '../lib/html.js';
+import { escapeHtml, safeHttpUrl } from '../lib/html.js';
 import { deriveStockBreakdown, inventoryBreakdown } from '../lib/inventory.js';
 import { rowsByKey } from '../lib/merge-state.js';
 import { confirmDialog } from '../lib/modal.js';
@@ -86,6 +86,7 @@ import {
   settleUpModel,
 } from '../lib/settle-up-view.js';
 import { makeEventId, notifyPublisherSubmission, syncToSheets } from './sheets-bridge.js';
+import { on } from '../lib/actions.js';
 
 // ── DASHBOARD (per book)
 // Gross of direct-to-artist sales the artist has collected but not yet forwarded.
@@ -181,8 +182,8 @@ function channelMixEmptyHtml() {
     <strong>No sales on this book yet</strong>
     <span>Once orders start landing, this is where you will see which channel is actually carrying the book — the shop, the fairs, or the stores that stock it.</span>
     <div class="sys-empty-actions">
-      <button class="btn gold lg" onclick="switchTab('manual')">+ Record a sale</button>
-      <button class="btn lg" onclick="switchTab('consignment')">Send stock to a store</button>
+      <button class="btn gold lg" ${on.click('switchTab', 'manual')}>+ Record a sale</button>
+      <button class="btn lg" ${on.click('switchTab', 'consignment')}>Send stock to a store</button>
     </div>
   </div>`;
 }
@@ -977,7 +978,7 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
           <div style="font-weight:600; color:var(--os-second); font-size:14px;">The artist requested a payout of ${escapeHtml(fmt(pending.amount, cur))}</div>
           <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">Requested ${escapeHtml(pending.requestedAt ? localDay(pending.requestedAt) : '—')} · ${escapeHtml(fmt(owed, cur))} currently owed</div>
         </div>
-        <button class="btn gold" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">Record payout</button>
+        <button class="btn gold" ${on.click('toggleArtistPayoutForm', String(bookId))}>Record payout</button>
       </div>`;
   }
 
@@ -996,7 +997,7 @@ function getPayoutRequestHtml(bookId, stats, cur, owed) {
           <div style="font-size:12.5px; color:var(--os-muted); margin-top:2px;">your share of profit, not yet paid out</div>
         </div>
         <button class="btn gold" id="request-payout-btn-${safeBookId}" style="padding:10px 18px; font-size:13px;"
-          onclick="requestArtistPayout(${jsArg(bookId)})">${pending ? 'Send reminder' : 'Request payout'}</button>
+          ${on.click('requestArtistPayout', String(bookId))}>${pending ? 'Send reminder' : 'Request payout'}</button>
       </div>
       ${pendingHtml}
     </div>`;
@@ -1045,8 +1046,8 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
         </div>
         <p class="ps-payout-preview">${escapeHtml(summary.detail)} ${p.notes ? escapeHtml(p.notes) : ''}</p>
         <div class="ps-payout-actions">
-          <button class="btn sys-target" onclick="copyArtistSettlement(${jsArg(bookId)}, ${jsArg(p.id)})">Copy explanation</button>
-          ${!isAuthor() ? `<button class="btn tx sys-target" onclick="undoRecordedArtistSettlement(${jsArg(bookId)}, ${jsArg(p.id)})">Undo settlement</button>` : ''}
+          <button class="btn sys-target" ${on.click('copyArtistSettlement', String(bookId), String(p.id))}>Copy explanation</button>
+          ${!isAuthor() ? `<button class="btn tx sys-target" ${on.click('undoRecordedArtistSettlement', String(bookId), String(p.id))}>Undo settlement</button>` : ''}
         </div>
         <details><summary>View settlement explanation</summary>
           <label for="artist-settlement-receipt-${safeBookId}-${pid}">Recorded explanation for the author</label>
@@ -1079,9 +1080,9 @@ function getPayoutHistoryHtml(stats, bookId, cur) {
           </span>
           <span class="ps-payout-row-actions">
             <button class="btn tx sm sys-target ps-payout-edit"
-              onclick="editArtistPayout(${jsArg(bookId)}, ${jsArg(p.id)})" title="Edit this payout" aria-label="Edit payout">✎</button>
+              ${on.click('editArtistPayout', String(bookId), String(p.id))} title="Edit this payout" aria-label="Edit payout">✎</button>
             <button class="btn tx sm sys-target ps-payout-del"
-              onclick="deleteArtistPayout(${jsArg(bookId)}, ${jsArg(p.id)})" title="Delete this payout" aria-label="Delete payout">✕</button>
+              ${on.click('deleteArtistPayout', String(bookId), String(p.id))} title="Delete this payout" aria-label="Delete payout">✕</button>
           </span>
         </div>`;
   }).join('');
@@ -1135,7 +1136,7 @@ function renderProfitSharingBreakdown(bookId) {
     <div class="ps-payout-section">
       <div class="ps-payout-head">
         ${head ? `<span class="sect sect-inline">${hasSettlements ? 'Payments & settlements' : 'Artist Payouts'}</span>` : ''}
-        ${payoutFormHtml ? `<button class="btn gold" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">+ Record payout</button>` : ''}
+        ${payoutFormHtml ? `<button class="btn gold" ${on.click('toggleArtistPayoutForm', String(bookId))}>+ Record payout</button>` : ''}
       </div>
       ${payoutFormHtml}
       <div class="ps-payout-list sys-container">
@@ -1214,7 +1215,7 @@ function getPayoutFormHtml(bookId, cur, owed) {
   const plan = planNetPayout(owed, st && st.artistReceivables, st && st.artistPayouts);
   const netHtml = plan.offset > 0.005 ? `
         <label class="ps-payout-net" for="ap-net-${safeBookId}">
-          <input type="checkbox" id="ap-net-${safeBookId}" checked onchange="onArtistPayoutNetChange(${jsArg(bookId)})">
+          <input type="checkbox" id="ap-net-${safeBookId}" checked ${on.change('onArtistPayoutNetChange', String(bookId))}>
           <span>Net against what the artist owes you — clears ${escapeHtml(fmt(plan.offset, cur))}, so you send ${escapeHtml(fmt(plan.cashToPay, cur))}</span>
         </label>` : '';
 
@@ -1224,11 +1225,11 @@ function getPayoutFormHtml(bookId, cur, owed) {
           <div class="form-group">
             <label for="ap-amount-${safeBookId}">Amount</label>
             <input type="number" id="ap-amount-${safeBookId}" class="ps-payout-num" step="0.01" min="0" inputmode="decimal"
-              placeholder="${owed > 0.01 ? owed.toFixed(2) : '0.00'}" oninput="previewArtistPayout(${jsArg(bookId)})">
+              placeholder="${owed > 0.01 ? owed.toFixed(2) : '0.00'}" ${on.input('previewArtistPayout', String(bookId))}>
           </div>
           <div class="form-group">
             <label for="ap-cur-${safeBookId}">Currency</label>
-            <select id="ap-cur-${safeBookId}" class="ps-payout-num" onchange="onArtistPayoutCurrencyChange(${jsArg(bookId)})">${curOptions}</select>
+            <select id="ap-cur-${safeBookId}" class="ps-payout-num" ${on.change('onArtistPayoutCurrencyChange', String(bookId))}>${curOptions}</select>
           </div>
           <div class="form-group">
             <label for="ap-date-${safeBookId}">Date</label>
@@ -1249,7 +1250,7 @@ function getPayoutFormHtml(bookId, cur, owed) {
         <div class="ps-payout-fx" id="ap-fx-row-${safeBookId}" hidden>
           <label for="ap-rate-${safeBookId}">Rate to ${escapeHtml(nativeCode)}</label>
           <input type="number" id="ap-rate-${safeBookId}" class="ps-payout-num" step="0.0001" min="0" inputmode="decimal"
-            oninput="previewArtistPayout(${jsArg(bookId)})">
+            ${on.input('previewArtistPayout', String(bookId))}>
           <span class="ps-payout-fx-note" id="ap-fx-note-${safeBookId}"></span>
         </div>
         ${netHtml}
@@ -1257,9 +1258,9 @@ function getPayoutFormHtml(bookId, cur, owed) {
              politely so a screen reader hears the overpayment warning too. -->
         <div class="ps-payout-preview" id="ap-preview-${safeBookId}" role="status" aria-live="polite"></div>
         <div class="ps-payout-actions">
-          <button class="btn gold" id="ap-save-${safeBookId}" onclick="saveArtistPayout(${jsArg(bookId)})">Save payout</button>
-          ${owed > 0.01 ? `<button class="btn" onclick="fillArtistPayoutFull(${jsArg(bookId)})">Pay full balance (${escapeHtml(fmt(plan.offset > 0.005 ? plan.cashToPay : owed, cur))})</button>` : ''}
-          <button class="btn tx" onclick="toggleArtistPayoutForm(${jsArg(bookId)})">Cancel</button>
+          <button class="btn gold" id="ap-save-${safeBookId}" ${on.click('saveArtistPayout', String(bookId))}>Save payout</button>
+          ${owed > 0.01 ? `<button class="btn" ${on.click('fillArtistPayoutFull', String(bookId))}>Pay full balance (${escapeHtml(fmt(plan.offset > 0.005 ? plan.cashToPay : owed, cur))})</button>` : ''}
+          <button class="btn tx" ${on.click('toggleArtistPayoutForm', String(bookId))}>Cancel</button>
         </div>
       </div>`;
 }

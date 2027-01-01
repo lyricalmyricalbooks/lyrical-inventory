@@ -15,7 +15,7 @@ import { saveTaxCenter } from './tax-records.js';
 import { bigCartelOrderLines, bigCartelOrderNumber } from '../lib/bigcartel-ledger-gap.js';
 import { resolveCountryCode } from '../lib/countries.js';
 import { folioIconFor } from '../lib/folio-icons.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from '../lib/order-parcel-prefill.js';
@@ -27,6 +27,7 @@ import {
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
 import { storeReversal } from '../lib/store-reversals.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
+import { now, on } from '../lib/actions.js';
 
 // The ship-to address for a consignment store, shared by the destination
 // dropdown and the searchable picker so both fill the form the same way.
@@ -262,7 +263,7 @@ function toggleShipQueueHidden() {
 }
 
 function shipQueueCloseButton() {
-  return `<button class="ship-queue-x" type="button" onclick="closeShipQueueCard()" aria-label="Close Ready to ship" title="Close — comes back when a new order arrives">✕</button>`;
+  return `<button class="ship-queue-x" type="button" ${on.click('closeShipQueueCard')} aria-label="Close Ready to ship" title="Close — comes back when a new order arrives">✕</button>`;
 }
 
 /** The "Show removed (n)" link and, when open, each removed order with Put back. */
@@ -273,10 +274,10 @@ function shipQueueHiddenHtml() {
     <ul class="ship-queue-hidden-list">
       ${hidden.map(num => `
         <li><span>${escapeHtml(num)}</span>
-          <button class="btn sm tag" type="button" onclick="unhideQueuedOrder(${jsArg(num)})">Put back</button></li>`).join('')}
+          <button class="btn sm tag" type="button" ${on.click('unhideQueuedOrder', String(num))}>Put back</button></li>`).join('')}
     </ul>` : '';
   return `
-    <button class="ship-queue-hidden-toggle" type="button" onclick="toggleShipQueueHidden()" aria-expanded="${_shipQueueShowHidden}">
+    <button class="ship-queue-hidden-toggle" type="button" ${on.click('toggleShipQueueHidden')} aria-expanded="${_shipQueueShowHidden}">
       ${_shipQueueShowHidden ? 'Hide removed' : `Show removed (${hidden.length})`}
     </button>${list}`;
 }
@@ -321,8 +322,8 @@ function renderBigCartelShipQueue() {
           ${parcel ? `<span class="ship-queue-meta">📦 ${escapeHtml(parcel)}</span>` : ''}
         </div>
         ${daysWaiting !== null ? `<span class="ship-queue-wait${late ? ' is-late' : ''}">${daysWaiting <= 0 ? 'Ordered today' : `Waiting ${escapeHtml(waitingPhrase(daysWaiting))}`}</span>` : ''}
-        <button class="btn sm outline ship-queue-btn" type="button" onclick="shipQueuedOrder(${jsArg(orderNumber)})">Ship</button>
-        <button class="ship-queue-x" type="button" onclick="hideQueuedOrder(${jsArg(orderNumber)})" aria-label="Remove ${escapeHtml(orderNumber)} from Ready to ship" title="Already sent or not shipping — remove from this list">✕</button>
+        <button class="btn sm outline ship-queue-btn" type="button" ${on.click('shipQueuedOrder', String(orderNumber))}>Ship</button>
+        <button class="ship-queue-x" type="button" ${on.click('hideQueuedOrder', String(orderNumber))} aria-label="Remove ${escapeHtml(orderNumber)} from Ready to ship" title="Already sent or not shipping — remove from this list">✕</button>
       </li>`;
   }).join('');
   const more = queue.length - MAX_ROWS;
@@ -334,7 +335,7 @@ function renderBigCartelShipQueue() {
           <p class="ship-queue-sub">${queue.length} Big Cartel order${queue.length === 1 ? ' is' : 's are'} waiting for a parcel. Oldest first.</p>
         </div>
         <div class="ship-queue-head-actions">
-          <button class="btn gold ship-queue-start" type="button" onclick="shipQueuedOrder(${jsArg(queue[0].orderNumber)})">
+          <button class="btn gold ship-queue-start" type="button" ${on.click('shipQueuedOrder', String(queue[0].orderNumber))}>
             Start with the oldest <span aria-hidden="true">→</span>
           </button>
           ${shipQueueCloseButton()}
@@ -456,7 +457,7 @@ function filterShippoDestMenu() {
       ? ` <span class="custom-dest-item-warn" title="${escapeHtml(destCountryRaw)} is not a country we recognize — set the destination country before buying a label">⚠ check country</span>`
       : '';
     return `
-      <div class="custom-dest-item ${isSelected ? 'selected' : ''}${item.shipped ? ' is-shipped' : ''}" onclick="selectShippoDestCustomItem(${masterIdx}, event)">
+      <div class="custom-dest-item ${isSelected ? 'selected' : ''}${item.shipped ? ' is-shipped' : ''}" ${on.click('selectShippoDestCustomItem', masterIdx, now('event'))}>
         <div class="custom-dest-item-header">
           <span class="custom-dest-item-title">${item.icon} ${escapeHtml(item.title)}</span>
           <span class="custom-dest-item-badge ${item.category}">${escapeHtml(item.catLabel)}</span>
@@ -483,7 +484,7 @@ function nextOrderCardHtml(justShipped) {
       <div class="cp-next-order is-done" role="status">
         <span aria-hidden="true">🎉</span>
         <span><strong>That's every order.</strong> Nothing else is waiting to ship.</span>
-        <button class="ship-queue-x cp-next-order-x" type="button" onclick="this.closest('.cp-next-order').remove()" aria-label="Close">✕</button>
+        <button class="ship-queue-x cp-next-order-x" type="button" data-action="ship.closeNext" aria-label="Close">✕</button>
       </div>`;
   }
   return `
@@ -493,10 +494,10 @@ function nextOrderCardHtml(justShipped) {
         <strong>${escapeHtml(next.title)}</strong>
         ${next.parcelSummary ? `<span class="cp-next-order-sub">📦 ${escapeHtml(next.parcelSummary)}</span>` : ''}
       </div>
-      <button class="btn gold cp-label-action-btn" type="button" onclick="shipNextOrder(${jsArg(justShipped || '')})">
+      <button class="btn gold cp-label-action-btn" type="button" ${on.click('shipNextOrder', String(justShipped || ''))}>
         <span>Ship next order</span><span aria-hidden="true">→</span>
       </button>
-      <button class="ship-queue-x cp-next-order-x" type="button" onclick="this.closest('.cp-next-order').remove()" aria-label="Close Up next">✕</button>
+      <button class="ship-queue-x cp-next-order-x" type="button" data-action="ship.closeNext" aria-label="Close Up next">✕</button>
     </div>`;
 }
 

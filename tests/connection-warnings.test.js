@@ -55,7 +55,7 @@ describe('which banks need the publisher', () => {
       { itemId: 'c', institution: 'Big Bank', needsLogin: true },
       { itemId: 'a', institution: 'Card Co', problem: 'X' },
     ], NOW));
-    expect(card).toMatchObject({ id: 'bank-health', tone: 'failed', title: 'Big Bank needs you to log in again', action: 'openBankCheck()' });
+    expect(card).toMatchObject({ id: 'bank-health', tone: 'failed', title: 'Big Bank needs you to log in again', action: ['openBankCheck'] });
     expect(card.detail).toMatch(/1 other bank also needs a look/);
   });
 
@@ -83,13 +83,13 @@ describe('the card for a connection', () => {
   it('opens AI settings for a refused AI key instead of offering "Check now"', () => {
     noteIntegrationFailure('gemini', { status: 401, message: 'API key not valid' });
     const card = appAlertEntries().find(e => e.id === 'health-gemini');
-    expect(card).toMatchObject({ actionLabel: 'Open AI settings', action: "openSettingsSection('ai')" });
+    expect(card).toMatchObject({ actionLabel: 'Open AI settings', action: ['openSettingsSection', 'ai'] });
   });
 
   it('rechecks the website link straight away', () => {
     noteIntegrationFailure('website-link', { status: 403, message: 'permission-denied' });
     const card = appAlertEntries().find(e => e.id === 'health-website-link');
-    expect(card).toMatchObject({ title: 'Website link needs signing in again', action: "recheckIntegration('website-link')" });
+    expect(card).toMatchObject({ title: 'Website link needs signing in again', action: ['recheckIntegration', 'website-link'] });
   });
 });
 
@@ -126,7 +126,7 @@ describe('Settings › Connections', () => {
     noteIntegrationFailure('bank', { status: 401, message: 'refused' });
     const rows = integrationConnectionRows();
     expect(rows.find(r => r.id === 'gemini').fix.label).toBe('Open AI settings');
-    expect(rows.find(r => r.id === 'bank').fix.action).toBe('openBankCheck()');
+    expect(rows.find(r => r.id === 'bank').fix.action).toEqual(['openBankCheck']);
   });
 });
 

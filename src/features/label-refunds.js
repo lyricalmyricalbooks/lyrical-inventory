@@ -13,9 +13,9 @@ import {
   unshipOrderForRefund,
 } from '../lib/carriers/label-refunds.js';
 import { isSettledRefund, parseRefund } from '../lib/carriers/shippo-invoices.js';
-import { jsArg } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { findPostageByKey, postageExpenseKey } from '../lib/postage-matching.js';
+import { on } from '../lib/actions.js';
 
 /** A carrier that never answered may still have done it, so that is never called a no. */
 const notRefunded = (error, err) => ({ ok: false, error, unsure: Boolean(err) && noAnswer(err) });
@@ -149,10 +149,10 @@ function labelRefundControlHtml(expense) {
   if (state === 'refunded') return '<span class="pill gray">✓ Refunded</span>';
   if (state === 'requested') {
     return `<span class="pill amber">● Refund requested</span>
-      <button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" onclick="markLabelRefundArrived(${jsArg(postageExpenseKey(expense))})" title="Record the refund once the money is back">Refund arrived</button>`;
+      <button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" ${on.click('markLabelRefundArrived', String(postageExpenseKey(expense)))} title="Record the refund once the money is back">Refund arrived</button>`;
   }
   if (!canRequestRefund(expense, expenses)) return '';
-  return `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted);" onclick="requestLabelRefund(${jsArg(postageExpenseKey(expense))})" title="Cancel an unused label and get the postage back">↩ Refund label</button>`;
+  return `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted);" ${on.click('requestLabelRefund', String(postageExpenseKey(expense)))} title="Cancel an unused label and get the postage back">↩ Refund label</button>`;
 }
 
 export {

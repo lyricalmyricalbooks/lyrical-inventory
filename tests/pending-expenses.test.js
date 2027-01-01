@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { jsArg } from '../src/lib/html.js';
+import { callsOf, on } from '../src/lib/actions.js';
 import fs from 'fs';
 import path from 'path';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
@@ -72,23 +73,11 @@ describe('Pending / to-confirm expenses — wiring', () => {
     expect(extractDecl('logExpenseForTrip')).toContain('_tcConfirmingPendingId = null');
   });
 
-  it('escapes an id so a trailing backslash cannot break out of the onclick string (CodeQL: incomplete escaping)', () => {
-    // The id is embedded as onclick="confirmPendingExpense('${safeId}')". If
-    // only quotes are escaped (not backslashes first), an id ending in a
-    // backslash consumes the following escaped quote and breaks out of the
-    // single-quoted JS string — exactly what CodeQL flagged here.
-    const fn = extractDecl('_tcRenderPendingPanel');
-    expect(fn).toContain('confirmPendingExpense(${jsArg(item.id)})');
+  it('hands over an id with quotes and backslashes as it is (CodeQL: incomplete escaping)', () => {
+    expect(extractDecl('_tcRenderPendingPanel')).toContain("on.click('confirmPendingExpense', String(item.id))");
     const malicious = "1\\';alert(1)//\"";
-    // What the browser hands the handler once it has read the attribute.
-    const attrValue = `confirmPendingExpense(${jsArg(malicious)})`
-      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-
-    let capturedArg;
-    const confirmPendingExpense = (arg) => { capturedArg = arg; };
-    // eslint-disable-next-line no-new-func
-    new Function('confirmPendingExpense', attrValue)(confirmPendingExpense);
-    expect(capturedArg).toBe(malicious);
+    document.body.innerHTML = `<button ${on.click('confirmPendingExpense', malicious)}>x</button>`;
+    expect(callsOf(document.querySelector('button'))).toEqual([['confirmPendingExpense', malicious]]);
   });
 });
 

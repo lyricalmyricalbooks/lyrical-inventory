@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { phoneBooksHtml, phoneBookStatus, sortPhoneBooks, nextPhoneBooksSort } from '../src/lib/phone-books.js';
 import { fairTileHtml } from '../src/lib/fair-mode.js';
 import { readStyles } from './helpers/styles.js';
+import { calls } from '../src/lib/actions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(__dirname, '..', p), 'utf8');
@@ -66,7 +67,7 @@ describe('Sell rows', () => {
     document.body.innerHTML = fairTileHtml({ id: 'b1', title: 'Moth', priceText: '€20.00', qty: 0, stock: { tracked: true, onHand: 5, remaining: 5, level: 'ok' }, accent: '#123456' });
     expect(document.querySelector('.fm-tile-minus')).toBeNull();
     expect(document.querySelector('.fm-tile-qty').textContent).toBe('0');
-    expect(document.querySelector('.fm-tile-plus').getAttribute('onclick')).toBe('posUpdateQty("b1", 1)');
+    expect(document.querySelector('.fm-tile-plus').dataset.action).toBe(calls('posUpdateQty', 'b1', 1));
     expect(document.querySelector('.fm-tile-cover').getAttribute('style')).toBe('background:#123456');
     document.body.innerHTML = fairTileHtml({ id: 'b1', title: 'Moth', priceText: '€20.00', qty: 2, stock: { tracked: true, onHand: 5, remaining: 3, level: 'low' } });
     expect(document.querySelector('.fm-tile').classList.contains('is-low')).toBe(true);

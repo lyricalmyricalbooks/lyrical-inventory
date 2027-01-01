@@ -342,7 +342,7 @@ function showCardSaleAlert(outcomes) {
     detail: said.detail,
     tone: said.needsYou ? SYNC_TONES.PENDING : '',
     actionLabel: said.needsYou ? 'Review' : '',
-    action: said.needsYou ? 'openStripeWorklistFromAlert(event)' : '',
+    action: said.needsYou ? [['$stop'], ['openStripeWorklistFromAlert']] : '',
   });
 }
 

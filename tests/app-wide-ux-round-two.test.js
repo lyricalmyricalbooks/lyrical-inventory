@@ -13,7 +13,7 @@ describe('App-Wide 5 UX Enhancements Suite (Round Two — /ux-designer)', () => 
     it('renders semantic .empty-state.exp-empty-state with icon and batch log CTA', () => {
       expect(expensesJs).toContain('exp-empty-state');
       expect(expensesJs).toContain('No expenses yet');
-      expect(expensesJs).toContain("openBatchExpenseModal('book')");
+      expect(expensesJs).toContain("on.click('openBatchExpenseModal', 'book')");
       expect(expensesJs).toContain('Log several at once');
     });
   });

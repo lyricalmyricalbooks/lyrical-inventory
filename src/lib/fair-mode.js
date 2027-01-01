@@ -3,6 +3,7 @@
 
 import { escapeHtml as esc } from './html.js';
 import { getBookCurrencyCode, roundCents } from './money.js';
+import { on } from './actions.js';
 
 /** Payment choices on the charge sheet, in thumb order. `value` is what the
  *  sale records, and must match the register's payment <select>. */
@@ -103,26 +104,26 @@ export function countLabel(count) {
  * this fair are left once this sale is done, or null when none were counted in.
  */
 export function fairTileHtml({ id, title, priceText, qty = 0, stock = null, accent = '', atTable = null }) {
-  const idJs = esc(JSON.stringify(String(id)));
+  const bookId = String(id);
   const left = stock && stock.tracked ? Math.max(0, stock.remaining) : null;
   const out = left === 0 && qty === 0 && stock?.onHand === 0;
   // Records say every copy is already sold or in this sale: ask before adding.
   const noneLeft = left !== null && left <= 0;
-  const add = noneLeft ? `fairTileNoneLeft(${idJs})` : `posUpdateQty(${idJs}, 1)`;
+  const add = noneLeft ? on.click('fairTileNoneLeft', bookId) : on.click('posUpdateQty', bookId, 1);
   const stockText = atTable !== null && !noneLeft ? (atTable > 0 ? `${atTable} at the table` : 'None at the table') : left === null ? '' : out ? 'Sold out' : left === 1 ? 'Last copy' : `${left} left`;
   const cls = ['fm-tile', qty > 0 ? 'is-in-cart' : '', out ? 'is-out' : '', stock?.level === 'short' ? 'is-short' : '', stock?.level === 'low' || stock?.level === 'last' || (atTable !== null && atTable <= 3) ? 'is-low' : ''].filter(Boolean).join(' ');
   // Only a plain colour value reaches the style attribute.
   const cover = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(String(accent).trim()) ? String(accent).trim() : '';
   return `<div class="${cls}" role="listitem">
-  <button type="button" class="fm-tile-add" onclick="${add}" aria-label="${noneLeft ? 'None left' : 'Add one'}: ${esc(title)}, ${esc(priceText)}${qty ? `, ${qty} in sale` : ''}">
+  <button type="button" class="fm-tile-add" ${add} aria-label="${noneLeft ? 'None left' : 'Add one'}: ${esc(title)}, ${esc(priceText)}${qty ? `, ${qty} in sale` : ''}">
     <span class="fm-tile-cover" aria-hidden="true"${cover ? ` style="background:${cover}"` : ''}></span>
     <span class="fm-tile-title">${esc(title)}</span>
     <span class="fm-tile-meta"><span class="fm-tile-price">${esc(priceText)}</span>${stockText ? `<span class="fm-tile-stock">${esc(stockText)}</span>` : ''}</span>
   </button>
   <span class="fm-tile-step">
-    ${qty > 0 ? `<button type="button" class="fm-tile-minus" onclick="posUpdateQty(${idJs}, -1)" aria-label="Remove one: ${esc(title)}">−</button>` : '<span class="fm-step-off" aria-hidden="true">−</span>'}
+    ${qty > 0 ? `<button type="button" class="fm-tile-minus" ${on.click('posUpdateQty', String(bookId), -1)} aria-label="Remove one: ${esc(title)}">−</button>` : '<span class="fm-step-off" aria-hidden="true">−</span>'}
     <span class="fm-tile-qty" aria-hidden="true">${qty}</span>
-    <button type="button" class="fm-tile-plus" onclick="${add}" tabindex="-1" aria-hidden="true">+</button>
+    <button type="button" class="fm-tile-plus" ${add} tabindex="-1" aria-hidden="true">+</button>
   </span>
 </div>`;
 }

@@ -14,13 +14,14 @@ import {
   orderAddressPatch, persistableVerification, storedVerificationIsCurrent, verificationVerdict,
 } from '../lib/address-verification.js';
 import { REGION_LABELS } from '../lib/countries.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import {
   formatTrackingNumber, normalizeTrackingNumber, postageExpenseKey, trackingUrlFor,
 } from '../lib/postage-matching.js';
 import { receiptLinkTarget } from '../lib/receipt-links.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
+import { now, on } from '../lib/actions.js';
 
 // ─── Address verification from the shipping ledger ────────────────────────
 //
@@ -232,14 +233,14 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = 
 /** The verify affordance for one ledger row: button, verdict pill, or both. */
 function renderLedgerVerifyCell(order) {
   const key = `${order.bookId}|${order.id || order.num}`;
-  const args = `'${escapeHtml(order.bookId)}', '${escapeHtml(order.id || order.num)}'`;
+  const args = [String(order.bookId), String(order.id || order.num)];
   const stored = order.addrVerify;
   const address = ledgerOrderAddress(order);
   const current = storedVerificationIsCurrent(stored, address);
   // aria-label as well as title: the re-check control is a bare ↻ glyph, which
   // a screen reader would otherwise announce as nothing useful.
   const verifyBtn = (label, title) =>
-    `<button type="button" class="ship-verify-mini" onclick="verifyLedgerOrderAddress(${args})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+    `<button type="button" class="ship-verify-mini" ${on.click('verifyLedgerOrderAddress', ...args)} title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
 
   // Always inside .ship-verify-cell: the Recipient cell styles bare <span>s as
   // truncating block lines, which would flatten a pill into an ellipsised row.
@@ -262,7 +263,7 @@ function renderLedgerVerifyCell(order) {
     const reasons = (stored.reasons || []).map(reason => reason.description).join(' · ');
     const pill = `<span class="ship-verify-pill ${tone}" title="${escapeHtml(reasons || verdict.summary)}">${escapeHtml(verdict.icon)} ${escapeHtml(verdict.label)}</span>`;
     const fixBtn = stored.corrections?.length
-      ? `<button type="button" class="ship-verify-mini fix" onclick="applyLedgerAddressCorrections(${args})" aria-label="Apply ${stored.corrections.length} address correction${stored.corrections.length === 1 ? '' : 's'}" title="${escapeHtml(stored.corrections.map(c => `${c.label}: ${c.from || '—'} → ${c.to}`).join('\n'))}">Fix ${stored.corrections.length}</button>`
+      ? `<button type="button" class="ship-verify-mini fix" ${on.click('applyLedgerAddressCorrections', ...args)} aria-label="Apply ${stored.corrections.length} address correction${stored.corrections.length === 1 ? '' : 's'}" title="${escapeHtml(stored.corrections.map(c => `${c.label}: ${c.from || '—'} → ${c.to}`).join('\n'))}">Fix ${stored.corrections.length}</button>`
       : '';
     body = `${pill}${fixBtn}${verifyBtn('↻', 'Check this address with Shippo again')}`;
   }
@@ -373,7 +374,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       // saved to the folder rather than to a carrier's website.
       const refTarget = receiptLinkTarget(primary.receipt);
       const refLink = refTarget.kind === 'local'
-        ? `<button type="button" class="shipping-pnl-tracking-link as-link" onclick="viewLocalReceipt(${jsArg(refTarget.path)})" title="Open the receipt saved in your folder">${escapeHtml(refLabel)}</button>`
+        ? `<button type="button" class="shipping-pnl-tracking-link as-link" ${on.click('viewLocalReceipt', String(refTarget.path))} title="Open the receipt saved in your folder">${escapeHtml(refLabel)}</button>`
         : refTarget.kind === 'url'
           ? `<a href="${escapeHtml(refTarget.href)}" target="_blank" rel="noopener" class="shipping-pnl-tracking-link" title="Open the label or receipt">${escapeHtml(refLabel)}</a>`
           : `<div style="font-weight:600; color:var(--os-ink);">${escapeHtml(refLabel)}</div>`;
@@ -392,7 +393,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       } else {
         // Actionable rather than a dead dash: this is the one place the owner
         // can put the number in, and every other row already offers it.
-        trackingLinkHtml = `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" onclick="promptLedgerTracking(${jsArg(postageExpenseKey(primary))})">+ Add tracking</button>`;
+        trackingLinkHtml = `<button class="btn sm ghost" style="font-size:12.5px; padding:3px 8px;" ${on.click('promptLedgerTracking', String(postageExpenseKey(primary)))}>+ Add tracking</button>`;
       }
     } else if (o.localPickup) {
       expenseRefHtml = `<span style="color:var(--os-muted); font-style:italic;" title="${o.autoLocalPickup ? `Recognised from the checkout option “${escapeHtml(o.shippingMethod)}”` : 'Marked as picked up'}">Picked up in person${o.autoLocalPickup ? ' · from checkout' : ''}</span>`;
@@ -404,7 +405,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       if (isSuggested) {
         const suggestedItem = suggested[0];
         linkBtn = `
-          <button class="btn sm" onclick="confirmSuggestedShippoLink(${jsArg(o.num)}, ${jsArg(postageExpenseKey(suggestedItem))})" style="font-size:12.5px; padding:3px 8px; background:var(--os-text-good); border-color:var(--os-text-good); color:var(--os-on-ink);">
+          <button class="btn sm" ${on.click('confirmSuggestedShippoLink', String(o.num), String(postageExpenseKey(suggestedItem)))} style="font-size:12.5px; padding:3px 8px; background:var(--os-text-good); border-color:var(--os-text-good); color:var(--os-on-ink);">
             Confirm Match
           </button>`;
       }
@@ -414,27 +415,27 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     if (!o.excludeFromShipping && !isLinked && !isSuggested && !o.localPickup) {
       actionBtn = `
         <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-          <button class="btn sm" onclick="openManualShippoLinkModal(${jsArg(o.num)})" style="font-size:12.5px; padding:3px 8px;">Link</button>
-          <button class="btn sm ghost" onclick="markShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
-          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+          <button class="btn sm" ${on.click('openManualShippoLinkModal', String(o.num))} style="font-size:12.5px; padding:3px 8px;">Link</button>
+          <button class="btn sm ghost" ${on.click('markShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; min-width:unset;" title="The customer collected this in person — no postage to link">Pick-up</button>
+          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
         </div>`;
     } else if (isLinked || o.manualPostagePaid) {
       const mainBtn = o.localPickup
-        ? `<button class="btn sm ghost" onclick="unmarkShippingOrderLocalPickup(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
+        ? `<button class="btn sm ghost" ${on.click('unmarkShippingOrderLocalPickup', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;" title="This order was shipped after all">Not pick-up</button>`
         : o.manualPostagePaid
-        ? `<button class="btn sm ghost" onclick="unlinkManualPostage(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Clear manual</button>`
-        : `<button class="btn sm ghost" onclick="unlinkShippoExpense(${jsArg(postageExpenseKey(linked[0]))})" style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Unlink</button>`;
+        ? `<button class="btn sm ghost" ${on.click('unlinkManualPostage', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Clear manual</button>`
+        : `<button class="btn sm ghost" ${on.click('unlinkShippoExpense', String(postageExpenseKey(linked[0])))} style="font-size:12.5px; padding:3px 8px; opacity:0.7;">Unlink</button>`;
       const refundHtml = (!o.localPickup && !o.manualPostagePaid) ? labelRefundControlHtml(linked[0]) : '';
       actionBtn = `
         <div style="margin-top:6px; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
           ${mainBtn}
           ${refundHtml}
-          <button class="btn sm ghost" onclick="dismissShippingAnalysisOrder(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
+          <button class="btn sm ghost" ${on.click('dismissShippingAnalysisOrder', String(o.bookId), String(o.id || o.num))} style="font-size:12.5px; padding:3px 8px; color:var(--os-muted); min-width:unset;" title="Dismiss order from calculations">✕ Dismiss</button>
         </div>`;
     }
 
     const checkboxHtml = !o.excludeFromShipping
-      ? `<label class="ship-check-hit"><input type="checkbox" class="ship-order-checkbox" value="${escapeHtml(o.bookId + '|' + (o.id || o.num))}" aria-label="Select order ${escapeHtml(o.num)}" onchange="updateShipAnalysisBatchActionUI()" /></label>`
+      ? `<label class="ship-check-hit"><input type="checkbox" class="ship-order-checkbox" value="${escapeHtml(o.bookId + '|' + (o.id || o.num))}" aria-label="Select order ${escapeHtml(o.num)}" ${on.change('updateShipAnalysisBatchActionUI')} /></label>`
       : '';
 
     ledgerRowsHtml += `
@@ -454,13 +455,13 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         </td>
         <td class="shipping-pnl-money" data-label="Customer paid">
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
-            ${o.manualShippingPaid ? `<button class="btn sm ghost" onclick="unlinkManualShippingPaid(${jsArg(o.bookId)}, ${jsArg(o.id || o.num)})" title="Clear manual override" aria-label="Clear manual shipping override" style="padding:0 4px; font-size:12.5px; opacity:0.6; min-width: unset; height: auto;">✕</button>` : ''}
+            ${o.manualShippingPaid ? `<button class="btn sm ghost" ${on.click('unlinkManualShippingPaid', String(o.bookId), String(o.id || o.num))} title="Clear manual override" aria-label="Clear manual shipping override" style="padding:0 4px; font-size:12.5px; opacity:0.6; min-width: unset; height: auto;">✕</button>` : ''}
             <input type="number" inputmode="decimal" step="0.01" min="0"
               class="inline-postage-input"
               value="${(Number(o.shippingPaid) || 0).toFixed(2)}"
               data-book-id="${escapeHtml(o.bookId)}"
               data-order-id="${escapeHtml(o.id || o.num)}"
-              onchange="onInlineShippingPaidChange(this)"
+              ${on.change('onInlineShippingPaidChange', now('this'))}
             />
             <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
           </div>
@@ -472,7 +473,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
               value="${postageCostCAD.toFixed(2)}"
               data-book-id="${escapeHtml(o.bookId)}"
               data-order-id="${escapeHtml(o.id || o.num)}"
-              onchange="onInlinePostageChange(this)"
+              ${on.change('onInlinePostageChange', now('this'))}
             />
             <span style="font-size:12.5px; color: var(--os-muted); font-weight: 600;">CAD</span>
           </div>
@@ -503,7 +504,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
     for (let p = startPage; p <= endPage; p++) {
       pageButtons += `
         <button class="btn sm ${p === currentPage ? 'primary' : 'ghost'}"
-                onclick="changeShipAnalysisPage(${p})"
+                ${on.click('changeShipAnalysisPage', p)}
                 style="min-width:32px; padding:4px 8px;">${p}</button>
       `;
     }
@@ -512,9 +513,9 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--os-hair); font-size:13px; color:var(--os-muted); flex-wrap:wrap; gap:12px;">
         <div>Showing ${startIndex + 1} - ${endIndex} of ${totalOrders} orders</div>
         <div style="display:flex; gap:4px; align-items:center;">
-          <button class="btn sm" onclick="changeShipAnalysisPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
+          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage - 1)} ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
           ${pageButtons}
-          <button class="btn sm" onclick="changeShipAnalysisPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+          <button class="btn sm" ${on.click('changeShipAnalysisPage', currentPage + 1)} ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
         </div>
       </div>
     `;
@@ -526,14 +527,14 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         <div id="ship-analysis-batch-actions" style="display:none; padding:8px 12px; background:var(--os-tile); border-bottom:1px solid var(--os-hair); align-items:center; justify-content:space-between; gap:12px;">
           <span style="font-size:13px; font-weight:600; color:var(--os-ink);"><span id="ship-analysis-batch-count">0</span> orders selected</span>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <button class="btn sm" id="ship-analysis-batch-verify" onclick="batchVerifyLedgerAddresses()" title="Check every selected address with Shippo">⌖ Verify addresses</button>
-            <button class="btn sm ghost" onclick="batchDismissShippingAnalysisOrders()" style="color:var(--os-muted); border:1px solid var(--os-hair);">✕ Dismiss Selected</button>
+            <button class="btn sm" id="ship-analysis-batch-verify" ${on.click('batchVerifyLedgerAddresses')} title="Check every selected address with Shippo">⌖ Verify addresses</button>
+            <button class="btn sm ghost" ${on.click('batchDismissShippingAnalysisOrders')} style="color:var(--os-muted); border:1px solid var(--os-hair);">✕ Dismiss Selected</button>
           </div>
         </div>
         <table class="shipping-pnl-ledger-table">
           <thead>
             <tr>
-              <th style="width: 40px; text-align: center;"><label class="ship-check-hit"><input type="checkbox" id="selectAllShipOrders" aria-label="Select all orders" onchange="toggleAllShipAnalysisOrders(this.checked)" /></label></th>
+              <th style="width: 40px; text-align: center;"><label class="ship-check-hit"><input type="checkbox" id="selectAllShipOrders" aria-label="Select all orders" ${on.change('toggleAllShipAnalysisOrders', now('checked'))} /></label></th>
               <th>Order</th>
               <th>Recipient</th>
               <th>Status</th>
@@ -561,7 +562,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       filterBadges += `
         <span class="shipping-filter-badge">
           Carrier: ${escapeHtml(shipAnalysisCarrierFilter)}
-          <span class="shipping-filter-badge-close" onclick="toggleShipAnalysisCarrierFilter(${jsArg(shipAnalysisCarrierFilter)})" title="Remove filter">✕</span>
+          <span class="shipping-filter-badge-close" ${on.click('toggleShipAnalysisCarrierFilter', String(shipAnalysisCarrierFilter))} title="Remove filter">✕</span>
         </span>
       `;
     }
@@ -569,7 +570,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       filterBadges += `
         <span class="shipping-filter-badge">
           Region: ${REGION_LABELS[shipAnalysisRegionFilter] || shipAnalysisRegionFilter}
-          <span class="shipping-filter-badge-close" onclick="toggleShipAnalysisRegionFilter(${jsArg(shipAnalysisRegionFilter)})" title="Remove filter">✕</span>
+          <span class="shipping-filter-badge-close" ${on.click('toggleShipAnalysisRegionFilter', String(shipAnalysisRegionFilter))} title="Remove filter">✕</span>
         </span>
       `;
     }
@@ -577,7 +578,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       filterBadges += `
         <span class="shipping-filter-badge">
           Weight: ${escapeHtml(shipAnalysisWeightFilter)}
-          <span class="shipping-filter-badge-close" onclick="toggleShipAnalysisWeightFilter(${jsArg(shipAnalysisWeightFilter)})" title="Remove filter">✕</span>
+          <span class="shipping-filter-badge-close" ${on.click('toggleShipAnalysisWeightFilter', String(shipAnalysisWeightFilter))} title="Remove filter">✕</span>
         </span>
       `;
     }
@@ -588,7 +589,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
         <div class="shipping-active-filters-badges">
           ${filterBadges}
         </div>
-        <button class="btn sm ghost" onclick="clearAllShipAnalysisFilters()" style="color:var(--os-text-bad); font-size:12.5px; padding:2px 8px; border:1px solid var(--os-text-bad); border-radius:var(--os-r-field); background:transparent; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-left:auto;">
+        <button class="btn sm ghost" ${on.click('clearAllShipAnalysisFilters')} style="color:var(--os-text-bad); font-size:12.5px; padding:2px 8px; border:1px solid var(--os-text-bad); border-radius:var(--os-r-field); background:transparent; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-left:auto;">
           ✕ Clear All
         </button>
       </div>

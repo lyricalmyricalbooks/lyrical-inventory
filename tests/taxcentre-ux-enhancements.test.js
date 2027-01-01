@@ -53,11 +53,11 @@ describe('Tax Centre UX Enhancements Suite (#2, #3, #10, #15, #18, #19)', () => 
     });
 
     it('includes role="button" and click handlers on receipt storage tiles', () => {
-      expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('local')");
-      expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('cloud')");
-      expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('missing')");
-      expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('linked')");
-      expect(taxcentreJs).toContain("tcFilterLedgerByReceiptStorage('label')");
+      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'local')");
+      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'cloud')");
+      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'missing')");
+      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'linked')");
+      expect(taxcentreJs).toContain("on.click('tcFilterLedgerByReceiptStorage', 'label')");
     });
   });
 

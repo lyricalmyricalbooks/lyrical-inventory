@@ -31,9 +31,13 @@
 // Only functions given to `exposeToPage` can be called, and the values are
 // data, never code. Several calls in a row are a list of lists. "$value",
 // "$checked", "$this" and "$event" stand for the field's value, its tick, the
-// element and the event, and "$data.uid" for its data-uid. "$stop",
-// "$prevent", "$select" and ["$press","some-id"] do what they say without a
-// function. Calls also run on the other events in EVENTS, as data-on-…, and:
+// element and the event, "$open" for whether a <details> is open, and
+// "$data.uid" for its data-uid. These do small things without a function:
+// "$stop", "$prevent", "$select", ["$press","some-id"], ["$mark","manual"]
+// (sets data-manual="1"), "$fold" (closes the <details> around it) and "$self"
+// (what follows runs only when the element itself was pressed, not something
+// in it: the backdrop of a pop-up). Calls also run on the other events in
+// EVENTS, as data-on-…, and:
 //
 //   data-on-enter='[…]'   when Enter is pressed in a field
 //   data-keys             Enter and the space bar press this one too (for
@@ -105,7 +109,7 @@ class StandIn {
   constructor(name) { this.name = `$${name}`; }
 }
 
-/** What the element or event holds at the time: `now('value')`, `now('checked')`, `now('this')`, `now('event')`, `now('data.uid')`. */
+/** What the element or event holds at the time: `now('value')`, `now('checked')`, `now('this')`, `now('event')`, `now('open')`, `now('data.uid')`. */
 export const now = (name) => new StandIn(name);
 
 // Text that starts with $ is marked, so a title or an id is never taken for a stand-in.
@@ -124,6 +128,14 @@ export function calls(...list) {
 /** The whole attribute, for a template: `on.click('openEditHist', i)`, `on.change('setYear', now('value'))`. */
 export const on = Object.fromEntries([...Object.entries(EVENTS), ['enter', 'data-on-enter']]
   .map(([type, attr]) => [type, (...list) => `${attr}="${escapeHtml(calls(...list))}"`]));
+
+/**
+ * What a button should do, kept as data until it is drawn: one call,
+ * `['fn', 1]`, or several, `[['fn', 1], ['other']]`. Always given back as several.
+ * @param {any} action
+ * @returns {any[][]}
+ */
+export const callList = (action) => (!Array.isArray(action) || !action.length ? [] : Array.isArray(action[0]) ? action : [action]);
 
 /** The calls an element makes, each as [name, ...values]. Empty when it names an action, or does nothing. */
 export function callsOf(el, attr = EVENTS.click) {
@@ -148,7 +160,7 @@ function unpack(v, el, event) {
   if (typeof v !== 'string' || v[0] !== '$') return v;
   if (v[1] === '$') return v.slice(1);
   if (v.startsWith('$data.')) return el.dataset[v.slice(6)];
-  return { $value: el.value, $checked: el.checked, $this: el, $event: event }[v];
+  return { $value: el.value, $checked: el.checked, $open: el.open, $this: el, $event: event }[v];
 }
 
 /** @type {Map<string, (el: any, event: Event, ...rest: any[]) => void>} */
@@ -157,12 +169,14 @@ const BUILT_IN = new Map([
   ['$prevent', (el, event) => event.preventDefault()],
   ['$select', (el) => el.select()],
   ['$press', (_el, _event, id) => document.getElementById(id)?.click()],
+  ['$mark', (el, _event, name) => { el.dataset[name] = '1'; }],
+  ['$fold', (el) => { el.closest('details').open = false; }],
 ]);
 
 function runCalls(el, attr, event) {
   for (const [name, ...args] of callsOf(el, attr)) {
     try {
-      if (BUILT_IN.has(name)) BUILT_IN.get(name)?.(el, event, ...args);
+      if (name === '$self') { if (event.target !== el) return; } else if (BUILT_IN.has(name)) BUILT_IN.get(name)?.(el, event, ...args);
       else if (callable.has(name) && typeof window[name] === 'function') /** @type {(...a: any[]) => any} */ (window[name])(...args.map((v) => unpack(v, el, event)));
       else failed(name, new Error('No such page function'));
     } catch (err) {

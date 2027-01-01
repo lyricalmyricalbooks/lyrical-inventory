@@ -27,6 +27,7 @@ import { booksInDescription, saleCodes } from '../lib/sale-codes.js';
 import { STRIPE_BOOK_PICKS_KEY, rememberedBook, withPick } from '../lib/stripe-book-picks.js';
 import { booksFittingAmount, paidUnitPrice, suggestedBook, wholeCopies } from '../lib/stripe-sale-autorecord.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
+import { on } from '../lib/actions.js';
 
 async function reconcileSync() {
   const btn = document.getElementById('recon-sync-btn');
@@ -231,7 +232,7 @@ function reconRenderKeyRow(forceEdit) {
     if (row.dataset.drawn === (editing ? 'edit' : 'saved') + saved.slice(-4)) return;
     row.dataset.drawn = (editing ? 'edit' : 'saved') + saved.slice(-4);
     row.innerHTML = `<div class="sp-key-line"><span class="recon-key-saved">Stripe key saved · <span class="recon-key-mask">••••${escapeHtml(saved.slice(-4))}</span></span>
-      <button type="button" class="btn sp-secondary" onclick="${editing ? 'reconCancelKey()' : 'reconEditKey()'}">${editing ? 'Cancel' : 'Change'}</button></div>
+      <button type="button" class="btn sp-secondary" ${on.click(editing ? 'reconCancelKey' : 'reconEditKey')}>${editing ? 'Cancel' : 'Change'}</button></div>
       ${editing ? '<input type="password" id="recon-key" class="sp-key-input" placeholder="rk_live_… paste a new restricted key, then Sync" autocomplete="off">' : ''}`;
   } else if (row.dataset.drawn !== 'empty') {
     row.dataset.drawn = 'empty';
@@ -345,7 +346,7 @@ function _reconNeedCard(p, c) {
   if (c.kind === 'invoice') {
     const found = !!c.bookId;
     const go = found
-      ? `<button type="button" class="btn sp-primary" onclick="reconcileOpenInvoice('${idSafe}')">Open invoice ${escapeHtml(c.ref)}</button>`
+      ? `<button type="button" class="btn sp-primary" ${on.click('reconcileOpenInvoice', String(idSafe))}>Open invoice ${escapeHtml(c.ref)}</button>`
       : '';
     return `<div class="sp-need" data-recon-id="${idSafe}">
       ${head('<span class="sp-pill is-blue">Invoice</span>', found ? ` · invoice ${escapeHtml(c.ref)} isn’t marked paid` : ` · invoice ${escapeHtml(c.ref)} isn’t in this app`)}
@@ -357,7 +358,7 @@ function _reconNeedCard(p, c) {
   if (c.kind === 'bigcartel' && c.scanned) {
     return `<div class="sp-need" data-recon-id="${idSafe}">
       ${head(`<span class="sp-pill is-green">Big Cartel ${escapeHtml(c.ref)}</span>`)}
-      <div class="sp-need-actions"><button type="button" class="btn sp-primary" onclick="reconcileApplyBigCartel('${idSafe}')">Apply order</button>${_reconDismissBtn(idSafe)}</div>
+      <div class="sp-need-actions"><button type="button" class="btn sp-primary" ${on.click('reconcileApplyBigCartel', String(idSafe))}>Apply order</button>${_reconDismissBtn(idSafe)}</div>
     </div>`;
   }
 
@@ -373,23 +374,23 @@ function _reconNeedCard(p, c) {
     <div class="sp-fields">
       <div class="sp-field sp-f-book">
         <label for="recon-book-${idSafe}">Book</label>
-        <select id="recon-book-${idSafe}" onchange="reconUpdateDefaults('${idSafe}', false, true)">${_reconBookOptions(pickId, !c.bookId, fits)}</select>
+        <select id="recon-book-${idSafe}" ${on.change('reconUpdateDefaults', String(idSafe), false, true)}>${_reconBookOptions(pickId, !c.bookId, fits)}</select>
       </div>
       <div class="sp-field sp-f-qty">
         <label for="recon-qty-${idSafe}">Qty</label>
-        <input type="number" inputmode="numeric" id="recon-qty-${idSafe}" value="${_reconDefaultQty(p, pickId)}" min="1" oninput="this.dataset.manual='1'">
+        <input type="number" inputmode="numeric" id="recon-qty-${idSafe}" value="${_reconDefaultQty(p, pickId)}" min="1" ${on.input('$mark', 'manual')}>
       </div>
       <div class="sp-field sp-f-paid">
         <label for="recon-amount-${idSafe}">Paid</label>
-        <input type="number" id="recon-amount-${idSafe}" value="${Number(p.amount).toFixed(2)}" min="0.01" step="0.01" inputmode="decimal" oninput="reconUpdateDefaults('${idSafe}')">
+        <input type="number" id="recon-amount-${idSafe}" value="${Number(p.amount).toFixed(2)}" min="0.01" step="0.01" inputmode="decimal" ${on.input('reconUpdateDefaults', String(idSafe))}>
       </div>
       <div class="sp-field sp-f-cur">
         <label for="recon-currency-${idSafe}">Currency</label>
-        <input type="text" id="recon-currency-${idSafe}" value="${escapeHtml(p.currency)}" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" autocomplete="off" onchange="reconUpdateDefaults('${idSafe}', false, true)">
+        <input type="text" id="recon-currency-${idSafe}" value="${escapeHtml(p.currency)}" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" autocomplete="off" ${on.change('reconUpdateDefaults', String(idSafe), false, true)}>
       </div>
       <div class="sp-field sp-f-rate">
         <label for="recon-rate-${idSafe}">Rate</label>
-        <input type="number" id="recon-rate-${idSafe}" data-recon-default="${idSafe}" min="0.000001" step="any" inputmode="decimal" placeholder="—" oninput="this.dataset.manual='1';reconUpdateDefaults('${idSafe}')" aria-describedby="recon-fx-${idSafe}">
+        <input type="number" id="recon-rate-${idSafe}" data-recon-default="${idSafe}" min="0.000001" step="any" inputmode="decimal" placeholder="—" ${on.input(['$mark', 'manual'], ['reconUpdateDefaults', idSafe])} aria-describedby="recon-fx-${idSafe}">
       </div>
     </div>
     ${suggest}
@@ -401,7 +402,7 @@ function _reconNeedCard(p, c) {
         <input type="text" id="recon-num-${idSafe}" maxlength="80" value="${escapeHtml(stripeOrderNumber(p))}" autocomplete="off" aria-label="Order number">
       </details>
       <div class="sp-need-actions">
-        <button type="button" class="btn sp-primary recon-rec" id="recon-rec-${idSafe}"${pickId ? '' : ' disabled'} aria-describedby="recon-hint-${idSafe}" onclick="reconcileRecordSale('${idSafe}')">Record sale</button>
+        <button type="button" class="btn sp-primary recon-rec" id="recon-rec-${idSafe}"${pickId ? '' : ' disabled'} aria-describedby="recon-hint-${idSafe}" ${on.click('reconcileRecordSale', String(idSafe))}>Record sale</button>
         ${_reconDismissBtn(idSafe)}
       </div>
     </div>
@@ -560,7 +561,7 @@ function renderReconcile() {
 
   let html = '';
   if (needs.length && !shown.length) {
-    html = `<div class="sp-empty sp-empty-short"><span>No payments match your search.</span><button type="button" class="btn sp-secondary" onclick="reconClearFilters()">Clear search</button></div>`;
+    html = `<div class="sp-empty sp-empty-short"><span>No payments match your search.</span><button type="button" class="btn sp-secondary" ${on.click('reconClearFilters')}>Clear search</button></div>`;
   } else {
     if (ready.length || confirmedNow.length) {
       html += `<section class="sp-sec" aria-labelledby="recon-sec-ready">

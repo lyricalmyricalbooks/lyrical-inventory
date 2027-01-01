@@ -150,7 +150,7 @@ function showInvoiceReversalAlert(payment, inv) {
     detail: said.detail,
     tone: SYNC_TONES.FAILED,
     actionLabel: 'Open invoice',
-    action: `openInvoiceFromAlert('${inv?.id || ''}')`,
+    action: ['openInvoiceFromAlert', String(inv?.id || '')],
   });
 }
 
@@ -175,7 +175,7 @@ function showInvoicePaymentAlert({ settled, attention, first, totals }) {
     detail: said.detail,
     tone: settled ? '' : SYNC_TONES.PENDING,
     actionLabel: first ? 'Review' : '',
-    action: first ? `openInvoiceFromAlert('${first}')` : '',
+    action: first ? ['openInvoiceFromAlert', String(first)] : '',
   });
   notifyDeviceInvoicePayment(said, first);
 }
@@ -284,7 +284,7 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
               ? `${book.title}: they paid ${fmt(Number(payment.amount) || 0, book.currency)} for settle-up, but the account no longer matches it — it may already have been settled by hand, or they now owe more after another sale they collected — so nothing was recorded. Check it in Stripe: refund it if it was paid twice, or settle the difference with them before recording it by hand.`
               : `${book.title}: it came in ${r.problem === 'short' ? 'for less than' : 'in a different currency from'} what they owed, so nothing was marked received. Check it in Stripe and settle it by hand.`,
             actionLabel: 'Open book',
-            action: `switchBook(${JSON.stringify(r.bookId)}); switchTab('dashboard')`,
+            action: [['switchBook', r.bookId], ['switchTab', 'dashboard']],
           });
         }
         continue;
@@ -455,7 +455,7 @@ function showMarketDaySummaryIfDue() {
     detail: cardNote ? `${said.detail} ${cardNote}` : said.detail,
     tone: (said.needsYou || cardNote) ? SYNC_TONES.PENDING : '',
     actionLabel: said.needsYou ? 'Match them' : '',
-    action: said.needsYou ? 'openStripeWorklistFromAlert(event)' : '',
+    action: said.needsYou ? [['$stop'], ['openStripeWorklistFromAlert']] : '',
   });
 }
 

@@ -10,6 +10,7 @@
 // watch and the label watch need it, and neither should have to import the
 // other to say that it is not working.
 
+import { callList, on } from './actions.js';
 import { dismissAppAlert, pushAppAlert } from './app-alert.js';
 import { escapeHtml } from './html.js';
 import {
@@ -40,12 +41,12 @@ export const INTEGRATIONS = Object.freeze({
   'stripe-fees': { id: 'stripe-fees', label: 'Stripe fees' },
   'receipt-scan': { id: 'receipt-scan', label: 'Receipt inbox scan' },
   // The bank check reloads every bank's status and shows the fix for each.
-  bank: { id: 'bank', label: 'Bank link', fix: { label: 'Open bank check', action: 'openBankCheck()' } },
+  bank: { id: 'bank', label: 'Bank link', fix: { label: 'Open bank check', action: ['openBankCheck'] } },
   'website-link': { id: 'website-link', label: 'Website link' },
   // A refused AI key isn't fixed by asking again, so its card opens the
   // place where the key is entered instead of a "Check now".
-  gemini: { id: 'gemini', label: 'Google AI key', fix: { label: 'Open AI settings', action: "openSettingsSection('ai')" } },
-  openrouter: { id: 'openrouter', label: 'Backup AI key', fix: { label: 'Open AI settings', action: "openSettingsSection('ai')" } },
+  gemini: { id: 'gemini', label: 'Google AI key', fix: { label: 'Open AI settings', action: ['openSettingsSection', 'ai'] } },
+  openrouter: { id: 'openrouter', label: 'Backup AI key', fix: { label: 'Open AI settings', action: ['openSettingsSection', 'ai'] } },
 });
 
 const LAST_WORKED_EVERY_MS = 60 * 60 * 1000;
@@ -128,7 +129,7 @@ export function noteIntegrationFailure(id, error, { online = true, configured = 
       detail: said.meta ? `${said.detail} ${said.meta}.` : said.detail,
       tone: said.tone,
       actionLabel: INTEGRATIONS[key]?.fix?.label || said.action?.label || '',
-      action: INTEGRATIONS[key]?.fix?.action || `recheckIntegration('${key}')`,
+      action: INTEGRATIONS[key]?.fix?.action || ['recheckIntegration', key],
     });
   }
   renderIntegrationBadges();
@@ -189,7 +190,7 @@ export function integrationConnectionRows(now = Date.now()) {
   const labels = Object.fromEntries(Object.entries(INTEGRATIONS).filter(([id]) => id !== 'bigcartel').map(([id, v]) => [id, v.label]));
   return connectionRows(readHealthRecords(store()), labels, now).map(row => ({
     ...row,
-    fix: INTEGRATIONS[row.id]?.fix || { label: 'Check now', action: `recheckIntegration('${row.id}')` },
+    fix: INTEGRATIONS[row.id]?.fix || { label: 'Check now', action: ['recheckIntegration', row.id] },
   }));
 }
 
@@ -216,7 +217,7 @@ export function renderConnections(doc = typeof document === 'undefined' ? null :
   }
   const text = row => `<span class="conn-text"><span class="conn-name">${escapeHtml(row.label)}</span><span class="conn-sub">${escapeHtml(row.detail)}</span></span>`;
   box.innerHTML = `${wanting.length ? `<ul class="conn-wanting">${wanting.map(row => `
-    <li class="conn-card is-${row.tone}">${text(row)}<span class="conn-state">${escapeHtml(row.status)}</span><button type="button" class="btn sm" onclick="${escapeHtml(row.fix.action)}">${escapeHtml(row.fix.label)}</button></li>`).join('')}</ul>` : ''}
+    <li class="conn-card is-${row.tone}">${text(row)}<span class="conn-state">${escapeHtml(row.status)}</span><button type="button" class="btn sm" ${on.click(...callList(row.fix.action))}>${escapeHtml(row.fix.label)}</button></li>`).join('')}</ul>` : ''}
     ${working.length ? `<ul class="conn-working">${working.map(row => `
     <li class="conn-row"><span class="conn-dot" aria-hidden="true"></span>${text(row)}<span class="sr-only">${escapeHtml(row.status)}</span></li>`).join('')}</ul>` : ''}`;
 }

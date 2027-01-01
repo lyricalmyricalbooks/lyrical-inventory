@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, test, vi } from 'vitest';
 import { saleMethod, fairDaySummary, readCurrentFair, saveCurrentFair, fairSyncPill, registerSalesForDay, eventTime, FAIR_METHODS, FAIR_UNDO_MS, readLastMethod, rememberMethod, undoOpen, soldLabel, countLabel, fairTileHtml, keepScreenAwake, appendRegisterLog, registerLogAsHist, removeRegisterSale, REGISTER_LOG_LIMIT } from '../src/lib/fair-mode.js';
+import { calls, on } from '../src/lib/actions.js';
 
 const memStore = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -44,13 +45,13 @@ describe('tile', () => {
   const stock = (onHand, inCart) => ({ tracked: true, onHand, remaining: onHand - inCart, level: onHand - inCart < 0 ? 'short' : 'ok' });
   test('tap adds one; minus appears only once in the sale', () => {
     const empty = fairTileHtml({ id: 'b1', title: 'Moth <Poems>', priceText: '€20.00', qty: 0, stock: stock(5, 0) });
-    expect(empty).toContain('posUpdateQty(&quot;b1&quot;, 1)');
+    expect(empty).toContain(on.click('posUpdateQty', 'b1', 1));
     expect(empty).not.toContain('fm-tile-minus');
     expect(empty).toContain('Moth &lt;Poems&gt;');
     expect(empty).toContain('5 left');
     const inCart = fairTileHtml({ id: 'b1', title: 'Moth', priceText: '€20.00', qty: 2, stock: stock(5, 2) });
     expect(inCart).toContain('is-in-cart');
-    expect(inCart).toContain('posUpdateQty(&quot;b1&quot;, -1)');
+    expect(inCart).toContain(on.click('posUpdateQty', 'b1', -1));
     expect(inCart).toContain('3 left');
   });
   test('last copy, sold out and untracked stock', () => {
@@ -63,8 +64,7 @@ describe('tile', () => {
   test('an id with a quote cannot break out of the handler', () => {
     const html = fairTileHtml({ id: `x");alert(1);("`, title: 'A', priceText: '1' });
     document.body.innerHTML = html;
-    const onclick = document.querySelector('.fm-tile-add').getAttribute('onclick');
-    expect(onclick).toBe('posUpdateQty("x\\");alert(1);(\\"", 1)');
+    expect(document.querySelector('.fm-tile-add').dataset.action).toBe(calls('posUpdateQty', 'x");alert(1);("', 1));
   });
 });
 
@@ -179,7 +179,7 @@ describe('phase 3', () => {
   });
   test('a book with none left asks before adding', () => {
     const html = fairTileHtml({ id: 'a', title: 'A', priceText: '1', qty: 1, stock: { tracked: true, onHand: 1, remaining: 0, level: 'ok' } });
-    expect(html).toContain('fairTileNoneLeft(&quot;a&quot;)');
+    expect(html).toContain(on.click('fairTileNoneLeft', 'a'));
     expect(html).toContain('aria-label="None left: A');
   });
 });

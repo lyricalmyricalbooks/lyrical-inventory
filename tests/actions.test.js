@@ -88,11 +88,10 @@ describe('named actions', () => {
   });
 });
 
-// ── Moving off inline handlers ──────────────────────────────────────────────
-// The goal is a page with no on*= attributes, so the browser can be told to
-// refuse inline script outright. Screens move one at a time; this keeps the
-// count from growing in the meantime.
-const INLINE = /\son[a-z]+\s*=\s*["']/gi;
+// ── No code in markup ────────────────────────────────────────────────────────
+// The page asks the browser to refuse inline script, so an on*= attribute would
+// do nothing at all. Buttons say what they call instead (see actions.js).
+const INLINE = /\son[a-z]+=["']/gi;
 const countIn = (file) => (fs.readFileSync(path.join(root, file), 'utf8').match(INLINE) || []).length;
 const srcFiles = [];
 (function walk(dir) {
@@ -103,30 +102,9 @@ const srcFiles = [];
   }
 })('src');
 
-// Lower these as screens move over; never raise them.
-// 1,382 when this started (766 in index.html, 616 + the 18 the assistant
-// panel and the Big Cartel screen just dropped in src).
-// 758 / 614 after the phone bar, Today and All Books moved to named actions.
-// 754 / 601 after the Payments list became one inbox.
-// 0 in index.html once its buttons became lists of calls (tests/page-calls.test.js).
-const MAX_IN_INDEX_HTML = 0;
-const MAX_IN_SRC = 590;
-
-// Screens already on named actions stay there.
-const DONE = ['src/features/intel.js', 'src/features/bigcartel.js'];
-
 describe('inline handlers', () => {
-  it('do not grow in index.html', () => {
-    expect(countIn('index.html')).toBeLessThanOrEqual(MAX_IN_INDEX_HTML);
-  });
-
-  it('do not grow in the app code', () => {
-    const total = srcFiles.reduce((n, f) => n + countIn(f), 0);
-    expect(total).toBeLessThanOrEqual(MAX_IN_SRC);
-  });
-
-  it('do not come back to a screen that has moved to named actions', () => {
-    expect(DONE.filter(f => countIn(f) > 0)).toEqual([]);
+  it('are nowhere in the page or in what the app draws', () => {
+    expect(['index.html', ...srcFiles].filter((f) => countIn(f) > 0)).toEqual([]);
   });
 });
 
@@ -146,7 +124,7 @@ describe('in the running app', () => {
   it('names only registered actions in the markup those screens draw', () => {
     const names = new Set(registeredActions());
     const used = new Set();
-    for (const f of DONE) {
+    for (const f of ['src/features/intel.js', 'src/features/bigcartel.js']) {
       for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/data-(?:action|on-change|on-input)="([\w.]+)"/g)) used.add(m[1]);
     }
     expect(used.size).toBeGreaterThan(10);

@@ -312,7 +312,7 @@ describe('the subscriptions panel', () => {
     win.renderTaxCenter();
     expect(row().textContent).toContain('Its last two receipts are dated the 16th.');
 
-    const move = row().querySelector('[onclick^="tcMoveRecurringDay"]');
+    const move = row().querySelector('[data-action*="tcMoveRecurringDay"]');
     await win.tcMoveRecurringDay('rec_bc', 16);
     await app.settle();
     expect(move.textContent).toContain('Charge on the 16th');

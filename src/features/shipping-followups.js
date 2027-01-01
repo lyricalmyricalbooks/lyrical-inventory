@@ -71,7 +71,7 @@ function remindUnshippedOrders() {
     detail: said.detail,
     tone: SYNC_TONES.PENDING,
     actionLabel: 'Open Shipping',
-    action: 'openShippingFromUnshippedAlert(event)',
+    action: [['$stop'], ['openShippingFromUnshippedAlert']],
   });
   return waiting;
 }
@@ -254,7 +254,7 @@ function checkNewPostageLosses({ justBought = null } = {}) {
       detail: said.detail,
       tone: SYNC_TONES.PENDING,
       actionLabel: 'See suggested prices',
-      action: 'openShippingPricesFromAlert(event)',
+      action: [['$stop'], ['openShippingPricesFromAlert']],
     });
   }
   return fresh;
@@ -276,7 +276,7 @@ function checkShippingPrices() {
       detail: said.detail,
       tone: SYNC_TONES.PENDING,
       actionLabel: 'See suggested prices',
-      action: 'openShippingPricesFromAlert(event)',
+      action: [['$stop'], ['openShippingPricesFromAlert']],
     });
   }
   return results;

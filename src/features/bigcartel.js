@@ -1850,7 +1850,7 @@ function raiseStoreReversals(bcOrders = []) {
     title: full.length ? 'A website order was reversed on your store' : 'A website order was partly refunded',
     detail: parts.join(' '),
     actionLabel: 'Review reversals',
-    action: "switchTab('todo')",
+    action: ['switchTab', 'todo'],
   });
 }
 
@@ -2030,7 +2030,7 @@ function showNewOrderAlert(entries) {
     detail: said.detail,
     tone: said.needsYou ? 'pending' : '',
     actionLabel: said.needsYou ? 'Sort it out' : 'Review',
-    action: 'reviewNewOrdersFromAlert(event)',
+    action: [['$stop'], ['reviewNewOrdersFromAlert']],
   });
   if (typeof window !== 'undefined' && typeof window.onNotificationLogged === 'function') {
     try { window.onNotificationLogged(); } catch (e) { /* repaint only */ }

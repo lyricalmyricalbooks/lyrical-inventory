@@ -1372,7 +1372,7 @@ loadIntelThread();
 
 // The buttons this panel draws, by name (see lib/actions.js). Values travel in
 // data-* attributes: a batch id or change ref written by the assistant can't
-// break out of a JS string the way it could inside an inline onclick.
+// break out of a JS string the way it could inside code in the markup.
 const intelActions = {
   'intel.retry': (el) => retryIntelQuestion(el.dataset.question),
   'intel.copy': (el) => copyIntelAnswer(el),

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { buildHarness } from './helpers/extract-decl.js';
 
-import { escapeHtml, jsArg } from '../src/lib/html.js';
+import { escapeHtml } from '../src/lib/html.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode, paymentSummary } from '../src/lib/money.js';
 import { bookCurrencyCode, detectCurrencyMismatch } from '../src/lib/currency-migration.js';
 import { buildOrderTimeline, inventoryBreakdown, isVoidStale } from '../src/lib/inventory.js';
@@ -14,6 +14,7 @@ import { plural } from '../src/lib/plural.js';
 import { bookFeeTotals } from '../src/lib/stripe-sale-fee.js';
 import { saleTrail } from '../src/lib/money-trail.js';
 import { trailMenuHtml } from '../src/features/money-links.js';
+import { calls } from '../src/lib/actions.js';
 
 // Order History is where a mis-rendered row reads as a sale that didn't happen
 // or stock the publisher doesn't have, so this covers what it actually puts on
@@ -61,7 +62,7 @@ function makeHarness({ state, book = BOOK, isPublisher = true, author = false, s
       window: { authorSubmissions: submissions, IS_PUBLISHER: isPublisher },
       TAX_CENTER: taxCenter,
       // The real implementations — this is the logic worth exercising.
-      escapeHtml, jsArg, fmt, fmtD, getSym, normalizeCurrencyCode, paymentSummary, plural,
+      escapeHtml, fmt, fmtD, getSym, normalizeCurrencyCode, paymentSummary, plural,
       bookCurrencyCode, detectCurrencyMismatch,
       buildOrderTimeline, inventoryBreakdown, isVoidStale,
       reconcileConsignmentMirrors, linkedShippingSummary,
@@ -268,7 +269,7 @@ describe('renderHist — order rows', () => {
 describe('renderHist — empty states', () => {
   const emptyPanel = () => document.querySelector('#hist-body .empty-state.sys-empty');
   const actions = () => [...document.querySelectorAll('#hist-body .sys-empty-actions .btn')]
-    .map(b => b.getAttribute('onclick'));
+    .map(b => b.dataset.action);
 
   it('offers ways to record a first sale when the book has no orders at all', () => {
     const h = makeHarness({ state: { stock: 100, hist: [], ledger: [], stores: [] } });
@@ -277,8 +278,8 @@ describe('renderHist — empty states', () => {
     const panel = emptyPanel();
     expect(panel).not.toBeNull();
     expect(panel.querySelector('.e-icon')).not.toBeNull();
-    expect(actions()).toContain("switchTab('manual')");
-    expect(actions()).toContain("switchTab('pos')");
+    expect(actions()).toContain(calls('switchTab', 'manual'));
+    expect(actions()).toContain(calls('switchTab', 'pos'));
   });
 
   it('only offers the spreadsheet import to a publisher', () => {
@@ -310,7 +311,7 @@ describe('renderHist — empty states', () => {
     h.renderHist();
 
     expect(rows()).toHaveLength(0);
-    expect(actions()).toEqual(['clearHistChanFilter()']);
+    expect(actions()).toEqual([calls('clearHistChanFilter')]);
     expect(emptyPanel().textContent).toContain('Website');
   });
 
@@ -409,7 +410,7 @@ describe('renderHist — channel filter', () => {
     const bar = document.getElementById('hist-filter-bar');
     expect(bar.style.display).not.toBe('none');
     expect(bar.textContent).toContain('2 found');
-    expect(bar.querySelector('button').getAttribute('onclick')).toBe('clearHistChanFilter()');
+    expect(bar.querySelector('button').dataset.action).toBe(calls('clearHistChanFilter'));
   });
 
   it('counts pending submissions in the filtered total, and shows them', () => {
@@ -528,8 +529,8 @@ describe('renderHist — pending author submissions', () => {
 
     const body = document.getElementById('hist-body');
     expect(body.textContent).toContain('Submitted');
-    expect(body.querySelector('.appr-btn.approve').getAttribute('onclick'))
-      .toBe('approveSubmission(\'sales\', "sub1")');
+    expect(body.querySelector('.appr-btn.approve').dataset.action)
+      .toBe(calls('approveSubmission', 'sales', 'sub1'));
     expect(body.querySelector('.appr-btn.reject')).not.toBeNull();
   });
 
@@ -697,7 +698,7 @@ describe('renderHist — currency drift', () => {
     expect(warn).not.toBeNull();
     expect(warn.textContent).toContain('EUR');
     expect(warn.textContent).toContain('CAD');
-    expect(warn.querySelector('button').getAttribute('onclick')).toBe('restateBookCurrency()');
+    expect(warn.querySelector('button').dataset.action).toBe(calls('restateBookCurrency'));
   });
 
   // The state this app is really in for a book switched before stamping
@@ -772,7 +773,7 @@ describe('renderHist — search', () => {
     const h = makeHarness({ state: manyOrders() });
     h.setSearch('zine');
     h.renderHist();
-    expect(rows()[0].querySelector('.edit-btn').getAttribute('onclick')).toBe('openEditHist(3)');
+    expect(rows()[0].querySelector('.edit-btn').dataset.action).toBe(calls('openEditHist', 3));
   });
 
   it('says the other orders are hidden rather than showing the never-sold panel', () => {
@@ -784,7 +785,7 @@ describe('renderHist — search', () => {
     expect(body).toContain('No orders match your search');
     expect(body).toContain('hidden by this search');
     expect(body).not.toContain('No orders recorded for this book yet');
-    expect(document.querySelector('#hist-body button').getAttribute('onclick')).toBe('clearHistSearch()');
+    expect(document.querySelector('#hist-body button').dataset.action).toBe(calls('clearHistSearch'));
   });
 
   it('leaves the reconciliation strip alone when a search matches nothing', () => {

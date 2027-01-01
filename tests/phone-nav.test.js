@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, test } from 'vitest';
 import { copiesOnHand as copiesOnHandFn, salesForDay as salesForDayFn, unsentSalesForDay as unsentSalesForDayFn } from '../src/lib/today-summary.js';
 import { PUBLISHER_ONLY_TABS } from '../src/lib/help-guide.js';
-import { pageOpenedBy, pressPasses } from '../src/lib/actions.js';
+import { callList, calls, on, pageOpenedBy, pressPasses } from '../src/lib/actions.js';
 import { moreIconFor, moreIconHtml } from '../src/lib/more-icons.js';
 import { storesOwedTotals, moneyTotalText } from '../src/lib/money-totals.js';
 import { normalizeCurrencyCode } from '../src/lib/money.js';
@@ -113,10 +113,10 @@ function todayApi({ activeBook, renderOrders = () => {}, books = {}, states = {}
   expect(start).toBeGreaterThan(-1);
   const src = mainJs.slice(start, end).replace('export function', 'function') + '; return { renderTodayHub, renderTodaySoFar };';
   const sync = [];
-  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', src)(
+  const api = new Function('$', 'activeBook', 'renderOrders', 'BOOKS', 'states', 'getBookCurrencyCode', 'copiesOnHand', 'salesForDay', 'today', 'fairTotalsText', 'renderFairSyncPill', 'escapeHtml', 'isTestBook', 'fmtWhole', 'renderBookChips', 'unsentSalesForDay', 'syncQueue', 'lastSavedHashes', 'storesOwedTotals', 'moneyTotalText', 'renderTodayBento', 'taxDatesFeature', 'on', 'callList', src)(
     (id) => document.getElementById(id), activeBook, renderOrders, books, states, (b) => normalizeCurrencyCode(b?.currency, 'CAD'),
     copiesOnHandFn, salesForDayFn, () => '2026-10-08', (t) => Object.entries(t).map(([c, a]) => `${c} ${a.toFixed(2)}`).join(' + '), () => sync.push(1), (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`),
-    (b) => !!b?.isTest, (v, c) => `${c}${Math.round(v)}`, () => {}, unsentSalesForDayFn, syncQueue, lastSavedHashes, storesOwedTotals, moneyTotalText, () => {}, { module: () => null });
+    (b) => !!b?.isTest, (v, c) => `${c}${Math.round(v)}`, () => {}, unsentSalesForDayFn, syncQueue, lastSavedHashes, storesOwedTotals, moneyTotalText, () => {}, { module: () => null }, on, callList);
   return { ...api, sync };
 }
 
@@ -278,7 +278,7 @@ test('Today ledger: sold, taken, on hand and what stores owe, money kept per cur
   expect(figs[3].querySelector('.ledger-value').textContent).toBe('CA$20 + €12');
   expect(figs[3].querySelector('.ledger-sub').textContent).toBe('From 2 stores');
   // Two books owe, so the figure opens the all-books view, which lists both.
-  expect(figs[3].getAttribute('onclick')).toBe("switchBook('all')");
+  expect(figs[3].dataset.action).toBe(calls(['switchBook', 'all']));
 });
 
 test('Today ledger: a sale made offline says it is waiting to upload, until the cloud has it', () => {

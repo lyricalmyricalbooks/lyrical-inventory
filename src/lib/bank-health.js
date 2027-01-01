@@ -73,6 +73,6 @@ export function bankHealthAlert(needs) {
     title: first.kind === 'expiring' ? `Renew ${first.institution}’s bank link` : `${first.institution} needs you to log in again`,
     detail: `${bankNeedText(first)}${more ? ` ${more} other bank${more === 1 ? '' : 's'} also need${more === 1 ? 's' : ''} a look.` : ''}`,
     actionLabel: 'Open bank check',
-    action: 'openBankCheck()',
+    action: ['openBankCheck'],
   };
 }

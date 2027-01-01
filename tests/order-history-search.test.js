@@ -271,7 +271,7 @@ describe('renderHist wiring', () => {
     expect(mainJs).toContain('histNoSearchMatchHtml(describedSearch)');
     const fn = mainJs.slice(mainJs.indexOf('function histNoSearchMatchHtml'));
     expect(fn.slice(0, 600)).toContain('empty-state sys-empty');
-    expect(fn.slice(0, 600)).toContain('clearHistSearch()');
+    expect(fn.slice(0, 600)).toContain("on.click('clearHistSearch')");
   });
 
   it('escapes the query before it reaches the page', () => {

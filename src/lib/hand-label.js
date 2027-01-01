@@ -131,7 +131,7 @@ export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orie
     <button type="button" data-o="portrait" aria-pressed="${start === 'portrait'}">▯ Vertical</button>
     <button type="button" data-o="landscape" aria-pressed="${start === 'landscape'}">▭ Horizontal</button>
   </div>
-  <button type="button" class="print" onclick="window.print()">🖨 Print label</button>
+  <button type="button" class="print">🖨 Print label</button>
 </div>
 <div class="stage">
   <div class="label">
@@ -155,6 +155,7 @@ export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orie
       document.querySelectorAll('[data-o]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-o') === o)); });
       try { localStorage.setItem(KEY, o); } catch (e) {}
     }
+    document.querySelector('.print').addEventListener('click', function () { window.print(); });
     document.querySelectorAll('[data-o]').forEach(function (b) {
       b.addEventListener('click', function () { set(b.getAttribute('data-o')); });
     });

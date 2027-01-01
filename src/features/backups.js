@@ -17,10 +17,11 @@ import { whenReceiptsLoad } from './receipts-door.js';
 import { saveTaxCenter } from './tax-records.js';
 import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { storageGet, storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
+import { on } from '../lib/actions.js';
 
 let systemBackups = [];
 const SYSTEM_BACKUP_KEY = 'systemBackups';
@@ -320,7 +321,7 @@ function renderSystemBackups() {
             <div class="e-icon" aria-hidden="true">💾</div>
             <strong>No online copies yet</strong>
             <p>The app saves everything once a day. You can also save a copy right now.</p>
-            <button type="button" class="btn sm gold" onclick="createSystemBackup('manual')" title="Save a copy of everything now">
+            <button type="button" class="btn sm gold" ${on.click('createSystemBackup', 'manual')} title="Save a copy of everything now">
               <span aria-hidden="true">💾</span>
               <span>Save a copy now</span>
             </button>
@@ -344,17 +345,17 @@ function renderSystemBackups() {
       <td><span class="pill ${b.type === 'manual' ? 'gold' : 'gray'}">${b.type === 'manual' ? 'Manual' : 'Auto daily'}</span></td>
       <td class="r tnum" style="font-family:var(--os-font);font-weight:600;">${b.bookCount ?? Object.keys(b.snapshot?.BOOKS || {}).length}</td>
       <td class="r" style="white-space:nowrap;">
-        <button class="btn sm outline" onclick="restoreBookFromBackup(${jsArg(b.id)})" style="min-height:44px;margin-right:4px;" title="Restore just one book from this snapshot — leaves your other books untouched">Restore 1 book</button>
-        <button class="btn sm danger-btn" onclick="restoreSystemBackup(${jsArg(b.id)})" style="min-height:44px;" title="Restore the ENTIRE database from this snapshot — overwrites everything">Restore all</button>
+        <button class="btn sm outline" ${on.click('restoreBookFromBackup', String(b.id))} style="min-height:44px;margin-right:4px;" title="Restore just one book from this snapshot — leaves your other books untouched">Restore 1 book</button>
+        <button class="btn sm danger-btn" ${on.click('restoreSystemBackup', String(b.id))} style="min-height:44px;" title="Restore the ENTIRE database from this snapshot — overwrites everything">Restore all</button>
       </td>
     </tr>
   `).join('');
 
   if (totalPages > 1) {
     html += `<tr><td colspan="4" style="text-align:center;padding:1rem;background:var(--os-inset);">
-      <button class="btn sm" onclick="gotoSysBackupPage(-1)" ${_sysBackupPage === 0 ? 'disabled' : ''}>← Prev</button>
+      <button class="btn sm" ${on.click('gotoSysBackupPage', -1)} ${_sysBackupPage === 0 ? 'disabled' : ''}>← Prev</button>
       <span style="margin:0 15px;font-size:13px;color:var(--os-second);font-family:var(--os-font);">Page ${_sysBackupPage + 1} of ${totalPages}</span>
-      <button class="btn sm" onclick="gotoSysBackupPage(1)" ${_sysBackupPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
+      <button class="btn sm" ${on.click('gotoSysBackupPage', 1)} ${_sysBackupPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
     </td></tr>`;
   }
   body.innerHTML = html;
@@ -363,7 +364,7 @@ function renderSystemBackups() {
   if (status) status.textContent = `Latest system backup: ${new Date(latest.createdAt).toLocaleString()}`;
 }
 
-// Pagination handler. Inline onclick runs in global scope, so it can't see the
+// Pagination handler. A button looks its function up on window, so it can't see the
 // module-scoped _sysBackupPage / renderSystemBackups — this exported shim does.
 function gotoSysBackupPage(delta) {
   _sysBackupPage = Math.max(0, _sysBackupPage + delta);
@@ -640,7 +641,7 @@ function renderBookRestorePicker() {
           <span>${empty ? 'No sales or stock in this backup' : escapeHtml(_restoreStatLine(s))}</span>
           ${badge}
         </div>
-        <button type="button" class="btn" onclick="applyBookRestore(${jsArg(bid)})" aria-label="Restore ${escapeHtml(book.title || bid)}">Restore</button>
+        <button type="button" class="btn" ${on.click('applyBookRestore', String(bid))} aria-label="Restore ${escapeHtml(book.title || bid)}">Restore</button>
       </div>`;
   }).join('');
 }

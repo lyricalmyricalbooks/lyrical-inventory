@@ -51,11 +51,11 @@ import { downloadCsv } from '../lib/download.js';
 import { payoutNetted } from '../lib/earnings.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { addExpenseRule, cleanExpenseRules, findExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';
-import { registerActions } from '../lib/actions.js';
+import { now, on, registerActions } from '../lib/actions.js';
 import { dropFilesIntoInput, setDropzoneDrag } from '../lib/dropzone.js';
 import { receiptRefName } from '../lib/expense-receipts.js';
 import { expensesRepaidBySettlement, isOurCloudReceipt } from '../lib/receipt-storage.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog, refreshUnsavedMarkers } from '../lib/modal.js';
 import { fmt, getBookCurrencyCode, getSym, roundCents, setSelectCurrency } from '../lib/money.js';
 import { typedGst } from '../lib/receipt-gst.js';
@@ -320,7 +320,7 @@ function renderEditExpenseReceipts() {
       const fn = r.replace('local://', '');
       const base = fn.split('/').pop();
       name = base;
-      viewLink = `<a href="#" class="edit-exp-receipt-link" onclick="event.preventDefault(); viewLocalReceipt(${escapeHtml(JSON.stringify(fn))})">${escapeHtml(base)}</a>`;
+      viewLink = `<a href="#" class="edit-exp-receipt-link" ${on.click(['$prevent'], ['viewLocalReceipt', fn])}>${escapeHtml(base)}</a>`;
     } else {
       name = receiptRefName(r) || 'Remote Receipt';
       const href = followableUrl(r);
@@ -334,8 +334,8 @@ function renderEditExpenseReceipts() {
     return `<div class="edit-exp-receipt-row">
       <span class="edit-exp-receipt-name" title="${escapeHtml(name)}">📄 ${viewLink}</span>
       <div class="edit-exp-receipt-actions">
-        <button class="btn tx sm" type="button" onclick="relinkEditExpenseReceipt(${idx})" style="color:var(--os-ink);" title="Change or edit this receipt link">✏️ Relink</button>
-        <button class="btn tx sm" type="button" onclick="removeEditExpenseReceipt(${idx})" style="color:var(--os-text-bad);" title="Remove receipt attachment">Remove</button>
+        <button class="btn tx sm" type="button" ${on.click('relinkEditExpenseReceipt', idx)} style="color:var(--os-ink);" title="Change or edit this receipt link">✏️ Relink</button>
+        <button class="btn tx sm" type="button" ${on.click('removeEditExpenseReceipt', idx)} style="color:var(--os-text-bad);" title="Remove receipt attachment">Remove</button>
       </div>
     </div>`;
   }).join('');
@@ -722,9 +722,9 @@ function showTripDetail(tripName) {
         <td class="r" style="font-size:13px;">${origDisplay}</td>
         <td class="r" style="font-weight:600;">- ${fmt(item.baseAmount, baseCurrency)}</td>
         <td style="display:flex;gap:4px;align-items:center;justify-content:flex-end;">
-          <button class="btn" style="font-size:12.5px;padding:3px 8px;" onclick="openEditTrip(${jsArg(item.id)})" title="Move to a different trip">Move</button>
-          <button class="btn-icon" aria-label="Edit entry" onclick="openEditExpense('businessExpense', '', ${jsArg(item.id)})" title="Edit entry">✏️</button>
-          <button class="btn-icon" aria-label="Delete entry" onclick="removeLedgerEntry('businessExpense', '', ${jsArg(item.id)})" title="Delete entry">🗑️</button>
+          <button class="btn" style="font-size:12.5px;padding:3px 8px;" ${on.click('openEditTrip', String(item.id))} title="Move to a different trip">Move</button>
+          <button class="btn-icon" aria-label="Edit entry" ${on.click('openEditExpense', 'businessExpense', '', String(item.id))} title="Edit entry">✏️</button>
+          <button class="btn-icon" aria-label="Delete entry" ${on.click('removeLedgerEntry', 'businessExpense', '', String(item.id))} title="Delete entry">🗑️</button>
         </td>
       </tr>`;
   }).join('');
@@ -747,7 +747,7 @@ function showTripDetail(tripName) {
   $('tc-trip-detail-body').innerHTML = rows
     || `<tr><td colspan="7" style="text-align:center;color:var(--os-muted);padding:26px 12px;font-size:13px;">
           <div style="margin-bottom:10px;">No expenses assigned to this trip yet.</div>
-          <button class="btn gold" onclick="logExpenseForTrip()">➕ Log the first expense</button>
+          <button class="btn gold" ${on.click('logExpenseForTrip')}>➕ Log the first expense</button>
         </td></tr>`;
   openM('tc-trip-detail');
 }
@@ -809,13 +809,13 @@ function showCategoryDetail(catName) {
     const origSym = getSym(item.origCurrency || 'CAD');
     const origDisplay = `${origSym}${Number(item.origAmount || 0).toFixed(2)}`;
     const moveCell = item.sourceType === 'businessExpense'
-      ? `<select onchange="changeExpenseCategory(${jsArg(item.itemId)}, this.value)" style="font-size:12.5px;padding:2px 4px;border-radius:var(--os-r-field);max-width:170px;" title="Move to another category">
+      ? `<select ${on.change('changeExpenseCategory', String(item.itemId), now('value'))} style="font-size:12.5px;padding:2px 4px;border-radius:var(--os-r-field);max-width:170px;" title="Move to another category">
           ${TC_CATEGORIES.map(c => `<option value="${escapeHtml(c)}"${c === item.cat ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
         </select>`
       : '<span style="font-size:12.5px;color:var(--os-muted);">—</span>';
     const showEdit = (item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense');
-    const editBtn = showEdit ? `<button class="btn-icon" aria-label="Edit entry" onclick="openEditExpense(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Edit entry" style="margin-right:4px;">✏️</button>` : '';
-    const deleteBtn = item.itemId ? `<button class="btn-icon" aria-label="Delete entry" onclick="removeLedgerEntry(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Delete entry">🗑️</button>` : '';
+    const editBtn = showEdit ? `<button class="btn-icon" aria-label="Edit entry" ${on.click('openEditExpense', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Edit entry" style="margin-right:4px;">✏️</button>` : '';
+    const deleteBtn = item.itemId ? `<button class="btn-icon" aria-label="Delete entry" ${on.click('removeLedgerEntry', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Delete entry">🗑️</button>` : '';
     return `
       <tr style="color:var(--os-text-bad);">
         <td style="font-size:13px;white-space:nowrap;">${item.date || '—'}</td>

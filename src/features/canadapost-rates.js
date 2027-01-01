@@ -9,7 +9,8 @@ import {
   validateCanadaPostAccount,
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
+import { now, on } from '../lib/actions.js';
 
 async function calculateCanadaPostRatesHandler() {
   const card = $('canadapost-rates-card');
@@ -220,15 +221,15 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
       ${audit.warnings.map(w => `<div class="cp-account-banner-warn">⚠ ${escapeHtml(w)}</div>`).join('')}
       <div class="cp-account-banner-actions">
         <input type="text" id="cp-check-pin" class="cp-account-pin-input tnum" placeholder="Tracking PIN (optional)" inputmode="numeric" autocomplete="off" aria-label="Canada Post tracking PIN to verify">
-        <button class="btn sm tag cp-label-action-btn" id="cp-check-account-btn" type="button" onclick="checkCanadaPostAccountAndPinHandler()" title="Verify your Canada Post account settings and confirm a tracking PIN exists">
+        <button class="btn sm tag cp-label-action-btn" id="cp-check-account-btn" type="button" ${on.click('checkCanadaPostAccountAndPinHandler')} title="Verify your Canada Post account settings and confirm a tracking PIN exists">
           <span>🔍</span>
           <span>Check Account &amp; Tracking PIN</span>
         </button>
-        <button class="btn sm tag cp-label-action-btn" id="cp-verify-shipped-btn" type="button" onclick="verifyShippedTrackingPinsHandler()" title="Ask Canada Post about every shipped order's tracking number">
+        <button class="btn sm tag cp-label-action-btn" id="cp-verify-shipped-btn" type="button" ${on.click('verifyShippedTrackingPinsHandler')} title="Ask Canada Post about every shipped order's tracking number">
           <span>📦</span>
           <span>Verify All Shipped Orders</span>
         </button>
-        <button class="btn sm tag cp-label-action-btn" id="cp-past-labels-btn" type="button" onclick="showArchivedCanadaPostLabels()" title="Reprint a label you already bought — works offline">
+        <button class="btn sm tag cp-label-action-btn" id="cp-past-labels-btn" type="button" ${on.click('showArchivedCanadaPostLabels')} title="Reprint a label you already bought — works offline">
           <span>🗂️</span>
           <span>Reprint a Past Label</span>
         </button>
@@ -288,7 +289,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
         </div>
         <button class="btn sm gold cp-buy-btn" type="button"
           ${canBuy ? '' : 'disabled aria-disabled="true"'}
-          onclick="buyCanadaPostLabelHandler(${jsArg(q.serviceCode)}, ${jsArg(q.serviceName)}, ${q.totalPrice}, this)"
+          ${on.click('buyCanadaPostLabelHandler', String(q.serviceCode), String(q.serviceName), q.totalPrice, now('this'))}
           title="${canBuy ? `Buy an official ${escapeHtml(q.serviceName)} label from Canada Post` : escapeHtml(blockedReason)}">
           <span aria-hidden="true">🏷️</span>
           <span>Buy Label</span>
@@ -308,7 +309,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         ${statusBadge}
-        <button class="btn sm tag cp-label-action-btn" type="button" onclick="calculateCanadaPostRatesHandler()" title="Refresh rates">
+        <button class="btn sm tag cp-label-action-btn" type="button" ${on.click('calculateCanadaPostRatesHandler')} title="Refresh rates">
           <span>↻</span>
           <span>Refresh</span>
         </button>

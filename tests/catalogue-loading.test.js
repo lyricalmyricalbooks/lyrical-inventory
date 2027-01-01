@@ -74,7 +74,7 @@ describe('catalogueSkeletonHtml', () => {
   it('renders nothing clickable — there is no book behind a placeholder', () => {
     const el = render(makeHarness());
     expect(el.querySelector('button')).toBeNull();
-    expect(el.querySelector('[onclick]')).toBeNull();
+    expect(el.querySelector('[data-action]')).toBeNull();
   });
 });
 

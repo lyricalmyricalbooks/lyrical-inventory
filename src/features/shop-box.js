@@ -54,7 +54,6 @@ function markBoxes() {
     if (!box || card.querySelector('.store-box')) continue;
     card.querySelector('.store-actions').insertAdjacentHTML('beforebegin', `<p class="store-box">${moreIconHtml('shipping')}<span><b>A box is ready.</b> ${esc(boxLine(box))}</span></p>`);
     button.textContent = 'See the box';
-    button.removeAttribute('onclick');
     button.dataset.action = 'box.open';
     button.dataset.shop = box.key;
     const pill = card.querySelector('.phone-pill');

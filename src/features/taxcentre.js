@@ -23,7 +23,7 @@ import { isCloudRoute } from '../lib/cloud-api.js';
 import { matchBankLines } from '../lib/bank-match.js';
 import { answerOf, cleanBankData, mergeBankData } from '../lib/bank-sort.js';
 import { loadBankCloud, onBankDataWritten, persistBankData } from '../lib/bank-store.js';
-import { registerActions, registeredActions } from '../lib/actions.js';
+import { now, on, registerActions, registeredActions } from '../lib/actions.js';
 import { subscriptionFromSeries } from '../lib/bank-recurring.js';
 import { buildSubscriptionSuggestions } from '../lib/subscription-suggestions.js';
 import {
@@ -71,7 +71,7 @@ import {
   receiptDayHint,
   subscriptionLines,
 } from '../lib/subscription-receipts.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { fmtLongDate } from '../lib/dates.js';
 import { localDayPlus } from '../lib/calendar-day.js';
 import { csvRow, toCsv } from '../lib/csv.js';
@@ -577,12 +577,12 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
     ? ''
     : change
       ? `<button type="button" class="rec-rate-chip${change.delta < 0 ? ' is-down' : ''}"
-           onclick="openRecurringEditor(${jsArg(s.id)}, 'rates')"
+           ${on.click('openRecurringEditor', String(s.id), 'rates')}
            title="Scheduled price change — charges before ${escapeHtml(change.effectiveFrom)} keep ${escapeHtml(fmt(change.from, cur))}">
            ${change.delta < 0 ? '↓' : '↑'} ${escapeHtml(fmt(change.to, cur))} from ${escapeHtml(change.effectiveFrom)}
          </button>`
       : `<button type="button" class="rec-charge-link"
-           onclick="openRecurringEditor(${jsArg(s.id)}, 'rates')"
+           ${on.click('openRecurringEditor', String(s.id), 'rates')}
            title="Record a new price from a date you choose — charges already posted keep the old one">Adjust price</button>`;
   const priorChanges = s.rateChanges.filter(r => r.effectiveFrom <= localYmd(now)).length;
   const priceHistory = priorChanges
@@ -635,7 +635,7 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
     ? `<span class="rec-dim" title="Receipts kept with this subscription’s charges">· ${proofWords}</span>`
     : '';
   const chargeLink = charges
-    ? `<button type="button" class="rec-charge-link" onclick="tcShowRecurringCharges(${jsArg(s.id)})" title="Show these ${charges} posted charges in the ledger below">${charges} charge${charges === 1 ? '' : 's'} logged</button> ${proofNote}`
+    ? `<button type="button" class="rec-charge-link" ${on.click('tcShowRecurringCharges', String(s.id))} title="Show these ${charges} posted charges in the ledger below">${charges} charge${charges === 1 ? '' : 's'} logged</button> ${proofNote}`
     : '<span class="rec-dim">Nothing posted yet</span>';
 
   // When the vendor's receipts keep landing later in the month than the
@@ -643,8 +643,8 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
   const dayHint = receiptDayHint(s, TAX_CENTER.businessExpenses || []);
   const dayHintHtml = dayHint
     ? `<div class="rec-meta">Its last two receipts are dated ${escapeHtml(ordinalDay(dayHint.day))}.
-<button type="button" class="rec-charge-link" onclick="tcMoveRecurringDay(${jsArg(s.id)}, ${dayHint.day})"
-           title="From ${escapeHtml(dayHint.nextDate)} on. Charges already posted keep their dates.">Charge on ${escapeHtml(ordinalDay(dayHint.day))}</button> · <button type="button" class="rec-charge-link" onclick="tcKeepRecurringDay(${jsArg(s.id)}, ${dayHint.day})">Keep as is</button>
+<button type="button" class="rec-charge-link" ${on.click('tcMoveRecurringDay', String(s.id), dayHint.day)}
+           title="From ${escapeHtml(dayHint.nextDate)} on. Charges already posted keep their dates.">Charge on ${escapeHtml(ordinalDay(dayHint.day))}</button> · <button type="button" class="rec-charge-link" ${on.click('tcKeepRecurringDay', String(s.id), dayHint.day)}>Keep as is</button>
        </div>`
     : '';
 
@@ -689,9 +689,9 @@ function _tcRecurringRowHtml(raw, now, baseCurrency, rowSuggestions = [], health
       <td><span class="pill ${meta.cls}">${meta.glyph} ${meta.label}</span>${liveHtml}${modeHtml}</td>
       <td class="r">
         <div class="rec-actions">
-          <button class="btn sm" onclick="openRecurringEditor(${jsArg(s.id)})" title="Edit this subscription">Edit</button>
-          ${status === 'ended' ? '' : `<button class="btn sm" onclick="toggleRecurringPause(${jsArg(s.id)})" title="${s.paused ? 'Resume billing from today' : 'Stop posting charges without deleting the record'}">${s.paused ? 'Resume' : 'Pause'}</button>`}
-          <button class="btn sm danger-btn" onclick="removeRecurring(${jsArg(s.id)})" title="Delete this subscription">Remove</button>
+          <button class="btn sm" ${on.click('openRecurringEditor', String(s.id))} title="Edit this subscription">Edit</button>
+          ${status === 'ended' ? '' : `<button class="btn sm" ${on.click('toggleRecurringPause', String(s.id))} title="${s.paused ? 'Resume billing from today' : 'Stop posting charges without deleting the record'}">${s.paused ? 'Resume' : 'Pause'}</button>`}
+          <button class="btn sm danger-btn" ${on.click('removeRecurring', String(s.id))} title="Delete this subscription">Remove</button>
         </div>
       </td>
     </tr>`;
@@ -924,7 +924,7 @@ async function reconcileSubscriptionsLive({ force = false, now = Date.now(), fre
         detail: count === 1 ? `${pass.newLogs[0].detail} You can undo this anytime.` : summary,
         tone: '',
         actionLabel: 'Review',
-        action: 'tcOpenSubscriptionsFromAlert(event)',
+        action: [['$stop'], ['tcOpenSubscriptionsFromAlert']],
       });
     }
   } else if (freshBankData) {
@@ -1444,8 +1444,8 @@ function _tcRenderSubscriptionDoublesNote(subs) {
       <span class="rec-alert-icon" aria-hidden="true">📑</span>
       <div class="rec-alert-text"><strong>${n === 1 ? 'One cost looks' : `${n} costs look`} counted twice.</strong>
         A receipt was filed as its own expense for a charge a subscription already counts.</div>
-      <button type="button" class="btn sm gold" onclick="tcReviewSubscriptionDoubles()">Review ${n === 1 ? 'it' : 'them'}</button>
-      <button class="card-x" type="button" onclick="tcCloseSubscriptionDoublesNote()" aria-label="Close this note"
+      <button type="button" class="btn sm gold" ${on.click('tcReviewSubscriptionDoubles')}>Review ${n === 1 ? 'it' : 'them'}</button>
+      <button class="card-x" type="button" ${on.click('tcCloseSubscriptionDoublesNote')} aria-label="Close this note"
         title="Close for now — ${n === 1 ? 'it stays' : 'they stay'} in the Review inbox, and this note comes back next time the app opens">✕</button>
     </div>`;
   el.hidden = false;
@@ -1512,7 +1512,7 @@ function _tcRenderRecurringFilters(counts) {
   ].filter(([id, , n]) => id === 'all' || n > 0);
   el.innerHTML = tabs.map(([id, label, n]) => `
     <button type="button" class="rec-filter${_tcRecurringFilter === id ? ' is-on' : ''}"
-      aria-pressed="${_tcRecurringFilter === id}" onclick="tcSetRecurringFilter(${jsArg(id)})">
+      aria-pressed="${_tcRecurringFilter === id}" ${on.click('tcSetRecurringFilter', String(id))}>
       ${label}<span class="rec-filter-count">${n}</span>
     </button>`).join('');
 }
@@ -1570,7 +1570,7 @@ function _tcRenderRecurringSubscriptions() {
           posts itself to the ledger every period.</span>
           <span class="tc-empty-phone">No subscriptions yet.</span>
           <div class="tc-empty-action">
-            <button class="btn gold" onclick="openRecurringEditor()">+ Add subscription</button>
+            <button class="btn gold" ${on.click('openRecurringEditor')}>+ Add subscription</button>
           </div>
         </div>`;
     }
@@ -1588,7 +1588,7 @@ function _tcRenderRecurringSubscriptions() {
     );
     return _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [], health);
   }).join('')
-    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" onclick="tcSetRecurringFilter('all')">Show all</button></div></td></tr>`;
+    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" ${on.click('tcSetRecurringFilter', 'all')}>Show all</button></div></td></tr>`;
 }
 
 function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
@@ -1605,18 +1605,18 @@ function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
       let endBtn = Math.min(totalPages - 1, startBtn + maxBtns - 1);
       if (endBtn - startBtn < maxBtns - 1) startBtn = Math.max(0, endBtn - maxBtns + 1);
       let btns = '';
-      if (startBtn > 0) btns += `<button type="button" class="btn sm" onclick="setTcLedgerPage(0)">1</button><span style="color:var(--os-muted);padding:0 4px;">…</span>`;
+      if (startBtn > 0) btns += `<button type="button" class="btn sm" ${on.click('setTcLedgerPage', 0)}>1</button><span style="color:var(--os-muted);padding:0 4px;">…</span>`;
       for (let p = startBtn; p <= endBtn; p++) {
-        btns += `<button type="button" class="btn sm${p === _tcLedgerPage ? ' gold' : ''}"${p === _tcLedgerPage ? ' aria-current="page"' : ''} onclick="setTcLedgerPage(${p})">${p + 1}</button>`;
+        btns += `<button type="button" class="btn sm${p === _tcLedgerPage ? ' gold' : ''}"${p === _tcLedgerPage ? ' aria-current="page"' : ''} ${on.click('setTcLedgerPage', p)}>${p + 1}</button>`;
       }
-      if (endBtn < totalPages - 1) btns += `<span style="color:var(--os-muted);padding:0 4px;">…</span><button type="button" class="btn sm" onclick="setTcLedgerPage(${totalPages - 1})">${totalPages}</button>`;
+      if (endBtn < totalPages - 1) btns += `<span style="color:var(--os-muted);padding:0 4px;">…</span><button type="button" class="btn sm" ${on.click('setTcLedgerPage', totalPages - 1)}>${totalPages}</button>`;
       pgWrap.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:8px;">
           <span style="font-size:13px;color:var(--os-muted);">Showing ${from}–${to} of ${filteredLedger.length} entries</span>
           <div style="display:flex;gap:4px;align-items:center;">
-            <button type="button" class="btn sm" onclick="setTcLedgerPage(${_tcLedgerPage - 1})" ${_tcLedgerPage === 0 ? 'disabled' : ''}>‹ Prev</button>
+            <button type="button" class="btn sm" ${on.click('setTcLedgerPage', _tcLedgerPage - 1)} ${_tcLedgerPage === 0 ? 'disabled' : ''}>‹ Prev</button>
             ${btns}
-            <button type="button" class="btn sm" onclick="setTcLedgerPage(${_tcLedgerPage + 1})" ${_tcLedgerPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
+            <button type="button" class="btn sm" ${on.click('setTcLedgerPage', _tcLedgerPage + 1)} ${_tcLedgerPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
         </div>`;
     }
@@ -1637,7 +1637,7 @@ function _tcRenderLedgerFilterChip() {
     const q = _tcLedgerSearch.trim();
     if (q) parts.push(`“${escapeHtml(q)}”`);
     filterChip.innerHTML = parts.length
-      ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:3px 6px 3px 12px;">Filtered: ${parts.join(' · ')}<button onclick="tcClearLedgerFilters()" title="Clear filters" aria-label="Clear filters" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;">✕</button></span>`
+      ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:3px 6px 3px 12px;">Filtered: ${parts.join(' · ')}<button ${on.click('tcClearLedgerFilters')} title="Clear filters" aria-label="Clear filters" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;">✕</button></span>`
       : '';
   }
 }
@@ -1795,7 +1795,7 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
       const cadDisplay = `${item.isIncome ? '+' : '-'}${fmt(item.baseAmount, baseCurrency)}`;
 
       const catCell = item.sourceType === 'businessExpense'
-        ? `<select class="tc-ledger-cat-select" onchange="changeExpenseCategory(${jsArg(item.itemId)}, this.value)" title="Change category">
+        ? `<select class="tc-ledger-cat-select" ${on.change('changeExpenseCategory', String(item.itemId), now('value'))} title="Change category">
               ${TC_CATEGORIES.map(c => `<option value="${escapeHtml(c)}"${c === item.cat ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
               ${TC_CATEGORIES.includes(item.cat) ? '' : `<option value="${escapeHtml(item.cat)}" selected>${escapeHtml(item.cat)}</option>`}
             </select>`
@@ -1804,13 +1804,13 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
       let descCell = escapeHtml(item.desc);
       if (item.sourceType === 'businessExpense') {
         const tripPill = item.trip
-          ? `<span class="tc-ledger-trip-chip is-set" onclick="event.stopPropagation();openEditTrip(${jsArg(item.itemId)})" title="Edit trip">✈ ${escapeHtml(item.trip)}</span>`
-          : `<span class="tc-ledger-trip-chip is-unset" onclick="event.stopPropagation();openEditTrip(${jsArg(item.itemId)})" title="Assign to a trip">+ trip</span>`;
+          ? `<span class="tc-ledger-trip-chip is-set" ${on.click(['$stop'], ['openEditTrip', String(item.itemId)])} title="Edit trip">✈ ${escapeHtml(item.trip)}</span>`
+          : `<span class="tc-ledger-trip-chip is-unset" ${on.click(['$stop'], ['openEditTrip', String(item.itemId)])} title="Assign to a trip">+ trip</span>`;
         descCell = `<div>${escapeHtml(item.desc)}</div>${tripPill}`;
       }
 
       return `
-        <tr class="tc-ledger-row" data-ledger-key="${escapeHtml(_tcLedgerKey(item.sourceType, item.sourceId, item.itemId))}" ondragover="tcExpenseRowDragOver(event, this)" ondragleave="tcExpenseRowDragLeave(event, this)" ondrop="tcExpenseRowDrop(event, this, ${jsArg(item.sourceType || '')}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId || '')})">
+        <tr class="tc-ledger-row" data-ledger-key="${escapeHtml(_tcLedgerKey(item.sourceType, item.sourceId, item.itemId))}" ${on.dragover('tcExpenseRowDragOver', now('event'), now('this'))} ${on.dragleave('tcExpenseRowDragLeave', now('event'), now('this'))} ${on.drop('tcExpenseRowDrop', now('event'), now('this'), String(item.sourceType || ''), String(item.sourceId || ''), String(item.itemId || ''))}>
             <td style="font-size:13px;">${item.date || '—'}</td>
             <td><span class="tag ${item.isIncome ? 'green' : 'amber'}">${escapeHtml(item.type)}</span></td>
             <td style="font-size:13px;">${descCell}${trailHtml(_tcLedgerTrail(item, trailCtx))}</td>
@@ -1820,16 +1820,16 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
             <td class="r tc-ledger-amt ${item.isIncome ? 'in' : 'out'}">${cadDisplay}</td>
             <td class="r">
               ${(item.sourceType === 'businessExpense' || item.sourceType === 'bookExpense')
-          ? `<button class="edit-btn" aria-label="Edit entry" onclick="openEditExpense(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Edit entry">✎</button>`
+          ? `<button class="edit-btn" aria-label="Edit entry" ${on.click('openEditExpense', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Edit entry">✎</button>`
           : (item.sourceType === 'sale'
-            ? `<button class="edit-btn" aria-label="Edit entry" onclick="openEditSale(${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Edit entry">✎</button>`
+            ? `<button class="edit-btn" aria-label="Edit entry" ${on.click('openEditSale', String(item.sourceId || ''), String(item.itemId))} title="Edit entry">✎</button>`
             : (item.sourceType === 'artistPayout' || item.sourceType === 'artistDebtRecovery'
-              ? `<button class="edit-btn" aria-label="Edit entry" onclick="openEditArtistPayout(${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Edit entry">✎</button>`
+              ? `<button class="edit-btn" aria-label="Edit entry" ${on.click('openEditArtistPayout', String(item.sourceId || ''), String(item.itemId))} title="Edit entry">✎</button>`
               : ''
             )
           )
         }
-              ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" onclick="removeLedgerEntry(${jsArg(item.sourceType)}, ${jsArg(item.sourceId || '')}, ${jsArg(item.itemId)})" title="Delete entry" style="opacity:1;color:var(--os-text-bad);">✕</button>` : ''}
+              ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" ${on.click('removeLedgerEntry', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Delete entry" style="opacity:1;color:var(--os-text-bad);">✕</button>` : ''}
             </td>
         </tr>`;
     }).join('') || `<tr><td colspan="8"><div class="empty-state" style="padding:1rem;">${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'No data for selected period'}</div></td></tr>`;
@@ -1891,8 +1891,8 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
       // first cell — putting role="button" on the <tr> would strip the row out
       // of the table semantics screen readers rely on to read the other cells.
       return `
-          <tr onclick="showCategoryDetail(this.dataset.cat)" data-cat="${escapeHtml(c.name)}" style="cursor:pointer;" title="${escapeHtml(c.name)} — ${txnLabel}, ${pctLabel} of total deductible spend">
-            <td><span class="tc-cat-name"><span class="con-group-dot" style="background:${dotColor};"></span><button type="button" class="tc-cat-link" onclick="event.stopPropagation();showCategoryDetail(${jsArg(c.name)})">${escapeHtml(c.name)}</button></span></td>
+          <tr ${on.click('showCategoryDetail', now('data.cat'))} data-cat="${escapeHtml(c.name)}" style="cursor:pointer;" title="${escapeHtml(c.name)} — ${txnLabel}, ${pctLabel} of total deductible spend">
+            <td><span class="tc-cat-name"><span class="con-group-dot" style="background:${dotColor};"></span><button type="button" class="tc-cat-link" ${on.click(['$stop'], ['showCategoryDetail', String(c.name)])}>${escapeHtml(c.name)}</button></span></td>
             <td class="r">${c.count}</td>
             <td class="r">
               <span class="tc-cat-pct" role="img" aria-label="${pctLabel} of total">
@@ -1994,7 +1994,7 @@ function tcRenderQuickTripChips() {
   const currentVal = ($('tc-exp-trip')?.value || '').trim();
   const chipsHtml = sortedTrips.map(t => {
     const isActive = currentVal.toLowerCase() === t.name.toLowerCase();
-    return `<button type="button" class="tc-trip-chip ${isActive ? 'is-active' : ''}" onclick="tcSelectTripOption('tc-exp-trip', ${jsArg(t.name)})">
+    return `<button type="button" class="tc-trip-chip ${isActive ? 'is-active' : ''}" ${on.click('tcSelectTripOption', 'tc-exp-trip', String(t.name))}>
       ✈ ${escapeHtml(t.name)} <span class="count-pill">${t.count}</span>
     </button>`;
   }).join('');
@@ -2022,13 +2022,13 @@ function tcUpdateTripSelectedPreview() {
     preview.style.display = 'flex';
     preview.innerHTML = `
       <span>✈ <b>Active Trip:</b> ${escapeHtml(val)} &bull; ${tripInfo.count} expense${tripInfo.count === 1 ? '' : 's'} logged (<span style="color:var(--os-dot-bad);font-weight:700;">-${fmt(tripInfo.total, baseCurrency)}</span>)</span>
-      <button class="clear-btn" type="button" onclick="tcClearSelectedTrip('tc-exp-trip')" title="Clear trip assignment">✕ Clear</button>
+      <button class="clear-btn" type="button" ${on.click('tcClearSelectedTrip', 'tc-exp-trip')} title="Clear trip assignment">✕ Clear</button>
     `;
   } else {
     preview.style.display = 'flex';
     preview.innerHTML = `
       <span>✨ <b>New Trip:</b> ${escapeHtml(val)} (will be created on save)</span>
-      <button class="clear-btn" type="button" onclick="tcClearSelectedTrip('tc-exp-trip')" title="Clear trip assignment">✕ Clear</button>
+      <button class="clear-btn" type="button" ${on.click('tcClearSelectedTrip', 'tc-exp-trip')} title="Clear trip assignment">✕ Clear</button>
     `;
   }
 }
@@ -2077,7 +2077,7 @@ function tcFilterTripDropdown(inputId) {
 
   let html = matched.map(name => {
     const t = summary[name];
-    return `<div class="tc-trip-option" onclick="tcSelectTripOption(${jsArg(inputId)}, ${jsArg(name)})">
+    return `<div class="tc-trip-option" ${on.click('tcSelectTripOption', String(inputId), String(name))}>
       <div class="tc-trip-option-main">
         <span>✈</span>
         <span class="tc-trip-option-name">${escapeHtml(name)}</span>
@@ -2090,7 +2090,7 @@ function tcFilterTripDropdown(inputId) {
   }).join('');
 
   if (filterText && !allNames.some(name => name.toLowerCase() === filterText)) {
-    html += `<div class="tc-trip-create-option" onclick="tcSelectTripOption(${jsArg(inputId)}, ${jsArg(input.value.trim())})">
+    html += `<div class="tc-trip-create-option" ${on.click('tcSelectTripOption', String(inputId), String(input.value.trim()))}>
       ➕ Add new trip: "${escapeHtml(input.value.trim())}"
     </div>`;
   }
@@ -2401,10 +2401,10 @@ function _tcRenderPendingPanel() {
       <div class="tc-pending-right">
         ${amount}
         <div class="tc-pending-actions">
-          <button class="btn gold" onclick="confirmPendingExpense(${jsArg(item.id)})" title="Pre-fill the expense form from this note">✓ Confirm &amp; log</button>
-          <button class="btn tag" onclick="snoozePendingExpense(${jsArg(item.id)}, 7)" title="Push the reminder out a week">⏰ +1w</button>
-          <button class="btn-icon" aria-label="Edit note" onclick="openPendingExpense(${jsArg(item.id)})" title="Edit note">✏️</button>
-          <button class="btn-icon" aria-label="Delete note" onclick="deletePendingExpense(${jsArg(item.id)})" title="Delete note">🗑️</button>
+          <button class="btn gold" ${on.click('confirmPendingExpense', String(item.id))} title="Pre-fill the expense form from this note">✓ Confirm &amp; log</button>
+          <button class="btn tag" ${on.click('snoozePendingExpense', String(item.id), 7)} title="Push the reminder out a week">⏰ +1w</button>
+          <button class="btn-icon" aria-label="Edit note" ${on.click('openPendingExpense', String(item.id))} title="Edit note">✏️</button>
+          <button class="btn-icon" aria-label="Delete note" ${on.click('deletePendingExpense', String(item.id))} title="Delete note">🗑️</button>
         </div>
       </div>
     </div>`;
@@ -2980,7 +2980,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
           <div class="e-icon" aria-hidden="true">✈</div>
           <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No Business Trips Logged Yet</strong>
           <p style="font-size:12.5px;color:var(--os-second);max-width:380px;margin:0 auto 12px;line-height:1.45;">Create a trip (e.g. "Toronto Book Fair") and every travel, lodging and booth expense you assign to it totals here, ready for your tax return.</p>
-          <button class="btn gold sm" type="button" onclick="openNewTrip()" style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
+          <button class="btn gold sm" type="button" ${on.click('openNewTrip')} style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
             <span aria-hidden="true">✈</span>
             <span>Create your first trip</span>
           </button>
@@ -3022,7 +3022,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
         }
 
         return `
-          <div class="tc-trip-card" onclick="showTripDetail(${jsArg(t.name)})">
+          <div class="tc-trip-card" ${on.click('showTripDetail', String(t.name))}>
             <div>
               <div class="tc-trip-card-head">
                 <h4 class="tc-trip-card-title">✈ ${escapeHtml(t.name)}</h4>
@@ -3052,7 +3052,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
   // Render Table View
     if (tripBody) {
     tripBody.innerHTML = tripList.map(t => `
-        <tr onclick="showTripDetail(this.dataset.trip)" data-trip="${escapeHtml(t.name)}" style="cursor:pointer;" title="Click to view ${t.count} expense${t.count === 1 ? '' : 's'}">
+        <tr ${on.click('showTripDetail', now('data.trip'))} data-trip="${escapeHtml(t.name)}" style="cursor:pointer;" title="Click to view ${t.count} expense${t.count === 1 ? '' : 's'}">
           <td style="color:var(--os-ink);text-decoration:underline;">✈ ${escapeHtml(t.name)}</td>
           <td class="r tnum">${t.count}</td>
           <td class="r tnum" style="font-weight:bold;color:var(--os-text-bad);">${t.count === 0 ? '<span style="color:var(--os-muted);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
@@ -3588,7 +3588,7 @@ function _tcRenderReceiptStorage() {
   // Stat grid tiles
   const tiles = [];
   tiles.push(`
-    <div class="tc-receipt-tile${isSelected('local')}" role="button" tabindex="0" onclick="tcFilterLedgerByReceiptStorage('local')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcFilterLedgerByReceiptStorage('local');}" title="Click to filter ledger to expenses stored in your local folder">
+    <div class="tc-receipt-tile${isSelected('local')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'local')} data-keys title="Click to filter ledger to expenses stored in your local folder">
       <div class="tc-tile-icon">📁</div>
       <div class="tc-tile-body">
         <div class="tc-tile-num">${s.localFiles}</div>
@@ -3599,7 +3599,7 @@ function _tcRenderReceiptStorage() {
   `);
 
   tiles.push(`
-    <div class="tc-receipt-tile ${s.cloudFiles ? 'is-active' : ''}${isSelected('cloud')}" role="button" tabindex="0" onclick="tcFilterLedgerByReceiptStorage('cloud')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcFilterLedgerByReceiptStorage('cloud');}" title="Click to filter ledger to expenses saved in cloud backup">
+    <div class="tc-receipt-tile ${s.cloudFiles ? 'is-active' : ''}${isSelected('cloud')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'cloud')} data-keys title="Click to filter ledger to expenses saved in cloud backup">
       <div class="tc-tile-icon">☁️</div>
       <div class="tc-tile-body">
         <div class="tc-tile-num">${s.cloudFiles}</div>
@@ -3611,7 +3611,7 @@ function _tcRenderReceiptStorage() {
 
   if (s.linkedFiles) {
     tiles.push(`
-      <div class="tc-receipt-tile${isSelected('linked')}" role="button" tabindex="0" onclick="tcFilterLedgerByReceiptStorage('linked')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcFilterLedgerByReceiptStorage('linked');}" title="Click to filter ledger to expenses with external receipt links">
+      <div class="tc-receipt-tile${isSelected('linked')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'linked')} data-keys title="Click to filter ledger to expenses with external receipt links">
         <div class="tc-tile-icon">🔗</div>
         <div class="tc-tile-body">
           <div class="tc-tile-num">${s.linkedFiles}</div>
@@ -3624,7 +3624,7 @@ function _tcRenderReceiptStorage() {
 
   if (s.withoutReceipts) {
     tiles.push(`
-      <div class="tc-receipt-tile is-warning${isSelected('missing')}" role="button" tabindex="0" onclick="tcFilterLedgerByReceiptStorage('missing')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcFilterLedgerByReceiptStorage('missing');}" title="Click to filter ledger to expenses missing receipts">
+      <div class="tc-receipt-tile is-warning${isSelected('missing')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'missing')} data-keys title="Click to filter ledger to expenses missing receipts">
         <div class="tc-tile-icon">⚠️</div>
         <div class="tc-tile-body">
           <div class="tc-tile-num">${s.withoutReceipts}</div>
@@ -3637,7 +3637,7 @@ function _tcRenderReceiptStorage() {
 
   if (s.linkOnlyExpenses) {
     tiles.push(`
-      <div class="tc-receipt-tile is-notice${isSelected('label')}" role="button" tabindex="0" onclick="tcFilterLedgerByReceiptStorage('label')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcFilterLedgerByReceiptStorage('label');}" title="Click to filter ledger to expenses with shipping labels only">
+      <div class="tc-receipt-tile is-notice${isSelected('label')}" role="button" tabindex="0" ${on.click('tcFilterLedgerByReceiptStorage', 'label')} data-keys title="Click to filter ledger to expenses with shipping labels only">
         <div class="tc-tile-icon">🏷️</div>
         <div class="tc-tile-body">
           <div class="tc-tile-num">${s.linkOnlyExpenses}</div>
@@ -3662,7 +3662,7 @@ function _tcRenderReceiptStorage() {
           <strong>${s.withoutReceipts} expense${s.withoutReceipts === 1 ? '' : 's'} without a receipt</strong>
           ${gmailMissing ? `<button type="button" class="btn gold sm tc-alert-cta" data-tc-action="backfill-gmail-receipts">Fetch ${gmailMissing} missing Gmail receipt${gmailMissing === 1 ? '' : 's'}</button>` : ''}
         </div>
-        <button class="tc-alert-dismiss" type="button" onclick="dismissReceiptNotice('missing')" title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
+        <button class="tc-alert-dismiss" type="button" ${on.click('dismissReceiptNotice', 'missing')} title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
       </div>
     `);
   }
@@ -3673,9 +3673,9 @@ function _tcRenderReceiptStorage() {
         <div class="tc-alert-info">
           <strong>${s.linkOnlyExpenses} postage expense${s.linkOnlyExpenses === 1 ? ' has' : 's have'} a shipping label but no receipt.</strong>
           <span>Shippo sends a receipt for postage each week. Fetch them here.</span>
-          <button type="button" class="btn sm ink tc-alert-cta" onclick="findShippoReceipts(this)">Find my Shippo receipts</button>
+          <button type="button" class="btn sm ink tc-alert-cta" ${on.click('findShippoReceipts', now('this'))}>Find my Shippo receipts</button>
         </div>
-        <button class="tc-alert-dismiss" type="button" onclick="dismissReceiptNotice('shippo')" title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
+        <button class="tc-alert-dismiss" type="button" ${on.click('dismissReceiptNotice', 'shippo')} title="Dismiss this notice" aria-label="Dismiss notice">✕</button>
       </div>
     `);
   }
@@ -3750,9 +3750,9 @@ function _dedGapHtml(gap, cur) {
       ${gap.estimateBasis ? `<p class="ded-gap-basis">Estimated from ${escapeHtml(gap.estimateBasis)}.</p>` : ''}
       <p class="ded-gap-prompt">${escapeHtml(gap.prompt)}</p>
       <div class="ded-gap-actions">
-        <button type="button" class="btn gold sm sys-target" onclick="switchTaxCenterSubTab('ledger')">Add the cost</button>
-        <button type="button" class="btn ghost sm sys-target" onclick="snoozeDeductionGap(${jsArg(gap.id)})">Remind me later</button>
-        <button type="button" class="btn ghost sm sys-target" onclick="dismissDeductionGap(${jsArg(gap.id)})">Not a cost I have</button>
+        <button type="button" class="btn gold sm sys-target" ${on.click('switchTaxCenterSubTab', 'ledger')}>Add the cost</button>
+        <button type="button" class="btn ghost sm sys-target" ${on.click('snoozeDeductionGap', String(gap.id))}>Remind me later</button>
+        <button type="button" class="btn ghost sm sys-target" ${on.click('dismissDeductionGap', String(gap.id))}>Not a cost I have</button>
       </div>
     </div>`;
 }
@@ -3785,7 +3785,7 @@ function renderDeductionGaps() {
 
   const hiddenNote = out.hidden
     ? `<p class="ded-hidden">${out.hidden} ${out.hidden === 1 ? 'item is' : 'items are'} put off or dismissed.
-         <button type="button" class="btn ghost sm sys-target" onclick="restoreDeductionGaps()">Show them again</button></p>`
+         <button type="button" class="btn ghost sm sys-target" ${on.click('restoreDeductionGaps')}>Show them again</button></p>`
     : '';
 
   if (!out.gaps.length) {
@@ -3825,10 +3825,10 @@ function _catMismatchHtml(f, cur) {
       <p class="ded-gap-prompt">${escapeHtml(f.prompt)}</p>
       <div class="ded-gap-actions">
         ${f.scope === 'business'
-          ? `<button type="button" class="btn gold sm sys-target" onclick="changeExpenseCategory(${jsArg(f.expenseId)}, ${jsArg(f.suggestedCategory)});renderDeductionGaps()">Move to ${escapeHtml(f.suggestedCategory)}</button>`
-          : `<button type="button" class="btn gold sm sys-target" onclick="openEditExpense('bookExpense', ${jsArg(f.bookId || '')}, ${jsArg(f.expenseId)})">Review — move to ${escapeHtml(f.suggestedCategory)}</button>`}
-        <button type="button" class="btn ghost sm sys-target" onclick="snoozeDeductionGap(${jsArg(f.id)})">Remind me later</button>
-        <button type="button" class="btn ghost sm sys-target" onclick="dismissDeductionGap(${jsArg(f.id)})">Not a mistake</button>
+          ? `<button type="button" class="btn gold sm sys-target" ${on.click(['changeExpenseCategory', String(f.expenseId), String(f.suggestedCategory)], ['renderDeductionGaps'])}>Move to ${escapeHtml(f.suggestedCategory)}</button>`
+          : `<button type="button" class="btn gold sm sys-target" ${on.click('openEditExpense', 'bookExpense', String(f.bookId || ''), String(f.expenseId))}>Review — move to ${escapeHtml(f.suggestedCategory)}</button>`}
+        <button type="button" class="btn ghost sm sys-target" ${on.click('snoozeDeductionGap', String(f.id))}>Remind me later</button>
+        <button type="button" class="btn ghost sm sys-target" ${on.click('dismissDeductionGap', String(f.id))}>Not a mistake</button>
       </div>
     </div>`;
 }
@@ -3858,7 +3858,7 @@ function renderCategoryMismatches() {
 
   const hiddenNote = hidden
     ? `<p class="ded-hidden">${hidden} ${hidden === 1 ? 'item is' : 'items are'} put off or dismissed.
-         <button type="button" class="btn ghost sm sys-target" onclick="restoreDeductionGaps()">Show them again</button></p>`
+         <button type="button" class="btn ghost sm sys-target" ${on.click('restoreDeductionGaps')}>Show them again</button></p>`
     : '';
 
   if (!findings.length) {
@@ -4118,7 +4118,7 @@ function openTaxSeasonPreflightModal() {
             <strong>${missingReceipts > 0 ? `${missingReceipts} expense(s) without attached receipts` : 'All eligible expenses have proof-of-payment attached'}</strong>
             <div style="color:var(--os-second);margin-top:2px;">${missingReceipts > 0 ? 'Digital receipts or supplier invoices are recommended for audit compliance (rent/lease payments exempt).' : 'Complete paper trail ready for tax archiving (rent/lease payments verified via bank records).'}</div>
           </div>
-          ${missingReceipts > 0 ? `<button class="btn sm tag" onclick="tcJumpToFixPreflightIssues()" type="button" style="white-space:nowrap;">Inspect</button>` : ''}
+          ${missingReceipts > 0 ? `<button class="btn sm tag" ${on.click('tcJumpToFixPreflightIssues')} type="button" style="white-space:nowrap;">Inspect</button>` : ''}
         </div>
 
         <div class="tc-preflight-item" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:var(--os-r-field);background:${pendingInYear > 0 ? 'var(--os-inset)' : 'var(--os-inset)'};border:1px solid ${pendingInYear > 0 ? 'var(--os-line)' : 'var(--os-hair)'};">
@@ -4315,7 +4315,7 @@ function _tcRenderReceiptGallery() {
       : `<div class="tc-gallery-img-thumb"><span style="font-size:28px;">🧾</span></div>`;
 
     return `
-      <div class="tc-gallery-card" role="button" tabindex="0" onclick="openReceiptLightbox(${globalIdx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openReceiptLightbox(${globalIdx});}" title="Click to preview receipt: ${escapeHtml(item.desc)}">
+      <div class="tc-gallery-card" role="button" tabindex="0" ${on.click('openReceiptLightbox', globalIdx)} data-keys title="Click to preview receipt: ${escapeHtml(item.desc)}">
         <div class="tc-gallery-thumb-wrap">
           ${thumbHtml}
           <div class="tc-gallery-card-badges">
@@ -4345,9 +4345,9 @@ function _tcRenderReceiptGallery() {
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--os-muted);">
           <span>Showing ${pageStart + 1}–${Math.min(pageStart + TC_GALLERY_PAGE_SIZE, filtered.length)} of ${filtered.length} receipts</span>
           <div style="display:flex;gap:6px;">
-            <button class="btn sm" type="button" onclick="setTcGalleryPage(${_tcGalleryPage - 1})" ${_tcGalleryPage === 0 ? 'disabled' : ''}>‹ Prev</button>
+            <button class="btn sm" type="button" ${on.click('setTcGalleryPage', _tcGalleryPage - 1)} ${_tcGalleryPage === 0 ? 'disabled' : ''}>‹ Prev</button>
             <span style="padding:4px 8px;font-family:var(--os-font);">${_tcGalleryPage + 1} / ${totalPages}</span>
-            <button class="btn sm" type="button" onclick="setTcGalleryPage(${_tcGalleryPage + 1})" ${_tcGalleryPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
+            <button class="btn sm" type="button" ${on.click('setTcGalleryPage', _tcGalleryPage + 1)} ${_tcGalleryPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
         </div>
       `;
@@ -4767,7 +4767,7 @@ function _tcRenderSelectedCashFlowBucket() {
       class="cf-detail-filter ${activeType === type ? 'is-active' : ''}"
       type="button"
       aria-pressed="${activeType === type ? 'true' : 'false'}"
-      onclick="tcSetCashFlowDetailType(${jsArg(type)})">
+      ${on.click('tcSetCashFlowDetailType', String(type))}>
       ${escapeHtml(label)} <span>${count}</span>
     </button>`;
   const rowHtml = (item) => `
@@ -4787,7 +4787,7 @@ function _tcRenderSelectedCashFlowBucket() {
           <div class="cf-detail-kicker">Selected period</div>
           <strong>${escapeHtml(label)}</strong>
         </div>
-        <button class="btn tiny ghost" type="button" onclick="tcClearCashFlowBucket()">Clear</button>
+        <button class="btn tiny ghost" type="button" ${on.click('tcClearCashFlowBucket')}>Clear</button>
       </div>
       <div class="cf-detail-totals">
         <span><b>Income</b>${escapeHtml(fmt(total(incomeRows), data.baseCurrency || 'CAD'))}</span>
@@ -4849,7 +4849,7 @@ function _tcBuildCashFlowChart(allLedger, selectedYear, baseCurrency) {
   // than an SVG so the year label and the printed totals are never stretched.
   const cols = buckets.map((b) => {
     const label = escapeHtml(b.label);
-    const openKey = `onclick="tcSelectCashFlowBucket(${jsArg(b.key)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();tcSelectCashFlowBucket(${jsArg(b.key)})}"`;
+    const openKey = `${on.click('tcSelectCashFlowBucket', String(b.key))} data-keys`;
     const bar = (kind, word, value) => {
       const text = escapeHtml(fmt(value, baseCurrency));
       return `<div class="cf-chart-bar is-${kind}" tabindex="0" role="button" aria-label="View ${label} cash flow details" ${openKey} style="--cf-v:${((value / max) * 100).toFixed(2)}%" title="${label} ${word}: ${text}"><span class="cf-chart-val">${text}</span></div>`;
@@ -5723,27 +5723,27 @@ function _tcRateRowHtml(row = {}) {
     <div class="rec-rate-row">
       <div class="rec-rate-field">
         <label>Starts on</label>
-        <input type="date" class="rec-rate-date" value="${escapeHtml(row.effectiveFrom || '')}" onchange="updateRecurringPreview()">
+        <input type="date" class="rec-rate-date" value="${escapeHtml(row.effectiveFrom || '')}" ${on.change('updateRecurringPreview')}>
       </div>
       <div class="rec-rate-field">
         <label>New amount</label>
         <div class="rec-rate-amount-wrap">
           <span class="rec-rate-cur">${escapeHtml(cur)}</span>
           <input type="number" inputmode="decimal" step="0.01" min="0" class="rec-rate-amount"
-            value="${escapeHtml(amount)}" placeholder="0.00" oninput="updateRecurringPreview()">
+            value="${escapeHtml(amount)}" placeholder="0.00" ${on.input('updateRecurringPreview')}>
         </div>
       </div>
       <div class="rec-rate-field rec-rate-field-note">
         <label>Note <span class="tc-opt">optional</span></label>
         <input type="text" class="rec-rate-note" value="${escapeHtml(row.note || '')}"
-          placeholder="e.g. 2026 rent increase" oninput="updateRecurringPreview()">
+          placeholder="e.g. 2026 rent increase" ${on.input('updateRecurringPreview')}>
       </div>
       <label class="rec-rate-moves-lbl" title="Tick this when the payment date moves too — from this date the charge lands on this day of the month instead of the old one.">
-        <input type="checkbox" class="rec-rate-moves"${row.movesCharge ? ' checked' : ''} onchange="updateRecurringPreview()">
+        <input type="checkbox" class="rec-rate-moves"${row.movesCharge ? ' checked' : ''} ${on.change('updateRecurringPreview')}>
         <span>Charge moves to this day too</span>
       </label>
       <button type="button" class="btn sm danger-btn rec-rate-del" aria-label="Delete this price change"
-        title="Delete this price change" onclick="removeRecurringRateChange(this)">✕</button>
+        title="Delete this price change" ${on.click('removeRecurringRateChange', now('this'))}>✕</button>
     </div>`;
 }
 

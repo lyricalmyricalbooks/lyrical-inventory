@@ -1,6 +1,6 @@
 // The assistant's change cards: every change it can make is saved in the real app, then taken back, and the books have to
 // come out exactly as they went in.
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { entriesHtml } from '../src/agent/views/entries-view.js';
 import { escapeHtml } from '../src/lib/html.js';
@@ -56,7 +56,10 @@ const shopSale = (over = {}) => ({ id: 12, type: 'Sale', date: '2026-06-03', qty
 const corner = (over = {}) => ({ id: 7, name: 'Corner Books', rate: 40, sent: 10, sold: 3, returned: 0, outstanding: 7, amountOwed: 81, ...over });
 const invoice = (over = {}) => ({ id: 'inv7', num: 'INV-7', storeId: 7, storeName: 'Corner Books', status: 'sent', date: '2026-04-30', dueDate: '2026-05-30', items: [{ description: 'Night Walks', qty: 2, unitPrice: 40, bookId: 'night' }], subtotal: 80, discountType: 'percent', discountRate: 0, discount: 0, taxRate: 0, taxAmount: 0, total: 80, currency: 'CA$', currencyCode: 'CAD', ...over });
 
+// The made-up subscription was last charged in December 2026, so the day is fixed:
+// in a later month its own charge would file itself in the middle of a change.
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T12:00:00') });
   app = await loadApp({ books: [makeBook({ id: 'night', title: 'Night Walks', author: 'Ada Quill', currency: 'CA$', listPrice: 45, maxPrint: 100, productionCost: 500, profitTiers: [{ label: 'All sales', artistPct: 50 }] })] });
   rec = await import('../src/agent/record-entries.js');
   entriesMod = await import('../src/agent/entries.js');

@@ -32,13 +32,13 @@ export const LOOKS = names(`
   toggleIntegrationSection toggleIntelPrivacyDetails toggleShippoDestDropdown toggleSideAccount toggleSidebarAlerts toggleTheme
   triggerPwaUpdate updateBookModalFinancials updateCampaignPreview updateConsignPaymentPreview updateConsignSalePreview
   updateGratuityExpenseHint updateGratuitySourceHint updateRecurringPreview updateSendPreview updateShippoBaseSpecsFromInputs
-  updateShippoCustomsTotalHint updateSingleBookPaymentQR verifyUrl todo.only clearCustomerFilter clearCustomerFilters jsArg
+  updateShippoCustomsTotalHint updateSingleBookPaymentQR verifyUrl todo.only clearCustomerFilter clearCustomerFilters
   fillArtistPayoutFull toggleArtistPayoutForm intel.apply intel.dismiss intel.preview intel.provider intel.scrollTo
   intel.select intel.starter intel.toggle addInvoiceBookLine removeInvoiceItem updateInvoiceItem viewInvoice viewLocalReceipt lc.edit
   lc.filter lc.fold lc.more lc.open lc.quietopen lc.amount lc.category lc.currency lc.date lc.price lc.ask organizerReadUnclear
-  chooseOrganizerSource toggleOrganizerSkip exp.all exp.more pending.all localRefPath applyDirectGmailPresetQuery applyGmailPresetQuery
+  chooseOrganizerSource toggleOrganizerSkip exp.all exp.more pending.all applyDirectGmailPresetQuery applyGmailPresetQuery
   toggleAllDirectGmailSelections toggleAllEmailDrafts toggleAllGmailSelections toggleDirectEmailPreview toggleDirectGmailSelection
-  toggleEmailPreview toggleEmailRowSelection toggleExpenseReimburseSelect _setEmailAttExcluded removeBatchExpenseRow selectSimSheetTab
+  toggleEmailPreview toggleEmailRowSelection toggleExpenseReimburseSelect _setEmailAttIncluded removeBatchExpenseRow selectSimSheetTab
   clearSimulatedSheet changeShipAnalysisPage clearAllShipAnalysisFilters onShipAnalysisSearch setShipAnalysisMarginFilter ship.copyTracking
   ship.dismissPostPurchase ship.jumpStep ship.openChitChatsLabel ship.pickSuggestion ship.reopenQueue ship.toggleQueueAll selectShippoDestCustomItem
   toggleAllShipAnalysisOrders toggleBatchRow toggleShipAnalysisCarrierFilter toggleShipAnalysisRegionFilter toggleShipAnalysisWeightFilter
@@ -59,7 +59,7 @@ export const LOOKS = names(`
   onShipRecoCustomWeightChange onShipRecoModeChange onShipRecoPercentileChange onShipRecoWeightSelectChange onOcBulkStageChange
   applyBookParcelPreset checkMailingEmailTypo prefillFromPendingSales duplicateInvoiceFromView stripeFeesShowCompare stripeFeesEditKey
   posGenerateSaleQR posGenerateLineQR posPrintReceipt pasteZonosDeclarationId loadLetterheadLogo bc.copyAddress
-  postageExpenseKey dismissNewOrderAlert reviewNewOrdersFromAlert recordNewOrderFromAlert shipNewOrderFromAlert shipNextOrder shipQueuedOrder tcCloseSubscriptionDoublesNote
+  dismissNewOrderAlert reviewNewOrdersFromAlert recordNewOrderFromAlert shipNewOrderFromAlert shipNextOrder shipQueuedOrder tcCloseSubscriptionDoublesNote
   tcExpenseRowDrop dismissAppAlert markAppAlertReviewed dismissNotification reviewNotification import.closeNotice bc.load fetchOrders
   loadBigCartelData refreshUmamiStats fetchStripeFeesByYear executeFullTaxSeasonExport runReceiptExport shareArtistSettlement
   tc.rec.secondary tc.rec.ackLog scan scan-day show-all cancel searchDirectGmailEmails searchGmailEmails checkBatchOrders
@@ -70,6 +70,9 @@ export const LOOKS = names(`
   ocToggleInlineThread ocTogglePhotoPick ocToggleResend ocToggleSection ocToggleSelect ocUpdateBulkPreview ocUpdateTmplPreview
   addOcPhotoChip removeOcPhotoChip checkOcEmailTypo ocSwitchProject applyOcEmailCorrection ocApplyColor applyMailingEmailCorrection
   applyVerifiedAddressCorrections dismissAddressVerification verifyDestinationAddress toggleShipQueueHidden
+  ocRemember ocPlaceMenu handleOcCsvDragOver handleOcCsvDragLeave ocShowPhotoField ocShowThreadField ocHideInlineThread turnSheetsLogPage
+  ship.copyDeclaration ship.closeNext onShipInsightsToggle tcExpenseRowDragOver tcExpenseRowDragLeave tcOpenSubscriptionsFromAlert fairTileNoneLeft
+  drillToChannel
 `);
 
 /**
@@ -135,7 +138,7 @@ export const BY = {
   delete_call: names('ocDeleteProject'),
   add_people: names('ocAdd ocRunImport'),
   bring_in_from_email: names('ocImportGmailConfirm'),
-  change_person: names('saveOcContributor ocAddPhotoToContributor ocRemovePhotoFromContributor'),
+  change_person: names('saveOcContributor ocPhotoFieldKey ocRemovePhotoFromContributor'),
   mark_stage: names('ocToggle'),
   remove_people: names('ocDelete ocRemoveSelected executeOcBulkRemove'),
   clear_bounce: names('ocClearUndeliverable'),
@@ -156,7 +159,7 @@ export const BY = {
   save_newsletter: names('saveCampaignDraft'),
   find_buyers: names('customerPullStripe customerPullDeeper'),
   // Shipping (src/agent/steps/shipping.js)
-  mark_shipped: names('toggleShipped'),
+  mark_shipped: names('toggleShipped undoMarkOrderSent'),
   local_pickup: names('markShippingOrderLocalPickup unmarkShippingOrderLocalPickup'),
   leave_out_of_figures: names('dismissShippingAnalysisOrder batchDismissShippingAnalysisOrders'),
   take_off_ready_list: names('hideQueuedOrder unhideQueuedOrder'),
@@ -242,11 +245,13 @@ export const OWN = {
     testBigCartelConnection testCanadaPostConnectionHandler testChitChatsConnectionHandler testGeminiKeyFromSettings test-reader
     testOpenRouterConnectionFromSettings testSheets testZonosConnectionHandler tc.testShippoConnection notify.test sendTestNotification
     sendTestEmailCampaign sendTestReminderEmail sendOcBulkTestEmail checkCanadaPostAccountAndPinHandler diagnoseCanadaPostHandler
-    checkLiveShippingReadinessHandler onForceMockChange resetTestProfile leaveTestProfile`),
+    checkLiveShippingReadinessHandler onForceMockChange resetTestProfile leaveTestProfile
+    recheckIntegration`),
   'Big Cartel, retired': names(`
     bigcartel.stop checkBigCartelLedgerGaps dismissAllBigCartelGaps restoreBigCartelGaps toggleBigCartelAutoRecord toggleBigCartelOrderNotify
     bc.addToLedger bc.address bc.renumber bc.setAside bc.ship bc.undoSetAside reconcileApplyBigCartel triggerBigCartelShippingSync
     applyOne cancelOrder reapplyOne restoreOrder unapplyOne`),
+  'Only on the notice, to take back what the app just did by itself': names('undoLastReversalFromAlert'),
   'Only in a window that is open, to try one failed email again': names('retryCampaignEmail'),
   'Happens by itself; the button only hurries it': names(`
     forceSync pushAllToSheets reconcileSync retrySyncNow backfillAndResync backfillShipping cacheAllReceiptsNow retry-failed clear-failures

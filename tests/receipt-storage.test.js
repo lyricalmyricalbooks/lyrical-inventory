@@ -475,7 +475,7 @@ describe('cloud fallback wiring', () => {
     expect(html).toContain('id="tc-receipt-problems"');
     // The button is rendered with the panel, so it lives in the source rather
     // than in the static markup.
-    expect(appSource).toContain('onclick="copyReceiptDiagnostic()"');
+    expect(appSource).toContain("on.click('copyReceiptDiagnostic')");
     // The old catch-all message must be gone.
     expect(appSource).not.toContain('check your connection and try again');
   });

@@ -14,8 +14,9 @@
 // Lives beside modal.js rather than in a feature, because two features need it
 // and neither should have to import the other to say something.
 
-import { escapeHtml, jsArg } from './html.js';
+import { escapeHtml, safeHttpUrl } from './html.js';
 import { logNotification, markNotificationKindRead, notificationSource } from './notification-log.js';
+import { callList, on } from './actions.js';
 
 const STACK_ID = 'app-alert-stack';
 
@@ -31,6 +32,12 @@ export function clearAppAlerts() {
   _entries = [];
 }
 
+/** For an alert that points at another website, such as a dispute in Stripe. */
+export function openWebPage(url) {
+  const safe = safeHttpUrl(url);
+  if (safe) window.open(safe, '_blank', 'noopener');
+}
+
 /**
  * One entry's markup.
  *
@@ -40,7 +47,7 @@ export function clearAppAlerts() {
  */
 function entryHtml(entry) {
   const action = entry.actionLabel && entry.action
-    ? `<button type="button" class="btn gold sm" onclick="markAppAlertReviewed(${jsArg(entry.id)});${escapeHtml(entry.action)}">${escapeHtml(entry.actionLabel)}</button>`
+    ? `<button type="button" class="btn gold sm" ${on.click(['markAppAlertReviewed', String(entry.id)], ...callList(entry.action))}>${escapeHtml(entry.actionLabel)}</button>`
     : '';
   // Tone is opt-in and defaults to nothing, so every entry written before this
   // existed keeps the positive styling it was designed with. A fault needs to
@@ -56,7 +63,7 @@ function entryHtml(entry) {
         ${action ? `<div class="app-alert-actions">${action}</div>` : ''}
       </div>
       <button type="button" class="app-alert-close"
-              onclick="dismissAppAlert(${jsArg(entry.id)})"
+              ${on.click('dismissAppAlert', String(entry.id))}
               aria-label="Dismiss: ${escapeHtml(entry.title || 'notification')}">✕</button>
     </div>`;
 }

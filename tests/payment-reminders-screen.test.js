@@ -203,7 +203,7 @@ describe('the day before', () => {
     await put(tomorrow('a'), tomorrow('b'));
     clock('2026-12-09T06:30:00');
     expect(reminders.noticeUpcomingReminders()).toEqual({ count: 2 });
-    expect(appAlertEntries()).toMatchObject([{ title: '2 invoices will be chased tomorrow', actionLabel: 'Review them', action: 'openReminderReview()' }]);
+    expect(appAlertEntries()).toMatchObject([{ title: '2 invoices will be chased tomorrow', actionLabel: 'Review them', action: ['openReminderReview'] }]);
     expect(typeof app.window.openReminderReview).toBe('function');
     expect(reminders.noticeUpcomingReminders()).toBeNull();
     expect(mail).toHaveLength(0);

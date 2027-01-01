@@ -821,7 +821,7 @@ function showStripeFeeAlert(said) {
     detail: said.detail,
     tone: '',
     actionLabel: 'Open Stripe',
-    action: "switchTab('reconcile');switchStripeSubTab('fees');",
+    action: [['switchTab', 'reconcile'], ['switchStripeSubTab', 'fees']],
   });
 }
 

@@ -33,14 +33,14 @@ import { getAllAppliedIds, orders } from './website-orders.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { withCampaignFooter, campaignFooterHtml } from '../lib/campaign-footer.js';
 import { confirmDialog } from '../lib/modal.js';
-import { escapeHtml, hasHtmlTag, jsArg } from '../lib/html.js';
+import { escapeHtml, hasHtmlTag } from '../lib/html.js';
 import { foldText } from '../lib/app-search.js';
 import { legacyCopy } from '../lib/clipboard.js';
 import { toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
 import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segment.js';
-import { calls } from '../lib/actions.js';
+import { calls, on } from '../lib/actions.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
@@ -289,7 +289,7 @@ function renderMailingList() {
           <td>${emailCell}</td>
           <td class="date-cell">${s.added ? fmtD(s.added) : '—'}</td>
           <td><span class="pill gray" style="font-size:12.5px;">${escapeHtml(s.source || 'Manual')}</span></td>
-          <td><button class="btn sm cust-action-btn" onclick="removeFromMailingList(${jsArg(encodeURIComponent(s.email))})" title="Remove from newsletter list">Remove</button></td>
+          <td><button class="btn sm cust-action-btn" ${on.click('removeFromMailingList', String(encodeURIComponent(s.email)))} title="Remove from newsletter list">Remove</button></td>
         </tr>`;
     }).join('')
     : `<tr class="sys-empty-row"><td colspan="5">
@@ -298,7 +298,7 @@ function renderMailingList() {
           <strong>Your newsletter list is empty</strong>
           <span>Add readers above, or bring in everyone who has bought.</span>
           <div class="sys-empty-actions" style="margin-top: 1rem; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button class="btn gold lg" onclick="addAllBuyersToMailingList()">Add all buyers</button>
+            <button class="btn gold lg" ${on.click('addAllBuyersToMailingList')}>Add all buyers</button>
           </div>
         </div>
       </td></tr>`;
@@ -637,7 +637,7 @@ function _renderCustFilterBar(shown, total, activeFilters) {
     const safe = escapeHtml(f.label);
     return `<span class="pile-chip is-filter">${safe}<button type="button" class="pile-chip-x" `
       + `aria-label="Remove filter ${safe}" title="Remove this filter" `
-      + `onclick="clearCustomerFilter(${jsArg(f.id)})">✕</button></span>`;
+      + `${on.click('clearCustomerFilter', String(f.id))}>✕</button></span>`;
   }).join('');
   const n = Number(shown) || 0;
   const all = Number(total) || 0;
@@ -650,7 +650,7 @@ function _renderCustFilterBar(shown, total, activeFilters) {
       buyer${all === 1 ? '' : 's'}
     </span>
     <span class="seg-filter-chips">${chips}</span>
-    <button type="button" class="btn sm" onclick="clearCustomerFilters()">✕ Clear all filters</button>`;
+    <button type="button" class="btn sm" ${on.click('clearCustomerFilters')}>✕ Clear all filters</button>`;
 }
 
 // Phone only: the filter fold's toggle says how many filters are narrowing the
@@ -837,8 +837,8 @@ function renderCustomersAudience() {
         ? ''
         : (onList
           ? `<button class="btn sm cust-action-btn" disabled title="Already on your newsletter list" style="opacity:.55;">✓ On list</button>`
-          : `<button class="btn sm gold cust-action-btn" onclick="addBuyerToMailingList(${jsArg(encodeURIComponent(r.email))})" title="Add to your newsletter list">＋ List</button>`);
-      const supBtn = `<button class="btn sm cust-action-btn" onclick="toggleCustomerSuppress(${jsArg(encodeURIComponent(r.email))})" title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
+          : `<button class="btn sm gold cust-action-btn" ${on.click('addBuyerToMailingList', String(encodeURIComponent(r.email)))} title="Add to your newsletter list">＋ List</button>`);
+      const supBtn = `<button class="btn sm cust-action-btn" ${on.click('toggleCustomerSuppress', String(encodeURIComponent(r.email)))} title="${sup ? 'Allow emailing this buyer again' : 'Exclude from Copy emails & CSV export'}">${sup ? 'Re-subscribe' : 'Unsubscribe'}</button>`;
       return `<tr${sup ? ' style="opacity:.55;"' : ''}>
         <td class="lead-cell"><span class="ppl">${personHtml(r.name || r.email)}<span>${escapeHtml(r.name) || '<span style="color:var(--os-muted);/* faint-ok: em-dash placeholder */">—</span>'}</span></span></td>
         <td>${emailCell}</td>
@@ -875,7 +875,7 @@ function _custEmptyHtml(total, activeFilters) {
       <strong>No buyers match these filters</strong>
       <span>You have <strong class="mono-num">${n}</strong> buyer${n === 1 ? '' : 's'} on record, but none of them match ${clause}. Copy, export and email would reach nobody until you widen this.</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="clearCustomerFilters()">✕ Show all buyers</button>
+        <button class="btn gold lg" ${on.click('clearCustomerFilters')}>✕ Show all buyers</button>
       </div>
     </div>`;
   }
@@ -884,8 +884,8 @@ function _custEmptyHtml(total, activeFilters) {
     <strong>No buyers with an email yet</strong>
     <span>Everyone who buys from you lands here the moment an email address is attached — apply a website order, take a checkout with an email on it, or pull your past buyers across from Stripe.</span>
     <div class="sys-empty-actions">
-      <button class="btn gold lg" onclick="customerPullStripe()">↻ Update from Stripe</button>
-      <button class="btn lg" onclick="switchTab('pos')">💳 Open checkout</button>
+      <button class="btn gold lg" ${on.click('customerPullStripe')}>↻ Update from Stripe</button>
+      <button class="btn lg" ${on.click('switchTab', 'pos')}>💳 Open checkout</button>
     </div>
   </div>`;
 }
@@ -1407,7 +1407,7 @@ async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
     $('c-send-log-console').insertAdjacentHTML('beforeend', `<div style="color:#a9ffaf;">✓ Sent to ${escapeHtml(to)} (${escapeHtml(name)})</div>`);
   } catch (e) {
     _campaignFailCount++;
-    $('c-send-log-console').insertAdjacentHTML('beforeend', `<div style="color:#f87171;" class="campaign-log-fail" data-index="${_campaignSendingIndex}">✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" onclick="retryCampaignEmail(${_campaignSendingIndex})" style="padding:2px 6px;font-size:10px;margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button></div>`);
+    $('c-send-log-console').insertAdjacentHTML('beforeend', `<div style="color:#f87171;" class="campaign-log-fail" data-index="${_campaignSendingIndex}">✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" ${on.click('retryCampaignEmail', _campaignSendingIndex)} style="padding:2px 6px;font-size:10px;margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button></div>`);
   }
 
   const consoleEl = $('c-send-log-console');
@@ -1480,7 +1480,7 @@ async function retryCampaignEmail(idx) {
   } catch (e) {
     if (targetLine) {
       targetLine.style.color = '#f87171';
-      targetLine.innerHTML = `✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" onclick="retryCampaignEmail(${idx})" style="padding:2px 6px;font-size:12.5px;margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button>`;
+      targetLine.innerHTML = `✕ Failed for ${escapeHtml(to)}: ${escapeHtml(e.message)} <button class="btn sm" ${on.click('retryCampaignEmail', idx)} style="padding:2px 6px;font-size:12.5px;margin-left:8px;line-height:1.2;height:auto;width:auto;display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;cursor:pointer;">Retry</button>`;
     }
   }
 }
@@ -1512,8 +1512,8 @@ async function renderCampaigns() {
           <div class="campaign-meta-info">To: ${escapeHtml(c.segment)} · started ${escapeHtml(fmtD(c.createdAt))}</div>
         </div>
         <div class="campaign-row-tools">
-          <button class="btn sm cust-action-btn" onclick="editCampaignDraft(${jsArg(c.id)})">Edit</button>
-          <button class="btn sm cust-action-btn" onclick="deleteCampaign(${jsArg(c.id)})">Delete</button>
+          <button class="btn sm cust-action-btn" ${on.click('editCampaignDraft', String(c.id))}>Edit</button>
+          <button class="btn sm cust-action-btn" ${on.click('deleteCampaign', String(c.id))}>Delete</button>
         </div>
       </div>
     `).join('')
@@ -1544,7 +1544,7 @@ async function renderCampaigns() {
             <span style="color:var(--os-text-bad);">Failed</span>
             <strong style="color:var(--os-text-bad);">${Number(c.stats.failed) || 0}</strong>
           </div>` : ''}
-          <button class="btn sm cust-action-btn" onclick="deleteCampaign(${jsArg(c.id)})" title="Delete from history" aria-label="Delete campaign ${escapeHtml(c.subject || '')} from history" style="margin-left:8px;">✕</button>
+          <button class="btn sm cust-action-btn" ${on.click('deleteCampaign', String(c.id))} title="Delete from history" aria-label="Delete campaign ${escapeHtml(c.subject || '')} from history" style="margin-left:8px;">✕</button>
         </div>
       </div>
     `).join('')

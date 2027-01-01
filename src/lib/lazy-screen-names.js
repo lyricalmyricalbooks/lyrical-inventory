@@ -117,7 +117,7 @@ export const RECEIPT_WINDOW_NAMES = [
   'importEmailReceiptDrafts', 'handleEmailImportPrimaryAction', 'toggleAllEmailDrafts', 'switchEmailImportTab',
   'searchGmailEmails', 'applyGmailPresetQuery', 'applyDirectGmailPresetQuery', 'toggleEmailPreview',
   'toggleEmailRowSelection', 'toggleAllGmailSelections', 'searchDirectGmailEmails', 'toggleDirectEmailPreview',
-  'toggleDirectGmailSelection', 'toggleAllDirectGmailSelections', '_setEmailAttExcluded', 'addReceiptsFromModal',
+  'toggleDirectGmailSelection', 'toggleAllDirectGmailSelections', '_setEmailAttIncluded', 'addReceiptsFromModal',
   'addReceiptsToExpense', 'openExpenseReceipts', 'removeReceiptFromExpense', 'expFileChosen', 'expFileClear',
   'expFileDragOver', 'expFileDragLeave', 'expFileDrop', 'batchExpenseFilesChosen', 'batchExpenseDragOver',
   'batchExpenseDragLeave', 'batchExpenseDrop', 'deselectDuplicateEmailDrafts', 'applyBulkCategoryToEmailDrafts',

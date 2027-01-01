@@ -81,7 +81,7 @@ describe('Phone polish sweep (round 4)', () => {
 
   describe('#34 Open Call duplicate actions', () => {
     it('shows Add and Import once, in the empty box while the list is empty', () => {
-      expect(opencall).toMatch(/\$\{total \|\| ocAddOpen \? `<button type="button" class="btn gold" onclick="ocToggleAddPanel\(\)"/);
+      expect(opencall).toMatch(/\$\{total \|\| ocAddOpen \? `<button type="button" class="btn gold" \$\{on\.click\('ocToggleAddPanel'\)\}/);
       expect(opencall).toMatch(/\$\{total \? `<button type="button" class="btn" id="oc-import-gmail-btn"/);
     });
 
@@ -105,7 +105,7 @@ describe('Phone polish sweep (round 4)', () => {
 
   describe('#37 Book Catalog and Sandbox', () => {
     it('gives the Sandbox empty state a next-step button and no shouting tag', () => {
-      expect(main).toMatch(/onclick="openAddBookModal\(\)">\+ Add a test book<\/button>/);
+      expect(main).toContain("${on.click('openAddBookModal')}>+ Add a test book</button>");
       expect(html).not.toMatch(/ISOLATED TEST SANDBOX/);
       expect(html).not.toMatch(/background:rgba\(109,40,217,0\.1\)/);
     });

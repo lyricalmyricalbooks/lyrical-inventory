@@ -1,6 +1,7 @@
 // The Consignment tab's bookshops, run in the real app: send, sell, return, get paid, and the ledger under them.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { calls } from '../src/lib/actions.js';
 
 const download = vi.hoisted(() => vi.fn());
 vi.mock('../src/lib/download.js', async (load) => ({ ...await load(), downloadCsv: download }));
@@ -333,7 +334,7 @@ describe('the ledger', () => {
   it('adds up only what is shown, and edits the entry you picked', () => {
     app.window.setConLedgerStore('8');
     expect(foot()).toContain('All settled');
-    expect(shown().map((tr) => tr.querySelector('.edit-btn').getAttribute('onclick'))).toEqual(['openEditLedger(3)', 'openEditLedger(1)']);
+    expect(shown().map((tr) => tr.querySelector('.edit-btn').dataset.action)).toEqual([calls('openEditLedger', 3), calls('openEditLedger', 1)]);
   });
 
   it('turns a chip on and off, and says when nothing matches', () => {

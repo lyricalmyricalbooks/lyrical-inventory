@@ -8,7 +8,7 @@ import { getShippingReconciliationOrders } from './shipping-orders.js';
 import { saveTaxCenter } from './tax-records.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { anyAiReady } from '../lib/claude-chat.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { fmt, fmtD } from '../lib/money.js';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../lib/postage-matching.js';
 import { receiptLinkTarget } from '../lib/receipt-links.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
+import { on } from '../lib/actions.js';
 
 // ── MATCHING COUNTER-BOUGHT POSTAGE TO ITS ORDER ────────────────────────
 //
@@ -151,13 +152,13 @@ function renderPostageMatchWorklist() {
 
     const receiptTarget = receiptLinkTarget(expense.receipt);
     const receiptLink = receiptTarget.kind === 'local'
-      ? `<button type="button" class="postage-match-receipt" onclick="viewLocalReceipt(${jsArg(receiptTarget.path)})">View receipt</button>`
+      ? `<button type="button" class="postage-match-receipt" ${on.click('viewLocalReceipt', String(receiptTarget.path))}>View receipt</button>`
       : receiptTarget.kind === 'url'
         ? `<a class="postage-match-receipt" href="${escapeHtml(receiptTarget.href)}" target="_blank" rel="noopener">View receipt</a>`
         : '<span class="postage-match-noreceipt">No receipt attached</span>';
 
     const scanBtn = (canScan && expense.receipt)
-      ? `<button type="button" class="btn sm ghost" id="${postageRowDomId(key, 'scan')}" onclick="scanPostageReceipt(${jsArg(key)})" title="Read the recipient and tracking number off the receipt">✨ Read receipt</button>`
+      ? `<button type="button" class="btn sm ghost" id="${postageRowDomId(key, 'scan')}" ${on.click('scanPostageReceipt', String(key))} title="Read the recipient and tracking number off the receipt">✨ Read receipt</button>`
       : '';
 
     return `<div class="postage-match-row" data-key="${escapeHtml(key)}">
@@ -174,7 +175,7 @@ function renderPostageMatchWorklist() {
           <label for="${postageRowDomId(key, 'name')}">Recipient on receipt</label>
           <input type="text" id="${postageRowDomId(key, 'name')}" value="${escapeHtml(recipient)}"
             placeholder="e.g. Daniela Dawson" autocomplete="off" spellcheck="false"
-            oninput="onPostageRecipientInput(${jsArg(key)})">
+            ${on.input('onPostageRecipientInput', String(key))}>
         </div>
         <div class="postage-match-field">
           <label for="${postageRowDomId(key, 'track')}">Tracking number</label>
@@ -187,7 +188,7 @@ function renderPostageMatchWorklist() {
         ${tierPill}
         ${reason}
         <label class="sr-only" for="${postageRowDomId(key, 'order')}">Order for this postage</label>
-        <select id="${postageRowDomId(key, 'order')}" data-more-orders="1" onchange="this.dataset.userPicked='1'">
+        <select id="${postageRowDomId(key, 'order')}" data-more-orders="1" ${on.change('$mark', 'userPicked')}>
           <option value="">Select an order</option>
           ${options}
         </select>
@@ -195,8 +196,8 @@ function renderPostageMatchWorklist() {
 
       <div class="postage-match-actions">
         ${scanBtn}
-        <button type="button" class="btn gold sm" onclick="linkPostageExpense(${jsArg(key)})">Link postage</button>
-        <button type="button" class="btn sm ghost" onclick="dismissPostageExpense(${jsArg(key)})" title="Hide this receipt from the list; it stays in your ledger" aria-label="Hide this receipt from the list; it stays in your ledger">✕</button>
+        <button type="button" class="btn gold sm" ${on.click('linkPostageExpense', String(key))}>Link postage</button>
+        <button type="button" class="btn sm ghost" ${on.click('dismissPostageExpense', String(key))} title="Hide this receipt from the list; it stays in your ledger" aria-label="Hide this receipt from the list; it stays in your ledger">✕</button>
       </div>
     </div>`;
   }).join('');

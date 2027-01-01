@@ -12,15 +12,16 @@ import {
 import { toCsv } from '../lib/csv.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { downloadCsv } from '../lib/download.js';
-import { escapeHtml, jsArg } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { fmt, fmtD, getBookCurrencyCode, getSym, normalizeCurrencyCode } from '../lib/money.js';
+import { now, on } from '../lib/actions.js';
 
 // A small clickable badge linking a ledger row back to its invoice; '' when
 // unlinked. viewInvoice is global.
 function invoiceBadgeHTML(invoiceId, invoiceNum) {
   if (!invoiceId || !invoiceNum) return '';
-  return `<button class="pill gray" style="font-size:12.5px;cursor:pointer;margin-left:6px;" onclick="viewInvoice(${jsArg(invoiceId)})">🧾 ${escapeHtml(invoiceNum)}</button>`;
+  return `<button class="pill gray" style="font-size:12.5px;cursor:pointer;margin-left:6px;" ${on.click('viewInvoice', String(invoiceId))}>🧾 ${escapeHtml(invoiceNum)}</button>`;
 }
 
 // The ledger sits directly under the Stores and Invoices panels, both of which
@@ -34,8 +35,8 @@ function consignmentLedgerEmptyHtml() {
       <strong>Nothing in the consignment ledger yet</strong>
       <span>Every shipment you send a store, every copy they sell and every book that comes back is recorded here, with what each sale still owes you.</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="openM('add-store')">+ Add a store</button>
-        <button class="btn lg" onclick="openBulkSend()">📦 Send books out</button>
+        <button class="btn gold lg" ${on.click('openM', 'add-store')}>+ Add a store</button>
+        <button class="btn lg" ${on.click('openBulkSend')}>📦 Send books out</button>
       </div>
     </div>`;
 }
@@ -241,23 +242,23 @@ function renderLedgerFilterBar(entries, filter, stores, described) {
   }).join('');
 
   const typeChips = LEDGER_TYPE_FILTERS.map((t) => {
-    const on = filter.type === t.key;
+    const isOn = filter.type === t.key;
     const n = counts[t.key] ?? 0;
     // A type with no rows left under the current store is disabled rather than
     // hidden, so the row of chips keeps the same shape as you move between
     // stores instead of shuffling under the cursor.
-    const dead = n === 0 && !on;
-    return `<button type="button" class="ledger-toggle-btn${on ? ' is-on' : ''}" aria-pressed="${on ? 'true' : 'false'}"${dead ? ' disabled' : ''} onclick="toggleConLedgerType('${escapeHtml(t.key)}')" title="${on ? 'Showing only these — click to show every kind of entry again' : `Show only what was ${escapeHtml(t.label.toLowerCase())}`}"><span class="con-group-toggle-icon" aria-hidden="true">${t.glyph}</span>${escapeHtml(t.label)} <span class="ledger-chip-count mono-num">${n}</span></button>`;
+    const dead = n === 0 && !isOn;
+    return `<button type="button" class="ledger-toggle-btn${isOn ? ' is-on' : ''}" aria-pressed="${isOn ? 'true' : 'false'}"${dead ? ' disabled' : ''} ${on.click('toggleConLedgerType', String(t.key))} title="${isOn ? 'Showing only these — click to show every kind of entry again' : `Show only what was ${escapeHtml(t.label.toLowerCase())}`}"><span class="con-group-toggle-icon" aria-hidden="true">${t.glyph}</span>${escapeHtml(t.label)} <span class="ledger-chip-count mono-num">${n}</span></button>`;
   }).join('');
 
   const unpaidOn = !!filter.unpaidOnly;
   const unpaidCount = counts.unpaid ?? 0;
   const unpaidChip = (unpaidCount > 0 || unpaidOn)
-    ? `<button type="button" class="ledger-toggle-btn is-alert${unpaidOn ? ' is-on' : ''}" aria-pressed="${unpaidOn ? 'true' : 'false'}" onclick="toggleConLedgerUnpaid()" title="${unpaidOn ? 'Showing only sales that have not been paid for — click to show every entry again' : 'Show only the sales a store still owes you for'}"><span class="con-group-toggle-icon" aria-hidden="true">⚠</span>Still unpaid <span class="ledger-chip-count mono-num">${unpaidCount}</span></button>`
+    ? `<button type="button" class="ledger-toggle-btn is-alert${unpaidOn ? ' is-on' : ''}" aria-pressed="${unpaidOn ? 'true' : 'false'}" ${on.click('toggleConLedgerUnpaid')} title="${unpaidOn ? 'Showing only sales that have not been paid for — click to show every entry again' : 'Show only the sales a store still owes you for'}"><span class="con-group-toggle-icon" aria-hidden="true">⚠</span>Still unpaid <span class="ledger-chip-count mono-num">${unpaidCount}</span></button>`
     : '';
 
   const clearBtn = described.active
-    ? `<button type="button" class="btn sm" onclick="clearConLedgerFilter()">✕ Show everything</button>`
+    ? `<button type="button" class="btn sm" ${on.click('clearConLedgerFilter')}>✕ Show everything</button>`
     : '';
 
   const chipParts = described.parts.length
@@ -266,7 +267,7 @@ function renderLedgerFilterBar(entries, filter, stores, described) {
 
   controls.innerHTML = `<label class="ledger-filter-field">
         <span class="ledger-filter-label">Store</span>
-        <select id="con-ledger-store" class="ledger-filter-select" onchange="setConLedgerStore(this.value)">
+        <select id="con-ledger-store" class="ledger-filter-select" ${on.change('setConLedgerStore', now('value'))}>
           <option value=""${filter.storeId ? '' : ' selected'}>All stores (${entries.length})</option>
           ${storeOpts}
         </select>
@@ -284,7 +285,7 @@ function consignmentLedgerNoMatchHtml(described) {
       <strong>No entries match this filter</strong>
       <span>${escapeHtml(described.detail)}</span>
       <div class="sys-empty-actions">
-        <button class="btn gold lg" onclick="clearConLedgerFilter()">✕ Show everything</button>
+        <button class="btn gold lg" ${on.click('clearConLedgerFilter')}>✕ Show everything</button>
       </div>
     </div>`;
 }
@@ -348,10 +349,10 @@ function renderLedger() {
     const e = s.ledger[i];
     if (visible && !visible.has(e)) continue;
     const voided = e.voided ? ' voided' : '';
-    const editBtn = `<button class="edit-btn" onclick="openEditLedger(${i})" title="Edit entry" aria-label="Edit entry">✎</button>`;
+    const editBtn = `<button class="edit-btn" ${on.click('openEditLedger', i)} title="Edit entry" aria-label="Edit entry">✎</button>`;
     // Cross-link Sale rows back to the invoice that bills them (absent id → '').
     const invBadge = e.type === 'Sale' ? invoiceBadgeHTML(e.invoiceId, e.invoiceNum) : '';
-    html += `<tr class="${voided}"><td class="mono-num" style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:13px;color:var(--os-muted);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" onclick="markPaid(${e.id})">Mark paid</button>` : ''}${invBadge}</td></tr>`;
+    html += `<tr class="${voided}"><td class="mono-num" style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:13px;color:var(--os-muted);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" ${on.click('markPaid', e.id)}>Mark paid</button>` : ''}${invBadge}</td></tr>`;
   }
   b.innerHTML = html;
   if (foot) foot.innerHTML = consignmentLedgerFootHtml(consignmentLedgerTotals(matched, ledgerBookCode), ledgerTotalsScope(filter, storeName));

@@ -175,7 +175,7 @@ function showDeliveryAlert(news) {
     detail: said.detail,
     tone: said.needsYou ? SYNC_TONES.PENDING : '',
     actionLabel: said.needsYou ? 'Open Shipping' : '',
-    action: said.needsYou ? 'openShippingFromDeliveryAlert(event)' : '',
+    action: said.needsYou ? [['$stop'], ['openShippingFromDeliveryAlert']] : '',
   });
 }
 
