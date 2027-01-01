@@ -3,7 +3,6 @@
 // author lives. A social insurance number is never asked for or kept here.
 // The sums are in src/lib/author-slips.js.
 import { BOOKS, states } from '../core/store.js';
-import { openEditExpense } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
 import { PAPER_LIMIT, SLIP_FROM, buildSlips, slipBoxes, slipCsvRows } from '../lib/author-slips.js';
 import { toCsv } from '../lib/csv.js';
@@ -20,6 +19,7 @@ import { _fxRateCache } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 const HOMES = [['ca', 'Canada'], ['abroad', 'Another country'], ['none', 'Other, no slip needed']];
 const FORM_OPENS = '2027-01-11'; // for 2026 slips
@@ -152,7 +152,7 @@ function wire() {
     'slip.back': (el) => { if (save({ who: { ...settings().who, [el.dataset.value]: '' } })) redraw(); },
     'slip.open': (el) => { openId = openId === el.dataset.id ? '' : el.dataset.id; redraw(); },
     'slip.year': (el) => { year = Number(el.value); openId = ''; redraw(); },
-    'slip.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
+    'slip.edit': (el) => { const { scope, book, id } = el.dataset; screens.openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'slip.excel': () => {
       const r = authorSlips();
       downloadCsv(toCsv(slipCsvRows(r), { bom: true }), `Author_slips_${r.year}.csv`);

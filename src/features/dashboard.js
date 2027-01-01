@@ -15,7 +15,7 @@
 // throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
-import { renderArtistTransfers, settlementPayState } from './author-money.js';
+import { settlementPayState } from './author-money.js';
 import { calculateArtistEarnings } from './profit-settings.js';
 import { saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getState, getBook } from '../core/store.js';
@@ -75,9 +75,8 @@ import { $, setFigure as animateCountValue } from '../lib/dom.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { notifyUrl, sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
 import { chanLabel, channelColor } from '../lib/channel-colors.js';
-import { renderPendingExpenses } from './expense-card.js';
+import { screens } from '../core/screens.js';
 
 // ── DASHBOARD (per book)
 // Gross of direct-to-artist sales the artist has collected but not yet forwarded.
@@ -264,7 +263,7 @@ function updateDash() {
   animateCountValue('d-artist-pending', pendingTransfers.length > 0 ? fmtWhole(pendingTotal, cur) : '—');
   $('d-artist-pending').className = 'kpi-value' + (pendingTransfers.length > 0 ? ' warn' : '');
   $('d-artist-pending-sub').textContent = pendingTransfers.length > 0 ? `${pendingTransfers.length} order${pendingTransfers.length > 1 ? 's' : ''} (incl. pending) awaiting forwarding` : 'no pending transfers';
-  renderArtistTransfers();
+  screens.renderArtistTransfers();
   $('d-low').textContent = s.stock <= book.threshold ? '⚠ Low' : 'OK';
   $('d-low').className = 'kpi-value' + (s.stock <= book.threshold ? ' danger' : '');
   
@@ -375,7 +374,7 @@ function renderStockAllocationBar(s, book, breakdown) {
 // Publisher-only KPI tile + detail table for expenses the artist hasn't been
 // reimbursed for yet (gratuities excluded — those never carry a receivable).
 function renderExpensesSummaryBlock(s, cur) {
-  renderPendingExpenses();
+  screens.renderPendingExpenses();
   const expenses = expensesWithSettlements(s);
   // The same count and total as the Settle up and the To-do list.
   const owedNow = authorExpensesOwed(s, cur);
@@ -856,7 +855,7 @@ async function recordArtistSettlement(bookId) {
     settlePayoutRequests(bookId);
     await saveState(bookId);
     syncArtistSettlementSales(bookId, outcome.record);
-    if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+    if (bookId === activeBook) { screens.renderHist(); updateDash(); screens.renderArtistTransfers(); }
     renderProfitSharingBreakdown(bookId);
     showToast(artistSettlementIssues(states[bookId]).size ? 'Settlement recorded — overlapping settlements need review in payment history'
       : bookIsWaiting(bookId) ? 'Settlement recorded on this device — waiting to synchronize' : 'Settlement recorded — both balances cleared');
@@ -875,7 +874,7 @@ async function undoRecordedArtistSettlement(bookId, payoutId, { asked = false } 
     settlePayoutRequests(bookId);
     await saveState(bookId);
     syncArtistSettlementSales(bookId, record);
-    if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+    if (bookId === activeBook) { screens.renderHist(); updateDash(); screens.renderArtistTransfers(); }
     renderProfitSharingBreakdown(bookId);
     showToast('Settlement undone — balances recalculated');
   } finally { artistSettlementBusy.delete(bookId); }

@@ -13,7 +13,7 @@ const mainJs = appSource;
 const contrastScript = readFileSync(path.join(__dirname, '../scripts/check-contrast.mjs'), 'utf8');
 
 const fnBody = (name) => {
-  const m = mainJs.match(new RegExp(`\\n(?:async )?function ${name}\\(`));
+  const m = mainJs.match(new RegExp(`\\n(?:export )?(?:async )?function ${name}\\(`));
   expect(m, `expected a ${name} function`).not.toBeNull();
   // Walk to the next top-level function declaration — good enough to scope the
   // assertions below without parsing the whole file.

@@ -3,8 +3,7 @@
 import { forgetBookSync, saveState } from '../core/book-saves.js';
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
-import { persistProductionCosts } from './book-payments.js';
-import { forgetProfitBook, renderProfitSettings } from './profit-settings.js';
+import { forgetProfitBook } from './profit-settings.js';
 import { queueSheetsRename } from './sheets-bridge.js';
 import { on } from '../lib/actions.js';
 import { hexToRgba } from '../lib/color.js';
@@ -16,8 +15,10 @@ import { renderCurrent, switchBook } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
-import { syncCatalog } from './catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
 import { buildBookSwitcher } from './book-menu.js';
+import { persistProductionCosts } from '../core/book-payment-settings.js';
+import { screens } from '../core/screens.js';
 
 /**
  * "Use the website's" on Website orders › Details that differ from the website:
@@ -55,7 +56,7 @@ export async function applyBookDetailFromWebsite(bookId, patch, stillDiffers = (
   if (patch.title && previousTitle && previousTitle !== book.title && !isTestBook(book)) queueSheetsRename(previousTitle, book.title, book.accent);
   buildBookSwitcher();
   renderCatalogList();
-  renderProfitSettings();
+  screens.renderProfitSettings();
   if (activeBook === bookId) {
     const lbl = $('book-dropdown-label'); if (lbl) lbl.textContent = book.title;
   }
@@ -87,7 +88,7 @@ export async function addBookRecord(details) {
   await saveState(id);
   buildBookSwitcher();
   renderCatalogList();
-  renderProfitSettings();
+  screens.renderProfitSettings();
   renderCurrent();
   return { ok: true };
 }
@@ -154,7 +155,7 @@ export async function deleteBook(id) {
     showToast('Book already removed or does not exist', 'warn');
     buildBookSwitcher();
     renderCatalogList();
-    renderProfitSettings();
+    screens.renderProfitSettings();
     return;
   }
   if (!(await confirmDialog(`Permanently remove "${BOOKS[id].title}" and all its inventory records?`, { danger: true, okLabel: 'Remove book' }))) return;
@@ -183,7 +184,7 @@ export async function dropBookRecord(id, { fresh = false } = {}) {
   buildBookSwitcher();
   renderCatalogList();
   forgetProfitBook(id);
-  renderProfitSettings();
+  screens.renderProfitSettings();
   // If the deleted book was being viewed, fall back to the All Books overview.
   if (activeBook === id) switchBook('all');
   else renderCurrent();

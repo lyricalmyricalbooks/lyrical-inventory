@@ -1,6 +1,5 @@
 // Sales by channel over every book: the chart on All books, its currency, filter and search.
 import { BOOK_LIST, defaultState, states } from '../core/store.js';
-import { renderPhoneBooks } from './all-books.js';
 import { coverHtml } from './bento.js';
 import { on } from '../lib/actions.js';
 import { sumMoney } from '../lib/cents.js';
@@ -9,6 +8,7 @@ import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt, transferAmount } from '../lib/money.js';
 import { isTestBook } from '../lib/test-book.js';
+import { screens } from '../core/screens.js';
 
 // Combined channel analytics on the "All Books" overview — collects structured
 // data grouped by currency so the view can render visually (stacked bars +
@@ -56,7 +56,7 @@ export function renderCombinedChannelAnalytics(allBooksVisible) {
 export function selectAllChCurrency(c) {
   window._allChCur = c;
   renderChannelAnalytics();
-  renderPhoneBooks(BOOK_LIST.filter(b => !isTestBook(b)));
+  screens.renderPhoneBooks(BOOK_LIST.filter(b => !isTestBook(b)));
 }
 
 export function setChChannelFilter(chan) {

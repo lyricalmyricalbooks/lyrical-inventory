@@ -1,6 +1,5 @@
 /** Entering many receipts at once. */
 import { activeBook, getState, getBook } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { TC_CATEGORIES } from './tax-entries.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
@@ -16,7 +15,7 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { scannedGst, typedGst } from '../lib/receipt-gst.js';
 import { storageRead } from '../lib/safe-storage.js';
-import { EXPENSE_CATEGORIES, renderExpenses } from './book-expenses.js';
+import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { on } from '../lib/actions.js';
 import { _runExtractionPool } from './email-receipt-read.js';
 import { inferReceiptCategory, normalizeReceiptDate, _extractReceiptFromFile, _parseReceiptAmount } from './receipt-ai.js';
@@ -32,6 +31,7 @@ import { reportClientError } from '../lib/client-errors.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
+import { screens } from '../core/screens.js';
 
 // ── BATCH EXPENSE ENTRY
 // One-at-a-time is the right shape for a single subscription charge. It is the
@@ -1041,8 +1041,8 @@ async function _postBatchToProjectLedger(rows) {
       dates: `${minDate} → ${maxDate}`
     }, `${logged} expenses submitted for approval`);
   }
-  renderExpenses();
-  updateDash();
+  screens.renderExpenses();
+  screens.updateDash();
   return { logged, failed: failedUids.size, failedUids, receiptsLost, pending: author };
 }
 

@@ -1,6 +1,6 @@
 // Reading the catalogue again, with the payment links and costs kept beside it.
-import { loadCatalog, saveCatalogWithDeletions } from '../core/catalogue.js';
-import { loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods } from './book-payments.js';
+import { loadCatalog, saveCatalogWithDeletions } from './catalogue.js';
+import { loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods } from './book-payment-settings.js';
 
 export async function syncCatalog() {
   await loadCatalog();

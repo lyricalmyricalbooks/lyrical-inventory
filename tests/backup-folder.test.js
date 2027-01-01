@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const downloadText = vi.fn();
-vi.mock('../src/main.js', () => ({ withButtonLoading: (_ev, _label, fn) => fn() }));
 vi.mock('../src/core/catalogue.js', () => ({ posExtraBooks: {}, putBackCatalog: vi.fn(), putBackCatalogBook: vi.fn() }));
 vi.mock('../src/core/session.js', () => ({ isAuthor: () => false, isPublisherSession: () => true }));
 vi.mock('../src/core/tax-book.js', () => ({ TAX_CENTER: {}, putBackTaxCenter: vi.fn(), saveTaxCenter: vi.fn() }));

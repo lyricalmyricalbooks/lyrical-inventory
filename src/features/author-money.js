@@ -5,8 +5,6 @@ import { activeBook, getBook, getState } from '../core/store.js';
 import {
   authorSettlementDue, ensureTransferLinks, payableTransfers, settlementLinkFor, transferBundleFor, transferPayUrl,
 } from './author-links.js';
-import { getReconStripeKey } from './stripe-payments.js';
-import { sweepStripeInvoicePayments } from './stripe-watch.js';
 import { on } from '../lib/actions.js';
 import { localDay } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
@@ -19,6 +17,8 @@ import { switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
+import { screens } from '../core/screens.js';
 
 // ── What this device knows was paid
 
@@ -455,7 +455,7 @@ export function renderArtistTransfers() {
     // 5-minute tick (throttled so re-renders don't hammer Stripe).
     if ((s.artistTransfers || []).some(t => t.payUrl) && Date.now() - _lastTransferSweepKick > 60000) {
       _lastTransferSweepKick = Date.now();
-      sweepStripeInvoicePayments({ force: true }).catch(() => { /* surfaced by the sweep's own health handling */ });
+      screens.sweepStripeInvoicePayments({ force: true }).catch(() => { /* surfaced by the sweep's own health handling */ });
     }
   }
   renderPublisherTransfers(book, transfers);

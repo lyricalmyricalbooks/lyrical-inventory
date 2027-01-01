@@ -28,7 +28,7 @@ import { posExtraBooks, saveCatalogWithDeletions } from '../core/catalogue.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { updateModalAccentPreview } from '../lib/accent-preview.js';
-import { syncCatalog } from './catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
 
 // The register-only book the dialog is editing, or null when adding one.
 let editingPosBookId = null;

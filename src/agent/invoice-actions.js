@@ -2,7 +2,6 @@
 // unbilled sales, mark an invoice paid, and take either one back. The rules are
 // the invoice screen's own (features/invoices.js and lib/invoice-actions.js).
 import { renderLedger } from '../features/bookshop-ledger.js';
-import { ledgerById } from '../features/bookshop-sales.js';
 import { renderStores } from '../features/bookshops.js';
 import { updateDash } from '../features/dashboard.js';
 import { BOOKS, states } from '../core/store.js';
@@ -14,25 +13,17 @@ import { consignmentSyncPayload } from '../lib/consignment.js';
 import { getBookCurrencyCode, getSym, roundCents } from '../lib/money.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import {
-  attachStripeLink,
-  bumpInvoiceSeq,
-  deactivateStripePaymentLink,
-  dropInvoice,
-  emailInvoice,
-  getInvoiceSettings,
-  invoiceHome,
-  invoicePaymentTarget,
-  linkInvoiceSales,
-  nextInvoiceNumber,
-  recordInvoicePayment,
-  renderInvoices,
-  wantsStripeLink,
+  attachStripeLink, bumpInvoiceSeq, dropInvoice, emailInvoice, invoicePaymentTarget, linkInvoiceSales, nextInvoiceNumber,
+  recordInvoicePayment, renderInvoices, wantsStripeLink,
 } from '../features/invoices.js';
 import { syncToSheets } from '../features/sheets-bridge.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { renderHist } from '../features/history-page.js';
+import { getInvoiceSettings, invoiceHome } from '../core/invoice-records.js';
+import { ledgerById } from '../core/store-ledger.js';
+import { deactivateStripePaymentLink } from '../features/invoice-paid.js';
 
 function repaint() {
   for (const fn of [renderInvoices, renderStores, renderLedger, renderHist, updateDash]) {

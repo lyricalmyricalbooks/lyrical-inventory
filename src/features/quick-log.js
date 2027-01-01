@@ -24,14 +24,10 @@
 // checks again. Loaded on first use, so it costs nothing at start-up.
 
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
-import { renderLedger } from './bookshop-ledger.js';
-import { renderStores } from './bookshops.js';
 import { recordGratuity, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from './consignment-moves.js';
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { renderExpenses } from './book-expenses.js';
-import { updateDash } from './dashboard.js';
 import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
@@ -52,7 +48,7 @@ import { switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 const MODAL = 'quick-log';
 const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP'];
@@ -503,7 +499,7 @@ export function cancelInline() {
 
 /** Repaint the screens a save can change; a repaint that fails must not look like a failed save. */
 export function repaint({ expenses = false, tax = false, shops = false } = {}) {
-  for (const fn of [renderHist, updateDash, shops && renderStores, shops && renderLedger, expenses && renderExpenses, tax && renderTaxCenter]) {
+  for (const fn of [screens.renderHist, screens.updateDash, shops && screens.renderStores, shops && screens.renderLedger, expenses && screens.renderExpenses, tax && renderTaxCenter]) {
     if (typeof fn !== 'function') continue;
     try { fn(); } catch (err) { setTimeout(() => { throw err; }, 0); }
   }

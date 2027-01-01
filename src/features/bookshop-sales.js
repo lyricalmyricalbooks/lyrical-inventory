@@ -3,23 +3,15 @@
 // are in bookshops.js; the ledger table is in bookshop-ledger.js.
 import { activeBook, BOOKS, getBook, getState } from '../core/store.js';
 import { moveHtml } from './bento.js';
-import { renderLedger } from './bookshop-ledger.js';
-import { renderStores, storeById } from './bookshops.js';
 import { recordStoreReturn, recordStoreSale } from './consignment-moves.js';
-import { updateDash } from './dashboard.js';
-import {
-  applyInvoicePaid, deactivateStripePaymentLink, invoiceHome, invoicesVisibleHere, openCreateInvoice, renderInvoices,
-  viewInvoice,
-} from './invoices.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { hasBackend } from '../lib/cloud-api.js';
-import { consignmentSyncPayload, histMirrorForLedger } from '../lib/consignment.js';
+import { consignmentSyncPayload } from '../lib/consignment.js';
 import {
   consignmentPaymentRecord, consignmentSaleAmounts, expectedConsignmentPayment, splitConsignmentPayment, storeSaleCurrency,
 } from '../lib/consignment-fx.js';
-import { escapeHtml } from '../lib/html.js';
 import { closeM, modalFieldsChanged, openM, rebaselineModal, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
-import { PICKER_CURRENCIES, fmt, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents, setSelectCurrency } from '../lib/money.js';
+import { fillConsignCurrencySelect, fmt, getBookCurrencyCode, normalizeCurrencyCode, PICKER_CURRENCIES, roundCents } from '../lib/money.js';
 import { plural } from '../lib/plural.js';
 import { today } from '../lib/calendar-day.js';
 import { fetchHistoricalRate, fetchLiveRate } from '../core/exchange-rates.js';
@@ -27,21 +19,13 @@ import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { invoiceHome, invoicesVisibleHere } from '../core/invoice-records.js';
+import { ledgerById, settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
+import { applyInvoicePaid, deactivateStripePaymentLink } from './invoice-paid.js';
+import { screens } from '../core/screens.js';
 
 // The shop whose Record sale or Return pop-up is open.
 let activeId = null;
-
-// ── Consignment in another currency ─────────────────────────────────────
-// A shop abroad sells at its own price and may pay in its own money. The ledger
-// still keeps one book-currency figure per sale (every total adds those up);
-// the foreign side rides along on the row. See lib/consignment-fx.js.
-function fillConsignCurrencySelect(sel, bookCode, selected) {
-  if (!sel) return;
-  const codes = [bookCode, ...PICKER_CURRENCIES.filter(c => c !== bookCode)];
-  sel.innerHTML = codes.map(c => `<option value="${c}">${c} ${escapeHtml(getSym(c))}${c === bookCode ? ' · book' : ''}</option>`).join('');
-  setSelectCurrency(sel, selected || bookCode);
-}
 
 // The rate for `date` (falling back to today's) as "1 from = rate to", or 0.
 async function lookupConsignRate(from, to, date) {
@@ -102,7 +86,7 @@ function lastStoreSalePrice(s, storeId, code) {
   }
   return 0;
 }
-function openSale(id) {
+export function openSale(id) {
   activeId = id; const s = getState(), book = getBook(), bookCode = getBookCurrencyCode(book), st = storeById(id);
   // Each store remembers the currency it sells in (set the last time a sale
   // was recorded for it, or on Edit store), so a shop abroad opens in euros.
@@ -121,7 +105,7 @@ function openSale(id) {
   if (saleCode !== bookCode) onConsignSaleCurrencyChange();
   else updateConsignSalePreview();
 }
-function onConsignSaleCurrencyChange() {
+export function onConsignSaleCurrencyChange() {
   const bookCode = getBookCurrencyCode(getBook());
   refreshConsignRate('sale', $('sale-cur').value, bookCode, $('sale-date').value, updateConsignSalePreview);
 }
@@ -137,7 +121,7 @@ function consignSaleFormAmounts() {
     fxRate: parseFloat($('sale-fx-rate').value),
   });
 }
-function updateConsignSalePreview() {
+export function updateConsignSalePreview() {
   const el = $('sale-preview'); if (!el) return;
   const st = storeById(activeId), bookCode = getBookCurrencyCode(getBook());
   const a = consignSaleFormAmounts();
@@ -149,7 +133,7 @@ function updateConsignSalePreview() {
     { label: `You’re owed, after their ${st.rate}%`, text: a.sale ? `${fmt(a.sale.due, a.sale.currency)} ≈ ${fmt(a.due, bookCode)}` : fmt(a.due, bookCode), tone: 'mint' },
   ]);
 }
-function confirmSale() {
+export function confirmSale() {
   const book = getBook(), cur = book.currency, st = storeById(activeId);
   const bookCode = getBookCurrencyCode(book), saleCur = $('sale-cur').value || bookCode;
   if (!validateFields([
@@ -176,16 +160,16 @@ function confirmSale() {
     if (rec && rec.currency !== bookCode) payment = rec;
   }
   recordStoreSale(activeBook, st.id, { qty, amountDue: pub, paid, date, notes, sale: amounts.sale || null, payment });
-  closeM('record-sale'); renderStores(); renderLedger(); renderHist(); updateDash();
+  closeM('record-sale'); screens.renderStores(); screens.renderLedger(); screens.renderHist(); screens.updateDash();
   showToast(amounts.sale
     ? `✓ Sale recorded — ${fmt(amounts.sale.due, amounts.sale.currency)} (≈ ${fmt(pub, cur)}) due to you`
     : `✓ Sale recorded — ${fmt(pub, cur)} due to you`);
   // Hand straight off to the invoice editor, prefilled from this store's
   // unpaid sales (which now includes the one just recorded).
-  if (makeInvoice) setTimeout(() => openCreateInvoice(invoiceStoreId), 160);
+  if (makeInvoice) setTimeout(() => screens.openCreateInvoice(invoiceStoreId), 160);
 }
-function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); updateReturnPreview(); }
-function updateReturnPreview() {
+export function openRet(id) { activeId = id; $('ret-sname').textContent = storeById(id).name; openM('return'); updateReturnPreview(); }
+export function updateReturnPreview() {
   const el = $('ret-preview'), st = storeById(activeId), qty = parseInt($('ret-qty').value) || 0;
   if (!el || !st || qty <= 0) { if (el) el.textContent = ''; return; }
   if (qty > st.outstanding) { el.textContent = `Only ${st.outstanding} on their shelf`; return; }
@@ -193,7 +177,7 @@ function updateReturnPreview() {
   el.innerHTML = moveHtml([{ label: 'On their shelf', from: st.outstanding, to: st.outstanding - qty, tone: 'sky' },
     $('ret-cond').value.startsWith('Good') ? { label: 'With you', from: stock, to: stock + qty, tone: 'mint' } : { label: 'Written off', text: `${qty} ${plural(qty, 'copy', 'copies')}`, tone: 'apricot' }]);
 }
-function confirmReturn() {
+export function confirmReturn() {
   const st = storeById(activeId);
   if (!validateFields([
     { id: 'ret-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
@@ -201,7 +185,7 @@ function confirmReturn() {
   ])) return;
   const qty = parseInt($('ret-qty').value) || 0, date = $('ret-date').value, cond = $('ret-cond').value, notes = $('ret-notes').value.trim();
   const { good } = recordStoreReturn(activeBook, st.id, { qty, date, cond, notes });
-  closeM('return'); renderStores(); renderLedger(); updateDash();
+  closeM('return'); screens.renderStores(); screens.renderLedger(); screens.updateDash();
   showToast(good ? `✓ ${qty} books returned to stock` : `✓ ${qty} books written off`);
 }
 
@@ -215,31 +199,11 @@ function confirmReturn() {
 // syncHistMirrorFromLedger / ledgerSaleIndexForHistMirror / consignmentSyncPayload
 // are pure and live in lib/consignment.js (tested there).
 
-// Looks ledger rows up by id in one pass, so walking an invoice's lines costs
-// one scan of the ledger instead of one scan per line. Keeps the first row for
-// a repeated id, exactly like the `.find` it replaces.
-function ledgerById(s) {
-  const map = new Map();
-  for (const x of (s.ledger || [])) if (x && !map.has(x.id)) map.set(x.id, x);
-  return map;
-}
-
-// Canonical "mark this sale paid": guards pending/non-voided, reduces the store's
-// owed, flips ledger + hist mirror state. Returns true if it actually changed.
-function settleLedgerSalePaid(s, e) {
-  if (!e || e.status !== 'pending' || e.voided) return false;
-  const st = (s.stores || []).find(x => x.id === e.storeId);
-  if (st) st.amountOwed = roundCents(Math.max(0, (st.amountOwed || 0) - (e.amountDue || 0)));
-  e.status = 'paid'; e.paid = 'paid';
-  const h = histMirrorForLedger(s, e);
-  if (h) h.paidState = 'paid';
-  return true;
-}
 
 // Decision #1: when the last unpaid linked sale of an invoice becomes paid via
 // the ledger, auto-flip the invoice to PAID. Only flips draft/sent invoices; skips
 // cancelled/already-paid and invoices with zero resolvable (non-voided) sales.
-function maybeAutoPayInvoiceForLedger(s, e) {
+export function maybeAutoPayInvoiceForLedger(s, e) {
   if (!e || !e.invoiceId) return;
   const inv = (s.invoices || []).find(i => i.id === e.invoiceId);
   if (!inv || (inv.status !== 'draft' && inv.status !== 'sent')) return;
@@ -315,7 +279,7 @@ function consignPaymentTarget() {
   return { s, book, bookId, bookCode, inv, rows, baseDue, expected: { currency: invCode, amount: roundCents(Number(inv.total) || 0) }, name: inv.num || '' };
 }
 
-function openConsignPayment(ctx) {
+export function openConsignPayment(ctx) {
   _cpCtx = ctx;
   const t = consignPaymentTarget();
   if (!t) { _cpCtx = null; return; }
@@ -338,12 +302,12 @@ function openConsignPayment(ctx) {
   onConsignPaymentCurrencyChange();
 }
 
-function markPaid(lid) {
+export function markPaid(lid) {
   const e = getState().ledger.find(x => x.id === lid);
   if (!e || e.status !== 'pending' || e.voided) return;
   openConsignPayment({ kind: 'sale', lid });
 }
-function onConsignPaymentCurrencyChange() {
+export function onConsignPaymentCurrencyChange() {
   const t = consignPaymentTarget(); if (!t) return;
   refreshConsignRate('cp', $('cp-cur').value, t.bookCode, $('cp-date').value, updateConsignPaymentPreview);
 }
@@ -376,7 +340,7 @@ function consignPaymentOwedLine(t) {
   const before = roundCents(st.amountOwed || 0);
   return `${st.name} owes ${fmt(before, t.bookCode)} → ${fmt(roundCents(Math.max(0, before - amount)), t.bookCode)}.`;
 }
-function updateConsignPaymentPreview() {
+export function updateConsignPaymentPreview() {
   const el = $('cp-preview'); if (!el) return;
   const t = consignPaymentTarget(); if (!t) return;
   const owed = consignPaymentOwedLine(t);
@@ -399,7 +363,7 @@ function updateConsignPaymentPreview() {
     ? `${worth}That’s ${fmt(-rec.difference, bookCode)} less than recorded — usually the exchange rate or a bank fee. It still counts as paid.`
     : `${worth}That’s ${fmt(rec.difference, bookCode)} more than recorded.`, rec.difference < 0);
 }
-function confirmConsignPayment() {
+export function confirmConsignPayment() {
   const t = consignPaymentTarget();
   if (!t) { closeM('consign-payment'); return; }
   const { s, bookCode } = t, payCur = $('cp-cur').value || bookCode;
@@ -424,10 +388,10 @@ function confirmConsignPayment() {
     }
     const after = _cpCtx && _cpCtx.after;
     closeM('consign-payment');
-    renderInvoices(); renderStores(); renderLedger(); renderHist(); updateDash();
+    screens.renderInvoices(); screens.renderStores(); screens.renderLedger(); screens.renderHist(); screens.updateDash();
     // Opened from the invoice view → refresh it; from elsewhere → let that
     // screen repaint itself instead of popping the invoice open.
-    if (after) after(); else viewInvoice(t.inv.id);
+    if (after) after(); else screens.viewInvoice(t.inv.id);
     showToast(rec.currency !== bookCode
       ? `✓ ${t.inv.num} paid — ${fmt(rec.amount, rec.currency)} (≈ ${fmt(rec.convertedTotal, bookCode)})`
       : `✓ ${t.inv.num} marked paid`);
@@ -443,13 +407,13 @@ function confirmConsignPayment() {
     try { syncToSheets(consignmentSyncPayload(t.book, e)); } catch (err) { console.error(err); }
   }
   closeM('consign-payment');
-  renderLedger(); renderStores(); renderInvoices(); renderHist(); updateDash(); saveState(activeBook);
+  screens.renderLedger(); screens.renderStores(); screens.renderInvoices(); screens.renderHist(); screens.updateDash(); saveState(activeBook);
   showToast(rec.currency !== bookCode
     ? `✓ ${fmt(rec.amount, rec.currency)} received (≈ ${fmt(rec.convertedTotal, bookCode)}) — sale marked paid`
     : `✓ Payment of ${fmt(rec.amount, bookCode)} marked as received`);
 }
 
-async function markHistoryConsignmentPaid(num) {
+export async function markHistoryConsignmentPaid(num) {
   const s = getState();
   const h = s.hist.find(x => x.num === num);
   if (!h) return;
@@ -473,23 +437,3 @@ async function markHistoryConsignmentPaid(num) {
   // markPaid opens the payment form, which is its own confirmation.
   markPaid(e.id);
 }
-
-export {
-  confirmConsignPayment,
-  confirmReturn,
-  confirmSale,
-  fillConsignCurrencySelect,
-  ledgerById,
-  markHistoryConsignmentPaid,
-  markPaid,
-  maybeAutoPayInvoiceForLedger,
-  onConsignPaymentCurrencyChange,
-  onConsignSaleCurrencyChange,
-  openConsignPayment,
-  openRet,
-  openSale,
-  settleLedgerSalePaid,
-  updateConsignPaymentPreview,
-  updateConsignSalePreview,
-  updateReturnPreview,
-};

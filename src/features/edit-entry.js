@@ -6,11 +6,8 @@ import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { activeBook, getBook, getState } from '../core/store.js';
 import { editStoreEntry, storeSalePrice, voidStoreEntry } from './consignment-moves.js';
-import { updateDash } from './dashboard.js';
 import { findKeptAllPayout, recordKeptAllAsReceived } from './kept-all.js';
 import { editHistEntry, unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
-import { syncToSheets } from './sheets-bridge.js';
-import { shippingPurchaseRowPayload } from './shipping-orders.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { exposeToPage } from '../lib/actions.js';
 import { WEBSITE_TAB_NAME, websiteOrderUrl } from '../lib/app-switch.js';
@@ -20,8 +17,10 @@ import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
 import { $ } from '../lib/dom.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
-import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
+import { fmt, roundCents } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
+import { WEBSITE_SALE_LOCKED } from '../core/website-sale.js';
+import { screens } from '../core/screens.js';
 
 let editCtx = null; // { kind:'hist'|'ledger', idx, snapshot }
 
@@ -103,9 +102,6 @@ export function openEditHist(idx) {
   openM('edit-entry');
 }
 
-// What the owner is told when they try to void or delete a website sale.
-export const WEBSITE_SALE_LOCKED = 'This sale follows your website — refund it there and it updates here by itself.';
-
 // A sale that came from the website: its copies, channel, order number and
 // void follow the website, which refunds and restocks it there. Changing them
 // here would put this ledger out of step with the order it mirrors.
@@ -181,45 +177,6 @@ function saveHistEntryEdit(s, book) {
   });
 }
 
-/**
- * Upsert one sale's Google Sheet row (and, with `shipping`, the row for the
- * shipping its customer paid), keyed by the row's own sheetsId. Shared by the
- * edit dialog, un-voiding, and website orders the website changed later.
- * `order: false` sends only the shipping row. Consignment mirrors are skipped:
- * their ledger row is the record that reaches the sheet.
- */
-export function syncHistRowToSheets(h, book, { order = true, shipping = true } = {}) {
-  if (!h || !book || !hasBackend('sheets', sheetsUrl) || h.consignmentLink) return;
-  const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
-  if (order) {
-    const totalNative = h.qty * h.price;
-    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
-    syncToSheets({
-      type: 'order',
-      book: book.title,
-      date: h.date,
-      num: h.num,
-      chan: h.chan,
-      qty: h.qty,
-      price: h.price,
-      total: totalNative,
-      stockAfter: h.after,
-      notes: h.notes || '',
-      sheetsId: h.sheetsId || '',
-      currency: nativeCur,
-      paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
-      paymentAmount: salePayment(h)?.amount ?? totalNative,
-      paymentRate: h.payment?.rate ?? '',
-      convertedTotal: cadEquiv,
-      enteredBy: h.enteredBy || '',
-      status: 'OK'
-    });
-  }
-  if (shipping && (Number(h.shippingPaid || 0) || 0) > 0) {
-    syncToSheets(shippingPurchaseRowPayload(book, nativeCur, h));
-  }
-}
-
 // Ledger entry edit (date, qty, rate, notes). Quantity changes are
 // reconciled against on-hand stock and the store's counters so the
 // ledger, the store card, and inventory never drift apart.
@@ -256,7 +213,7 @@ export function saveEntryEdit() {
 
   recomputeAfters(s, book);
   closeM('edit-entry');
-  renderAll(); updateDash(); saveState(activeBook);
+  renderAll(); screens.updateDash(); saveState(activeBook);
   if ($('tab-taxcenter') && $('tab-taxcenter').classList.contains('active')) {
     renderTaxCenter();
   }
@@ -282,7 +239,7 @@ export async function recalcOnHand() {
   if (!ok) return;
   s.stock = derived;
   recomputeAfters(s, book);
-  renderAll(); updateDash(); saveState(activeBook);
+  renderAll(); screens.updateDash(); saveState(activeBook);
   showToast(`✓ On-hand recalculated: ${current} → ${derived}`);
 }
 
@@ -319,7 +276,7 @@ export function voidEntry() {
   }
 
   closeM('edit-entry');
-  renderAll(); updateDash(); saveState(activeBook);
+  renderAll(); screens.updateDash(); saveState(activeBook);
 }
 
 /** Let the page's buttons reach this. */

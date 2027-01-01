@@ -35,7 +35,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 /**
  * Open or print Canada Post purchased shipping label PDF / Vector In-App Modal
@@ -762,7 +762,7 @@ async function buyCanadaPostLabelHandler(serviceCode, serviceName, quotedPrice, 
           }
           if (touchedBooks.size) {
             for (const bookId of touchedBooks) saveState(bookId);
-            renderHist();
+            screens.renderHist();
             if (!isSim) checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: chargedPrice } });
           }
         } catch (e) {

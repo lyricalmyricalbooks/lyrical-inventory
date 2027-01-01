@@ -21,7 +21,6 @@ import {
   receiptKey,
   summarizeReviewQueue,
 } from '../lib/review-queue.js';
-import { refreshAttentionSurfaces } from './todo-screens.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { receipts, waitingReceipts } from './receipts-door.js';
 import { subscriptionDoubleEntries } from './tax-records.js';
@@ -30,6 +29,7 @@ import { shippingScreen } from './shipping-door.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 /** Modals the inbox steps aside for; it comes back when they close. */
 const HAND_OFF_MODALS = ['edit-expense', 'recover-website-order'];
@@ -509,7 +509,7 @@ async function afterChange(previousKey) {
   _selectedKey = stillThere ? previousKey : (isNarrow() ? '' : upNext);
   if (!stillThere && isNarrow()) _view = 'list';
   renderReviewInbox({ focusDetail: !!_selectedKey && !isNarrow() });
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
 }
 
 async function run(action, task, btn = null) {
@@ -609,14 +609,14 @@ async function setSeparate(key, separate) {
   const draft = _rows.get(key)?.draft;
   if (!draft || !receipts.call('editReviewedReceipt', draft, 'notSubscription', separate)) return;
   renderReviewInbox({ focusDetail: true });
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
 }
 
 async function setShippoSeparate(key, separate) {
   const draft = _rows.get(key)?.draft;
   if (!draft || !receipts.call('editReviewedReceipt', draft, 'shippoMode', separate ? 'separate' : '')) return;
   renderReviewInbox({ focusDetail: true });
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
 }
 
 async function syncShippo(key) {
@@ -630,7 +630,7 @@ async function syncShippo(key) {
     showToast(res.imported ? `Synced ${res.imported} Shippo label${res.imported === 1 ? '' : 's'}.` : 'Shippo labels are up to date.', 'ok');
   }
   renderReviewInbox({ focusDetail: !!key });
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
 }
 
 async function mergeDouble(key) {
@@ -758,7 +758,7 @@ function wire() {
   document.addEventListener('modal-close', event => {
     if (!_returnToInbox || !HAND_OFF_MODALS.includes(String(event.target?.id || '').slice(2))) return;
     _returnToInbox = false;
-    setTimeout(() => { openM('review-inbox'); renderReviewInbox(); refreshAttentionSurfaces(); }, 0);
+    setTimeout(() => { openM('review-inbox'); renderReviewInbox(); screens.refreshAttentionSurfaces(); }, 0);
   }, true);
 }
 

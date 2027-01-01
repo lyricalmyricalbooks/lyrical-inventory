@@ -2,8 +2,7 @@
 // from their Stripe payment, including the two ways an author may keep part or all of a sale.
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { authorSettlementDue } from './author-links.js';
-import { renderArtistTransfers } from './author-money.js';
-import { renderProfitSharingBreakdown, settlePayoutRequests, syncArtistSettlementSales, updateDash } from './dashboard.js';
+import { settlePayoutRequests, syncArtistSettlementSales } from './dashboard.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { applyArtistSettlement, planSettlementForPayment, pricedExpensesFromTag } from '../lib/artist-settlement.js';
@@ -19,7 +18,7 @@ import { today } from '../lib/calendar-day.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 // An author paid the settlement link. Records the same settlement the Settle up
 // panel would — only when the money is exactly what is due now, in the book's
@@ -52,7 +51,7 @@ function settleArtistSettlementFromStripe(payment, bookId) {
     ...(Array.isArray(s.transferReceipts) ? s.transferReceipts : [])].slice(0, 10);
   saveState(bookId);
   syncArtistSettlementSales(bookId, outcome.record);
-  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); renderProfitSharingBreakdown(bookId); }
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); screens.renderProfitSharingBreakdown(bookId); }
   return {
     bookId, settled: Math.max(1, plan.heldSales.length), total: paid, extra: 0, currency: book.currency,
     settlement: true, carried: plan.balance.royaltiesCarried || 0,
@@ -98,7 +97,7 @@ export function markArtistTransferReceived(transferId, bookId = activeBook, { ch
   // Remove from pending queue
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
   saveState(bookId);
-  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
   syncSettledSale(book, s, t, h, 'ARTIST TRANSFER RECEIVED');
   if (!quiet) showToast(`✓ Transfer received — ${fmt(t.total, book.currency)} added to revenue`);
   return true;
@@ -223,7 +222,7 @@ export async function settleArtistTransferKeepShare(transferId, { bookId = activ
   }
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
   await saveState(bookId);
   syncSettledSale(book, s, t, h, 'ARTIST KEPT SHARE');
   showToast(`✓ Settled — artist kept ${fmt(share, book.currency)}; your ${fmt(publisherCut, book.currency)} cut received`);
@@ -269,7 +268,7 @@ export async function settleArtistTransferKeepAll(transferId, { bookId = activeB
   });
 
   s.artistTransfers = s.artistTransfers.filter(x => x.id !== transferId);
-  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
   await saveState(bookId);
   syncSettledSale(book, s, t, h, 'ARTIST KEPT ALL — PUBLISHER CUT FORGIVEN');
   showToast(`✓ Settled — artist keeps full ${fmt(t.total, book.currency)}; your ${fmt(forgivenCut, book.currency)} cut forgiven`);

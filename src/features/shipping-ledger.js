@@ -25,7 +25,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 // ─── Address verification from the shipping ledger ────────────────────────
 //
@@ -228,7 +228,7 @@ async function applyLedgerAddressCorrections(bookId, orderIdentifier, { asked = 
     showToast('Could not save the corrected address. Please try again.', 'err');
     return;
   }
-  renderHist();
+  screens.renderHist();
   renderShippingAnalysisHub();
   showToast(`✓ Updated ${Object.keys(patch).length} field${Object.keys(patch).length === 1 ? '' : 's'} on ${order.num || 'the order'}`);
   return true;

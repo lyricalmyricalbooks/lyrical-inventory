@@ -2,10 +2,7 @@
 // the single net amount when money is owed both ways. Made on the publisher's device and kept on the book, so the author's Pay
 // button opens Stripe with the amount filled in.
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { renderArtistTransfers } from './author-money.js';
-import { renderProfitSharingBreakdown } from './dashboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
-import { getReconStripeKey } from './stripe-payments.js';
 import { planArtistSettlement, pricedExpensesTag } from '../lib/artist-settlement.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { fmt, roundCents, transferAmount } from '../lib/money.js';
@@ -13,6 +10,8 @@ import { needsSettleUp } from '../lib/settle-up-view.js';
 import { isPublisherSession } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
+import { screens } from '../core/screens.js';
 
 // Version 2 links send the author back to the app after paying (see
 // createStripePaymentLinkForAmount). Older links can't confirm a payment, so
@@ -49,7 +48,7 @@ export async function mintArtistTransferPayLink(bookId, transferId, { quiet = fa
     t.payAmount = amt;
     t.payLinkV = TRANSFER_LINK_VERSION;
     saveState(bookId);
-    if (bookId === activeBook) renderArtistTransfers();
+    if (bookId === activeBook) screens.renderArtistTransfers();
     if (!quiet) showToast(`✓ Stripe link ready — the author's Send button now fills in ${fmt(amt, book.currency)}`);
     return url;
   } catch (e) {
@@ -107,7 +106,7 @@ export async function mintArtistTransferBundleLink(bookId) {
     });
     s.transferBundle = { key, ids: due.map(t => t.id), amount, url, v: TRANSFER_LINK_VERSION };
     saveState(bookId);
-    if (bookId === activeBook) renderArtistTransfers();
+    if (bookId === activeBook) screens.renderArtistTransfers();
     return url;
   } catch (e) {
     console.warn('Pay-all link failed', e);
@@ -158,7 +157,7 @@ async function mintArtistSettlementLink(bookId) {
     });
     s.settlementLink = { url, amount, key, v: TRANSFER_LINK_VERSION };
     saveState(bookId);
-    if (bookId === activeBook) { renderArtistTransfers(); renderProfitSharingBreakdown(bookId); }
+    if (bookId === activeBook) { screens.renderArtistTransfers(); screens.renderProfitSharingBreakdown(bookId); }
     return url;
   } catch (e) {
     console.warn('Settlement link failed', e);

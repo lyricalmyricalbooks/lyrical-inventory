@@ -5,6 +5,7 @@
  * screen only ever asks for receipts.js. It loads when it is first needed: start-up code goes through
  * receipts-door.js. Nothing in any of these files runs while it loads, which is what lets them use each other.
  */
+import { getReconStripeKey } from '../core/stripe-memory.js';
 import { checkSubscriptionsLive } from '../lib/subscription-watch.js';
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CATEGORIES, recordBusinessExpense } from './tax-entries.js';
@@ -295,7 +296,7 @@ function receiptFinderDependencies() {
         }
       }
     },
-    stripeKey: () => import('./bank-shop-paid.js').then(m => m.stripeKey()),
+    stripeKey: () => Promise.resolve(getReconStripeKey()),
     payShopSales: (ids, line) => import('./bank-shop-paid.js').then(m => m.payShopSales(ids, line)),
     oweShopSales: rows => import('./bank-shop-paid.js').then(m => m.oweShopSales(rows)),
     bankEnterpriseData: () => ({

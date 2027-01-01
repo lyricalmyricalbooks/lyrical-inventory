@@ -24,7 +24,6 @@ import { saveState } from '../core/book-saves.js';
 import { BOOKS, states, activeBook, withActiveBook } from '../core/store.js';
 import { registerSyncView, renderFairSyncPill } from './sync-status.js';
 import { recordOrder, voidHistEntry } from './sales-ledger.js';
-import { updateDash } from './dashboard.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM, promptDialog } from '../lib/modal.js';
 import { buildPaymentMeta, getBookCurrencyCode, getSym, normalizeCurrencyCode, roundCents } from '../lib/money.js';
@@ -45,9 +44,9 @@ import { updateHeader } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
-import { syncCatalog } from './catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
 import { startupPreviewActive } from '../core/startup-state.js';
+import { screens } from '../core/screens.js';
 
 // ── EVENT POS ──
 let posCart = {};
@@ -773,8 +772,8 @@ async function fairVoidSale(saleNum) {
     }
   }
   renderPOS();
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   updateHeader();
   renderFairToday();
@@ -956,8 +955,8 @@ async function fairUndoLastSale() {
   }
   if (bar) bar.hidden = true;
   renderPOS();
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   updateHeader();
   showToast(undone || sale.posOnly.length ? '↩ Sale undone — books back in stock' : 'That sale was already undone', undone || sale.posOnly.length ? 'ok' : 'warn');
@@ -1414,8 +1413,8 @@ let _posLastSale = null;
 
 function repaintAfterSale() {
   renderPOS();
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   updateHeader();
 }

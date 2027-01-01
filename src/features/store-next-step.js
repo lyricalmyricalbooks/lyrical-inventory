@@ -9,7 +9,8 @@ import { unbilledSales } from '../lib/invoice-actions.js';
 import { invoicesForBook } from '../lib/invoices.js';
 import { on, registerActions } from '../lib/actions.js';
 import { BOOKS, activeBook, getState, states } from '../core/store.js';
-import { invoicesVisibleHere, openCreateInvoice, viewInvoice } from './invoices.js';
+import { invoicesVisibleHere } from '../core/invoice-records.js';
+import { screens } from '../core/screens.js';
 
 /** Where "Ask for" leads for one shop: an invoice to open, or a new one to write. */
 function askTarget(state, invoices, storeId) {
@@ -38,8 +39,8 @@ function wire() {
     'store.ask': (el) => {
       const storeId = el.dataset.store;
       const target = askTarget(getState(), invoicesForBook(states, BOOKS, activeBook).map(row => row.inv), storeId);
-      if (target.to === 'invoice') viewInvoice(target.id);
-      else openCreateInvoice(Number(storeId) || storeId);
+      if (target.to === 'invoice') screens.viewInvoice(target.id);
+      else screens.openCreateInvoice(Number(storeId) || storeId);
     },
   });
 }

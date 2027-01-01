@@ -17,12 +17,11 @@
 import { localDay, today } from '../lib/calendar-day.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { getReconStripeKey } from './stripe-payments.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';
 import { browserWatchState, effectiveInterval, startWatch } from '../lib/watch-schedule.js';
-import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
+import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
 import { STRIPE_FEE_INTERVAL_MS, describeFeeSweep, dueForFeeSweep, feeSweepFromYear, startOfYear } from '../lib/stripe-fee-schedule.js';
 import { toCsv } from '../lib/csv.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
@@ -38,11 +37,7 @@ import { _fxRateCache, resolveExpenseRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-
-// ── STRIPE FEES BY YEAR
-function _stripeMinorToMajor(amt, cur) {
-  return isZeroDecimalCurrency(cur) ? amt : amt / 100;
-}
+import { getReconStripeKey } from '../core/stripe-memory.js';
 
 const _STRIPE_TYPE_LABELS = {
   charge: 'Customer payments',
@@ -75,7 +70,7 @@ const _STRIPE_TYPE_LABELS = {
   issuing_dispute: 'Card dispute',
   tax_fee: 'Tax fees',
 };
-function _stripeFriendlyType(t) {
+export function _stripeFriendlyType(t) {
   return _STRIPE_TYPE_LABELS[t] || (t || 'Other').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 // Number.toLocaleString with options builds a fresh Intl.NumberFormat on every
@@ -83,13 +78,13 @@ function _stripeFriendlyType(t) {
 // every reconciliation search keystroke, so build the formatter once.
 // Not fmt(): Stripe rows print "USD 1,234.00" (code first, any Stripe currency) in the viewer's number style.
 const _STRIPE_MONEY_FMT = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function _stripeFmtMoney(amt, cur) {
+export function _stripeFmtMoney(amt, cur) {
   const sign = amt < 0 ? '-' : '';
   const abs = Math.abs(amt);
   return `${sign}${cur ? cur + ' ' : ''}${_STRIPE_MONEY_FMT.format(abs)}`;
 }
 
-async function fetchStripeTransactions(key, onProgress, { since = 0 } = {}) {
+export async function fetchStripeTransactions(key, onProgress, { since = 0 } = {}) {
   const allTxns = [];
   let count = 0;
   let starting_after = null;
@@ -128,7 +123,7 @@ async function fetchStripeTransactions(key, onProgress, { since = 0 } = {}) {
   return allTxns;
 }
 
-function aggregateStripeTransactions(allTxns) {
+export function aggregateStripeTransactions(allTxns) {
   const data = {};
   const byYearCurAll = {};
 
@@ -428,7 +423,7 @@ function _sfOverview(report, ledger) {
  * The report's HTML for one year, or every year when year is 'all'.
  * Kept under its old name and export: the payments screen's helpers list it.
  */
-function renderStripeFeesCards(report, year, ledger = []) {
+export function renderStripeFeesCards(report, year, ledger = []) {
   const years = report?.years || [];
   if (!years.length) return { cardsHtml: '', years };
   const picker = [...years.map(y => String(y)), 'all'].map(y => {
@@ -455,7 +450,7 @@ function _sfSavedKey() {
 }
 
 /** Paint the report (restoring the saved one if this visit hasn't fetched). */
-function renderStripeFeesReport() {
+export function renderStripeFeesReport() {
   const wrap = document.getElementById('stripe-fees-results-wrap');
   if (!wrap) return;
   if (!_sfReport) {
@@ -496,14 +491,14 @@ function renderStripeFeesReport() {
 }
 
 /** "Change key": show the key field again over the report. */
-function stripeFeesEditKey() {
+export function stripeFeesEditKey() {
   _sfKeyEditing = !_sfKeyEditing;
   renderStripeFeesReport();
   if (_sfKeyEditing) document.getElementById('stripe-fees-key')?.focus();
 }
 
 /** "Compare with sales" from a year: the all-years view with the comparison open. */
-function stripeFeesShowCompare() {
+export function stripeFeesShowCompare() {
   _sfYear = 'all';
   _sfCompareOpen = true;
   renderStripeFeesReport();
@@ -547,7 +542,7 @@ function _sfSyncActions() {
   if (fetchBtn && !fetchBtn.disabled) fetchBtn.textContent = hasReport ? '↻ Refresh from Stripe' : '↻ Fetch Stripe fees';
 }
 
-async function fetchStripeFeesByYear() {
+export async function fetchStripeFeesByYear() {
   const keyEl = document.getElementById('stripe-fees-key');
   const statusEl = document.getElementById('stripe-fees-status');
   const btn = document.getElementById('stripe-fees-btn');
@@ -729,7 +724,7 @@ function writeStripeFeeRows(planned) {
   return { inserted, updated, totalCad };
 }
 
-async function insertStripeFeesIntoLedger() {
+export async function insertStripeFeesIntoLedger() {
   let rows = window._stripeFeesLedgerData || [];
   if (!rows.length) { showToast('Fetch the report from Stripe first.', 'warn'); return; }
 
@@ -825,7 +820,7 @@ function showStripeFeeAlert(said) {
  *
  * Returns what it filed, or null when it was not due or could not run.
  */
-async function sweepStripeFees({ force = false } = {}) {
+export async function sweepStripeFees({ force = false } = {}) {
   // Publisher only: the Stripe key is publisher-only in the security rules, and
   // an author must never trigger a write to the shared ledger.
   if (!window.IS_PUBLISHER || isAuthor()) return null;
@@ -892,7 +887,7 @@ async function sweepStripeFees({ force = false } = {}) {
   }
 }
 
-function startStripeFeeWatch() {
+export function startStripeFeeWatch() {
   if (_stripeFeeWatchStarted || typeof window === 'undefined') return;
   _stripeFeeWatchStarted = true;
   // Polled hourly rather than fortnightly: the schedule itself decides what is
@@ -903,7 +898,7 @@ function startStripeFeeWatch() {
 
 // Compare what Stripe says you collected (gross customer payments, converted to
 // CAD) against the sales you recorded in the app, per year — a quick gap check.
-async function reconcileStripeAgainstSales() {
+export async function reconcileStripeAgainstSales() {
   const rows = window._stripeFeesLedgerData || [];
   const wrap = document.getElementById('stripe-fees-reconcile-wrap');
   if (!rows.length) { showToast('Fetch the report from Stripe first.', 'warn'); return; }
@@ -974,7 +969,7 @@ async function reconcileStripeAgainstSales() {
       ${unconverted.length ? `<p class="sp-foot sp-state is-warn">Left out of Stripe collected because no exchange rate to CAD could be found yet: ${escapeHtml(unconverted.join(', '))}. Try again when you're online.</p>` : ''}`;
 }
 
-async function clearStoredStripeKey() {
+export async function clearStoredStripeKey() {
   try {
     if (TAX_CENTER.settings) delete TAX_CENTER.settings.stripeKey;
     const keyEl = document.getElementById('stripe-fees-key');
@@ -996,7 +991,7 @@ async function clearStoredStripeKey() {
   }
 }
 
-function downloadStripeFeesAuditCSV() {
+export function downloadStripeFeesAuditCSV() {
   const all = window._stripeFeesAudit || [];
   if (!all.length) { showToast('Fetch the report from Stripe first.', 'warn'); return; }
   const rows = typeof _sfYear === 'number' ? all.filter(r => r.year === _sfYear) : all;
@@ -1016,22 +1011,3 @@ function downloadStripeFeesAuditCSV() {
   const scope = typeof _sfYear === 'number' ? `${_sfYear}-` : '';
   downloadCsv(toCsv(lines), `stripe-balance-transactions-${scope}${localDay()}.csv`);
 }
-
-export {
-  _stripeMinorToMajor,
-  _stripeFriendlyType,
-  _stripeFmtMoney,
-  fetchStripeTransactions,
-  aggregateStripeTransactions,
-  renderStripeFeesCards,
-  renderStripeFeesReport,
-  fetchStripeFeesByYear,
-  insertStripeFeesIntoLedger,
-  sweepStripeFees,
-  startStripeFeeWatch,
-  reconcileStripeAgainstSales,
-  clearStoredStripeKey,
-  downloadStripeFeesAuditCSV,
-  stripeFeesEditKey,
-  stripeFeesShowCompare,
-};

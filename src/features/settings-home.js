@@ -97,6 +97,11 @@ function settingsHomeGroups() {
   ];
 }
 
+/** Draw it again, but only while it is the part of Settings being looked at. */
+export function refreshSettingsHome() {
+  if (activeSettingsSubTab === 'home' && $('tab-sheets')?.classList.contains('active')) renderSettingsHome();
+}
+
 function renderSettingsHome() {
   const list = document.getElementById('settings-home-list');
   if (!list) return;

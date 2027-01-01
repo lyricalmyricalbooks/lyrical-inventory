@@ -25,13 +25,14 @@ import {
 import { isTestProfileActive } from '../lib/test-profile.js';
 import { parseAppRouteHash } from '../lib/website-todo.js';
 import { BOOKS, BOOK_LIST, states, activeBook } from '../core/store.js';
-import { renderWebsiteLinkCard, websiteNotSentCount, websiteOrderDoc } from './website-link.js';
+import { websiteNotSentCount, websiteOrderDoc } from './website-link.js';
 import { openAppSearch } from './app-search.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
 import { showHistoryOrder } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 const TWA_KEY = 'lm-in-android-app';
 const OFFLINE_WORDS = 'You’re offline. The website opens once you’re back online.';
@@ -193,7 +194,7 @@ function openWebsiteOrdersTab({ shopBooks = false, section = '' } = {}) {
   const bookId = bookForWebsiteTab();
   if (bookId) switchBook(bookId);
   switchTab('website');
-  renderWebsiteLinkCard();
+  screens.renderWebsiteLinkCard();
   const want = section || (shopBooks ? 'wl-shop-books' : '');
   const target = (want && document.getElementById(want)) || document.getElementById('web-link-card');
   if (!target || target.hidden) return;

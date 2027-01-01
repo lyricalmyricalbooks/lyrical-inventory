@@ -4,18 +4,11 @@
 import { BOOKS, states } from '../core/store.js';
 import { ensureSettlementLink } from './author-links.js';
 import { notifyAuthorPaid, settleArtistTransfersFromStripe } from './author-settling.js';
-import { renderLedger } from './bookshop-ledger.js';
-import { renderStores } from './bookshops.js';
-import { updateDash } from './dashboard.js';
-import { applyInvoicePaid, invoiceHome, renderInvoices, viewInvoice } from './invoices.js';
 import {
   autoRecordStripeSale, noteRaisedStripeSale, noteReaderPaymentForDay, readRaisedStripeSales, readReaderPaymentsByDay,
   readUnmatchedReaderPayments, showCardSaleAlert,
 } from './stripe-auto-sales.js';
-import {
-  _reconFillSaleFees, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile, getReconMemory,
-  getReconStripeKey, saveReconMemory,
-} from './stripe-payments.js';
+import { _reconFillSaleFees, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile } from './stripe-payments.js';
 import {
   fetchStripeDisputesSince, fetchStripeRefundsSince, raiseDisputedStripeSales, raiseRefundedStripeSales,
 } from './stripe-reversals.js';
@@ -38,7 +31,10 @@ import { switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { getReconMemory, getReconStripeKey, saveReconMemory } from '../core/stripe-memory.js';
+import { invoiceHome } from '../core/invoice-records.js';
+import { applyInvoicePaid } from './invoice-paid.js';
+import { screens } from '../core/screens.js';
 
 // ─── Consignment invoices that settle themselves ──────────────────────────
 //
@@ -191,7 +187,7 @@ function openInvoiceFromAlert(invoiceId) {
   if (!found?.inv) { showToast('That invoice is no longer here', 'warn'); return; }
   if (found.bookId) switchBook(found.bookId);
   switchTab('consignment');
-  setTimeout(() => { try { viewInvoice(invoiceId); } catch (_) { } }, 60);
+  setTimeout(() => { try { screens.viewInvoice(invoiceId); } catch (_) { } }, 60);
 }
 
 /**
@@ -393,19 +389,19 @@ async function sweepStripeInvoicePayments({ force = false } = {}) {
     }
 
     if (cardSales.length) {
-      renderHist();
-      updateDash();
+      screens.renderHist();
+      screens.updateDash();
       if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
       showCardSaleAlert(cardSales);
     }
 
     if (settled || attention) {
       // Repainted once for the whole sweep, not once per invoice.
-      renderInvoices();
-      renderStores();
-      renderLedger();
-      renderHist();
-      updateDash();
+      screens.renderInvoices();
+      screens.renderStores();
+      screens.renderLedger();
+      screens.renderHist();
+      screens.updateDash();
       showInvoicePaymentAlert({ settled, attention, first, totals });
     }
     return { settled, attention, books: touchedBooks.size };

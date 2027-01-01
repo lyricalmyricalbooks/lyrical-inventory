@@ -2,7 +2,6 @@ import { expect, test, vi } from 'vitest';
 
 // customers.js imports main.js (and pos.js, which does too); stub both so the
 // module loads on its own without booting the whole app.
-vi.mock('../src/main.js', () => ({ $: (id) => document.getElementById(id) }));
 vi.mock('../src/features/pos.js', () => ({ codeToSymbol: () => '' }));
 
 const { cancelCampaignSending } = await import('../src/features/customers.js');

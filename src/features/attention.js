@@ -4,7 +4,6 @@
 // Nothing here is stored. A signal lives exactly as long as the thing it describes is true, so restocking a book is what
 // clears its low-stock warning. The one thing layered on top is dismissal: "not relevant to me", never "done", kept on this
 // device alone.
-import { openSyncClashes } from './sync-review.js';
 import { syncQueue } from '../core/waiting-changes.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { bigCartelOrdersToReview } from './bigcartel.js';
@@ -13,7 +12,7 @@ import { moneyWorkWaiting } from './money-links.js';
 import { reviewQueueSnapshot } from './review-inbox.js';
 import { ordersWithLabels } from './shipping-orders.js';
 import { readRaisedStripeSales } from './stripe-auto-sales.js';
-import { _reconRecordedChargeIds, getReconMemory } from './stripe-payments.js';
+import { _reconRecordedChargeIds } from './stripe-payments.js';
 import { findStripeSaleRow, readPendingRefundReversals } from './stripe-reversals.js';
 import { _tcGetTripsSummaryAll } from './tax-records.js';
 import { websiteLinkTodo } from './website-link.js';
@@ -28,6 +27,8 @@ import { today } from '../lib/calendar-day.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { EXPECTED_SCRIPT_VERSION, _sheetsDeployedVersion, sheetsUrl } from '../core/sheet-address.js';
 import { shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
+import { getReconMemory } from '../core/stripe-memory.js';
+import { screens } from '../core/screens.js';
 
 // ── Once the books are in
 
@@ -138,7 +139,7 @@ export function automationTodoInput() {
     receiptsWaiting: review.receipts,
     receiptsReady: safe(() => reviewQueueSnapshot().items.filter(i => i.kind === 'receipt' && i.state === 'ready').length, 0),
     labelsToMatch: review.labels,
-    syncConflicts: safe(() => openSyncClashes().length, 0),
+    syncConflicts: safe(() => screens.openSyncClashes().length, 0),
     websiteLink: safe(() => websiteLinkTodo(), null),
     shopBoxes: safe(() => shopBoxes.module()?.boxesWaiting() || [], []),
     taxDates: safe(() => taxDatesFeature.module()?.remindersNow() || [], []),

@@ -17,13 +17,13 @@
 // time, so no import is read before it is initialised.
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
-import { _reconFindPayment, _reconSession, renderReconcile } from './payments-list.js';
+import { _reconFindPayment, _reconSession } from './payments-list.js';
 import { syncToSheets } from './sheets-bridge.js';
-import { classifyStripePayment, getReconMemory, saveReconMemory } from './stripe-payments.js';
+import { classifyStripePayment } from './stripe-payments.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { applyOne, commitRecoveredWebsiteOrder, getScanMemory, saveScanMemory } from './website-orders.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
-import { getFallbackShippingPhone, getShippingReconciliationOrders, shippingPurchaseRowPayload } from './shipping-orders.js';
+import { getFallbackShippingPhone, getShippingReconciliationOrders } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
 import { describeParcelPlan, orderParcelPlan } from '../lib/order-parcel-prefill.js';
 import {
@@ -65,6 +65,9 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
+import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
+import { screens } from '../core/screens.js';
 
 function reconcileApplyBigCartel(idSafe) {
   const p = _reconFindPayment(idSafe);
@@ -76,7 +79,7 @@ function reconcileApplyBigCartel(idSafe) {
     mem.recorded[p.id] = { bookId: c.scanned.bookId || '', num: c.ref, at: Date.now() };
     saveReconMemory(mem);
     _reconSession.logged++;
-    renderReconcile();
+    screens.renderReconcile();
   } else {
     showToast('Order not found in scan — record it manually below', 'warn');
   }

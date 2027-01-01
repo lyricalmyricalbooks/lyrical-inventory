@@ -3,7 +3,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ BOOKS: {}, states: {}, saved: [], said: [], sent: [] }));
-vi.mock('../src/main.js', () => ({}));
 vi.mock('../src/core/session.js', () => ({ isAuthor: () => false }));
 vi.mock('../src/core/book-saves.js', () => ({ saveState: id => h.saved.push(id) }));
 vi.mock('../src/lib/toast.js', () => ({ showToast: text => h.said.push(text) }));
@@ -15,6 +14,8 @@ vi.mock('../src/features/consignment-moves.js', () => ({
   shipToStore: (bookId, storeId, o) => { h.sent.push([bookId, storeId, o.qty]); h.states[bookId].stock -= o.qty; h.states[bookId].ledger.push({ type: 'Shipment', qty: o.qty, date: o.date, storeName: 'Driftwood Books' }); },
 }));
 const box = await import('../src/features/shop-box.js');
+const { offerScreens } = await import('../src/core/screens.js');
+offerScreens({ refreshAttentionSurfaces: vi.fn(), updateDash: vi.fn() });
 
 const ago = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 const $ = id => document.getElementById(id);

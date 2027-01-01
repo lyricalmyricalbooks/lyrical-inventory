@@ -3,7 +3,6 @@ import { hiddenTodoCount } from '../../features/attention.js';
 import { restoreDismissedTodoSignals } from '../../features/todo-actions.js';
 import { checkSteps } from '../../features/ledger-checks.js';
 import { sweepStripeFees } from '../../features/stripe-fees.js';
-import { getReconStripeKey } from '../../features/stripe-payments.js';
 import {
   _tcPendingList, applySubscriptionIdea, dismissDeductionGap, dismissReceiptNotice, dismissSubscriptionIdea,
   forgetSubscriptionLinks, getDismissedReceiptNotices, isReceiptNoticeDismissed, openCostGaps,
@@ -13,6 +12,7 @@ import {
 import { feesSaid } from './tidy.js';
 import { keyOf, plural } from './frame.js';
 import { TAX_CENTER } from '../../core/tax-book.js';
+import { getReconStripeKey } from '../../core/stripe-memory.js';
 
 const each = (kind, list) => list.map((rec) => ({ id: `${kind}::${rec.id ?? rec.key}`, bookId: '', rec }));
 const facts = () => {

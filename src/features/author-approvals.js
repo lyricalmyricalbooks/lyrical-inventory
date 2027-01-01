@@ -3,9 +3,6 @@ import { saveState } from '../core/book-saves.js';
 import { renderCurrent, switchTab, updateAllOverview } from '../core/navigation.js';
 import { activeBook, getState, states, withActiveBook } from '../core/store.js';
 import { mintArtistTransferBundleLink, mintArtistTransferPayLink } from './author-links.js';
-import { renderExpenses } from './book-expenses.js';
-import { updateDash } from './dashboard.js';
-import { renderHist } from './history-page.js';
 import { recordOrder, recordOrderPendingTransfer } from './sales-ledger.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
@@ -13,6 +10,7 @@ import { applyReceiptAddition, isReceiptAddition, receiptAdditionApplied } from 
 import { confirmDialog } from '../lib/modal.js';
 import { isDirectToArtistSale } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 // Guard against double-taps: a second click on Approve/Reject while the first
 // is still awaiting the Firestore delete would record the same sale/expense
@@ -40,7 +38,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
   if (!queue[subKey]) return;
   const flightKey = `${bookId}:${type}:${subKey}`;
   if (_submissionsInFlight.has(flightKey)) return;
-  const repaint = () => (asked ? renderCurrent() : updateDash());
+  const repaint = () => (asked ? renderCurrent() : screens.updateDash());
   // Normally the ledger row itself proves a prior approval (handled below, which also
   // retries clearing the queue entry); this is only the fallback for a row we can't see.
   if (_approvedSubmissionKeys.has(flightKey) && !isSubmissionApproved(states[bookId] || getState(), type, subKey)) { showToast('⚠ Already added to the ledger - it just could not be cleared from the queue. Reload and reject it.', 'warn'); return; }
@@ -77,7 +75,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
         showToast('⚠ Receipts added, but the request could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast(`✓ ${done.added} receipt${done.added === 1 ? '' : 's'} added to "${done.expense.desc}"`);
       repaint();
-      if (!asked) renderExpenses();
+      if (!asked) screens.renderExpenses();
     } else if (type === 'expenses') {
       if (!s.expenses) s.expenses = [];
 
@@ -118,7 +116,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
           if (transSect) transSect.scrollIntoView({ behavior: 'smooth' });
         }, 100);
       } else {
-        renderHist();
+        screens.renderHist();
       }
     }
   } finally {
@@ -140,7 +138,7 @@ async function rejectSubmission(type, subKey, { bookId = activeBook, asked = fal
     showToast('Submission removed', 'warn');
     if (asked) renderCurrent();
     else if (activeBook === 'all') updateAllOverview();
-    else { updateDash(); renderHist(); renderExpenses(); }
+    else { screens.updateDash(); screens.renderHist(); screens.renderExpenses(); }
     return true;
   } finally {
     _submissionsInFlight.delete(flightKey);

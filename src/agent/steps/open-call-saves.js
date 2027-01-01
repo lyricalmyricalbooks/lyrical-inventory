@@ -1,6 +1,6 @@
 // Open Call's steps (open-call.js), through the same functions as its own page.
 import { hasBackend } from '../../lib/cloud-api.js';
-import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
+import { _isCustomerSuppressed } from '../../features/customers.js';
 import { escapeHtml } from '../../lib/html.js';
 import { newContributor, ocApplyProposal, ocMergeTemplate, ocOutboxKey, ocProposalKey } from '../../lib/opencall.js';
 import { storageRead } from '../../lib/safe-storage.js';
@@ -10,6 +10,7 @@ import { EMAILS, callOf, named, partOf, sortOutEmail, sortOutQueue, stageKey } f
 import { today } from '../../lib/calendar-day.js';
 import { sheetsUrl } from '../../core/sheet-address.js';
 import { openCallScreen } from '../../core/lazy-screens.js';
+import { sendSingleEmailViaBackend } from '../../features/send-email.js';
 
 const EVERY = [30, 60];
 const page = () => openCallScreen.module();

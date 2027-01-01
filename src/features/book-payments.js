@@ -1,22 +1,20 @@
 // What each book cost to make and how it can be paid for: the production cost and payment link of every book, and the payment
 // methods accepted everywhere or for one book. Read once at start-up and written to the cloud and this device together.
 import { BOOKS, BOOK_LIST, activeBook } from '../core/store.js';
-import { renderArtistTransfers } from './author-money.js';
-import { updateDash } from './dashboard.js';
 import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } from '../lib/breakeven.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt } from '../lib/money.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
+import { storageSet } from '../lib/safe-storage.js';
 import { now, on } from '../lib/actions.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { updateAllOverview } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-import { syncCatalog } from './catalogue-refresh.js';
-
-let WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
+import { syncCatalog } from '../core/catalogue-refresh.js';
+import { WEBSITE_PAYMENT_METHODS, persistProductionCosts, setWebsitePaymentMethods } from '../core/book-payment-settings.js';
+import { screens } from '../core/screens.js';
 let pmSelectedBookId = '';
 
 const PAYMENT_METHODS = [
@@ -27,7 +25,7 @@ const PAYMENT_METHODS = [
 ];
 
 // ── Production costs ───────────────────────────────────────────────────────
-function _renderProductionCostFields() {
+export function _renderProductionCostFields() {
   const container = $('production-cost-fields');
   if (!container) return;
   container.innerHTML = BOOK_LIST.map(book => `
@@ -46,16 +44,7 @@ function _renderProductionCostFields() {
     </div>`).join('');
 }
 
-// The per-book cost map mirrors the catalog, so both save paths write every
-// book — not just the ones on screen — and the device copy never lags the cloud.
-async function persistProductionCosts() {
-  const stored = {};
-  BOOK_LIST.forEach(b => { stored[b.id] = b.productionCost || 0; });
-  await window._fbSaveSettings('productionCosts', stored);
-  storageSet('lm-production-costs', JSON.stringify(stored));
-}
-
-function confirmProductionCostsCleared(titles) {
+export function confirmProductionCostsCleared(titles) {
   const which = titles.length === 1 ? `"${titles[0]}"` : `${titles.length} books`;
   return confirmDialog(
     `The production cost for ${which} is now blank or zero. Saved like this, `
@@ -72,7 +61,7 @@ function confirmProductionCostsCleared(titles) {
 
 // Moving a break-even target changes the progress bar the owner watches, so
 // it is never done silently. Declining keeps the targets and still saves.
-function confirmBreakEvenTierMoves(changes) {
+export function confirmBreakEvenTierMoves(changes) {
   return confirmDialog(
     'Your break-even target follows the production cost. Update it to match the new cost?',
     {
@@ -87,7 +76,7 @@ function confirmBreakEvenTierMoves(changes) {
   );
 }
 
-async function saveProductionCosts() {
+export async function saveProductionCosts() {
   await syncCatalog();
   const edits = [];
   BOOK_LIST.forEach(book => {
@@ -116,25 +105,12 @@ async function saveProductionCosts() {
   // Persist synced profitTiers so the threshold survives a page reload
   await saveCatalogWithDeletions();
   showToast('✓ Break-even targets saved');
-  if (activeBook && activeBook !== 'all') updateDash();
+  if (activeBook && activeBook !== 'all') screens.updateDash();
   else updateAllOverview();
 }
 
-async function loadProductionCosts() {
-  try {
-    // Try Firebase first
-    const stored = await window._fbLoadSettings('productionCosts');
-    if (stored) { BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; }); return; }
-  } catch (_) { }
-  // Fallback to localStorage
-  try {
-    const stored = JSON.parse(storageRead('lm-production-costs') || '{}');
-    BOOK_LIST.forEach(b => { if (stored[b.id] != null) b.productionCost = stored[b.id]; });
-  } catch (_) { }
-}
-
 // ── Payment links ──────────────────────────────────────────────────────────
-function _renderPaymentLinkFields() {
+export function _renderPaymentLinkFields() {
   const container = $('payment-link-fields');
   if (!container) return;
   container.innerHTML = BOOK_LIST.map(book => `
@@ -149,7 +125,7 @@ function _renderPaymentLinkFields() {
     </div>`).join('');
 }
 
-async function savePaymentLinks() {
+export async function savePaymentLinks() {
   await syncCatalog();
   BOOK_LIST.forEach(book => {
     const inp = $('pl-' + book.id);
@@ -161,51 +137,27 @@ async function savePaymentLinks() {
   await window._fbSaveSettings('paymentLinks', stored);
   storageSet('lm-payment-links', JSON.stringify(stored));
   showToast('✓ Payment links saved');
-  if (activeBook && activeBook !== 'all') renderArtistTransfers();
-}
-
-async function loadPaymentLinks() {
-  try {
-    // Try Firebase first
-    const stored = await window._fbLoadSettings('paymentLinks');
-    if (stored) { BOOK_LIST.forEach(b => { if (stored[b.id]) b.paymentLink = stored[b.id]; }); return; }
-  } catch (_) { }
+  if (activeBook && activeBook !== 'all') screens.renderArtistTransfers();
 }
 
 // The book's own payment link, but only one whose method the book accepts:
 // Stripe first, then a PayPal link, then an Interac e-Transfer email. Empty
 // when none qualifies. Shared by the book's checkout links and by invoices
 // that carry no link of their own, so the two always pick the same one.
-function acceptedBookPaymentLink(book, acceptedMethods) {
+export function acceptedBookPaymentLink(book, acceptedMethods) {
   if (acceptedMethods.includes('stripe') && book.stripeLink) return book.stripeLink;
   if (acceptedMethods.includes('paypal') && book.paymentLink && /paypal/i.test(book.paymentLink)) return book.paymentLink;
   if (acceptedMethods.includes('interac') && book.paymentLink && /^[^\s@]+@[^\s@]+$/.test(book.paymentLink)) return book.paymentLink;
   return '';
 }
 
-function getEffectiveBookPaymentLink(book) {
+export function getEffectiveBookPaymentLink(book) {
   if (!book) return '';
   const url = acceptedBookPaymentLink(book, getAcceptedPaymentMethodsForBook(book.id));
   return url || book.stripeLink || book.paymentLink || '';
 }
 
-// ── Payment methods ────────────────────────────────────────────────────────
-async function loadWebsitePaymentMethods() {
-  try {
-    // Strict: a failed read keeps the methods already loaded instead of
-    // resetting to all four (which the next save would write to the cloud).
-    const stored = await window._fbLoadSettings('websitePaymentMethods', { strict: true });
-    if (stored && Array.isArray(stored)) {
-      WEBSITE_PAYMENT_METHODS = stored;
-    } else {
-      WEBSITE_PAYMENT_METHODS = ['stripe', 'paypal', 'interac', 'cash_card'];
-    }
-  } catch (e) {
-    console.warn('Failed to load website payment methods', e);
-  }
-}
-
-async function saveWebsitePaymentMethods() {
+export async function saveWebsitePaymentMethods() {
   if (isAuthor()) return;
   try {
     await window._fbSaveSettings('websitePaymentMethods', WEBSITE_PAYMENT_METHODS);
@@ -214,7 +166,7 @@ async function saveWebsitePaymentMethods() {
   }
 }
 
-function getAcceptedPaymentMethodsForBook(bookId) {
+export function getAcceptedPaymentMethodsForBook(bookId) {
   const book = BOOKS[bookId];
   if (!book) return WEBSITE_PAYMENT_METHODS;
   if (book.useGlobalMethods ?? true) {
@@ -223,7 +175,7 @@ function getAcceptedPaymentMethodsForBook(bookId) {
   return book.acceptedMethods || ['stripe', 'paypal', 'interac', 'cash_card'];
 }
 
-function renderPaymentConfig() {
+export function renderPaymentConfig() {
   // Global Website list
   const globalList = $('pm-global-list');
   if (globalList) {
@@ -256,17 +208,17 @@ function renderPaymentConfig() {
   renderBookPaymentConfig();
 }
 
-function updateGlobalPaymentMethod(id, checked) {
+export function updateGlobalPaymentMethod(id, checked) {
   if (checked) {
     if (!WEBSITE_PAYMENT_METHODS.includes(id)) WEBSITE_PAYMENT_METHODS.push(id);
   } else {
-    WEBSITE_PAYMENT_METHODS = WEBSITE_PAYMENT_METHODS.filter(m => m !== id);
+    setWebsitePaymentMethods(WEBSITE_PAYMENT_METHODS.filter(m => m !== id));
   }
   // Sync the UI if any books are using global settings
   renderBookPaymentConfig();
 }
 
-function renderBookPaymentConfig() {
+export function renderBookPaymentConfig() {
   const bookId = $('pm-book-select')?.value;
   if (!bookId) return;
   pmSelectedBookId = bookId;
@@ -300,7 +252,7 @@ function renderBookPaymentConfig() {
   }
 }
 
-function toggleBookUseGlobal() {
+export function toggleBookUseGlobal() {
   const bookId = pmSelectedBookId;
   if (!bookId || !BOOKS[bookId]) return;
   const useGlobal = $('pm-book-use-global').checked;
@@ -308,7 +260,7 @@ function toggleBookUseGlobal() {
   renderBookPaymentConfig();
 }
 
-async function savePaymentConfig() {
+export async function savePaymentConfig() {
   if (isAuthor()) return;
 
   const bookId = pmSelectedBookId;
@@ -331,7 +283,7 @@ async function savePaymentConfig() {
   globalCheckboxes.forEach(cb => {
     if (cb.checked) globalSelected.push(cb.value);
   });
-  WEBSITE_PAYMENT_METHODS = globalSelected;
+  setWebsitePaymentMethods(globalSelected);
 
   await saveWebsitePaymentMethods();
   await saveCatalogWithDeletions();
@@ -339,25 +291,3 @@ async function savePaymentConfig() {
   showToast('✓ Payment methods saved successfully');
   renderPaymentConfig();
 }
-
-export {
-  _renderPaymentLinkFields,
-  _renderProductionCostFields,
-  acceptedBookPaymentLink,
-  confirmBreakEvenTierMoves,
-  confirmProductionCostsCleared,
-  getAcceptedPaymentMethodsForBook,
-  getEffectiveBookPaymentLink,
-  loadPaymentLinks,
-  loadProductionCosts,
-  loadWebsitePaymentMethods,
-  persistProductionCosts,
-  renderBookPaymentConfig,
-  renderPaymentConfig,
-  savePaymentConfig,
-  savePaymentLinks,
-  saveProductionCosts,
-  saveWebsitePaymentMethods,
-  toggleBookUseGlobal,
-  updateGlobalPaymentMethod,
-};

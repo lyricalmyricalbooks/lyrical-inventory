@@ -32,7 +32,7 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 // ─── Watching for labels bought somewhere else ────────────────────────────
 //
@@ -345,7 +345,7 @@ function writeTrackingBackToOrders(expenses = []) {
     if (touched) saveState(bookId);
   });
 
-  if (stamped) renderHist();
+  if (stamped) screens.renderHist();
   return stamped;
 }
 
@@ -382,7 +382,7 @@ async function applyBigCartelTracking(orders = [], included = []) {
     touchedBooks.add(bookId);
   });
   touchedBooks.forEach(bookId => saveState(bookId));
-  if (changes.length) renderHist();
+  if (changes.length) screens.renderHist();
 
   // Re-check postage already filed against the new numbers: a label that sat
   // in "needs review" because the name didn't match now has an exact key.

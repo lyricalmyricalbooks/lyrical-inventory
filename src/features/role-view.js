@@ -2,14 +2,13 @@
 import { renderAll, switchTab } from '../core/navigation.js';
 import { authorIsSignedIn, inAuthorPreview, isAuthor, isPublisherSession, toggleAuthorPreview } from '../core/session.js';
 import { BOOKS, activeBook, getBook } from '../core/store.js';
-import { refreshAppSwitch } from './app-switch.js';
 import { refreshUpdateBadge, renderUpdatedStamps } from './app-update.js';
-import { renderInvoices } from './invoices.js';
 import { drawNeedsYou } from './todo-screens.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
 import { escapeHtml } from '../lib/html.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 export function updateRoleToggleButton() {
   const btn = $('role-toggle-btn');
@@ -84,7 +83,7 @@ export function syncRoleUI() {
   const pwApp = document.getElementById('pw-app');
   if (pwApp) pwApp.classList.toggle('pub-shell', !authorNow && isPublisherSession());
   // The Website · Inventory switcher follows the same rule (publisher, own view).
-  try { refreshAppSwitch(); } catch (e) { console.warn('[app switch] refresh failed', e); }
+  try { screens.refreshAppSwitch(); } catch (e) { console.warn('[app switch] refresh failed', e); }
   updateSubheader();
   placeKpiStrip();
   bindKpiResize();
@@ -129,7 +128,7 @@ export function syncRoleUI() {
   if (!authorNow && $('tab-myqr')?.classList.contains('active')) switchTab('dashboard');
 
   // Invoices section: publisher-only inside the Consignment tab
-  renderInvoices();
+  screens.renderInvoices();
 
   // Update badge visibility when changing views (publisher view vs author preview)
   refreshUpdateBadge();

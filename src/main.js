@@ -72,6 +72,7 @@ import { switchBook, switchTab } from './app/pages.js';
 import { startPageNames } from './app/page-names.js';
 import { startPopUps } from './app/pop-ups.js';
 import { renderAll, renderCurrent, scheduleRender, startRepaint } from './app/repaint.js';
+import { startScreens } from './app/screens.js';
 import { initStartup, startSignIn } from './app/sign-in.js';
 
 // Tells the boot watchdog in index.html that the bundle and every import it needs loaded, so it stands down instead of
@@ -82,6 +83,7 @@ installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGet
 
 // ── How the pieces reach each other
 startNavigation({ switchTab, switchBook, renderAll, renderCurrent, scheduleRender, updateAllOverview, updateHeader });
+startScreens();
 startActions();
 startLoadBooks();
 startRepaint();

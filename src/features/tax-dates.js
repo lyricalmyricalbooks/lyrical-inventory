@@ -1,7 +1,6 @@
 // Tax reminders: the dates that apply to this shop, on Today, in To-do and on
 // Tax Centre › Year end › Overview. Loaded once the books have arrived, so the
 // To-do list asks it for what is due. The rules are in src/lib/tax-dates.js.
-import { refreshAttentionSurfaces } from './todo-screens.js';
 import { authorSlips } from './author-slips.js';
 import { stockWorthAt } from './stock-count.js';
 import { taxDates, taxReminders, taxYear } from '../lib/tax-dates.js';
@@ -9,6 +8,7 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let kept = null;
 
@@ -35,7 +35,7 @@ function noteTaxDone(id, day) {
   if (day) next[id] = day; else delete next[id];
   TAX_CENTER.taxDone = next;
   kept = null;
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
   renderTodayTax();
 }
 

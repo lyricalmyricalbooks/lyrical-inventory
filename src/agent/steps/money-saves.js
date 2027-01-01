@@ -2,12 +2,11 @@
 import { BOOKS, states } from '../../core/store.js';
 import { mintArtistTransferPayLink, transferPayUrl } from '../../features/author-links.js';
 import { markArtistTransferReceived, settleArtistTransferKeepAll, settleArtistTransferKeepShare } from '../../features/author-settling.js';
-import { _isCustomerSuppressed, sendSingleEmailViaBackend } from '../../features/customers.js';
+import { _isCustomerSuppressed } from '../../features/customers.js';
 import { bookRows } from '../../features/fair-setup.js';
 import { holdInvoiceReminders } from '../../features/payment-reminders.js';
 import { createStripePaymentLinkForAmount, createStripePaymentLinkForBook } from '../../features/stripe-links.js';
-import { getReconStripeKey } from '../../features/stripe-payments.js';
-import { getInvoiceSettings, renewInvoiceStripeLink } from '../../features/invoices.js';
+import { renewInvoiceStripeLink } from '../../features/invoices.js';
 import { _posSlugId, keepPosBook, removePosBook } from '../../features/pos-books.js';
 import { _getPosDefaultCurrency, posConfigureRates } from '../../features/pos.js';
 import { hasBackend } from '../../lib/cloud-api.js';
@@ -21,7 +20,10 @@ import { posExtraBooks, saveCatalogWithDeletions } from '../../core/catalogue.js
 import { sheetsUrl } from '../../core/sheet-address.js';
 import { keepArtistPaymentLink } from '../../features/author-owed.js';
 import { findKeptAllPayout, recordKeptAllAsReceived } from '../../features/kept-all.js';
-import { syncCatalog } from '../../features/catalogue-refresh.js';
+import { syncCatalog } from '../../core/catalogue-refresh.js';
+import { getReconStripeKey } from '../../core/stripe-memory.js';
+import { getInvoiceSettings } from '../../core/invoice-records.js';
+import { sendSingleEmailViaBackend } from '../../features/send-email.js';
 
 const isKey = (k) => /^(rk|sk)_/.test(String(k || '').trim());
 const facts = () => ({

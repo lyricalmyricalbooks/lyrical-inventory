@@ -6,7 +6,7 @@ import { cpText } from './postage-sweeps.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders, renderShippingReconciliationWorklist } from './shipping-orders.js';
 import { renderTaxCenter } from './taxcentre-door.js';
-import { commitRecoveredWebsiteOrder, orders, renderOrders } from './website-orders.js';
+import { commitRecoveredWebsiteOrder, renderOrders } from './website-orders.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { escapeHtml } from '../lib/html.js';
 import { buildRecoveredOrderEntry, recoveredOrderPrefill, validateRecoveredOrder } from '../lib/manual-website-order.js';
@@ -21,7 +21,8 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { orders } from '../core/scanned-orders.js';
+import { screens } from '../core/screens.js';
 
 function knownImportedPostageRefs() {
   return new Set([
@@ -235,7 +236,7 @@ async function recordRecoveredOrder(expense, form) {
   }
   renderShippingReconciliationWorklist();
   renderOrders();
-  renderHist();
+  screens.renderHist();
   renderTaxCenter();
   return linked;
 }
@@ -299,7 +300,7 @@ async function saveRecoverWebsiteOrder() {
     closeM('recover-website-order');
     renderShippingReconciliationWorklist();
     renderOrders();
-    renderHist();
+    screens.renderHist();
     showToast(`${entry.num} was added, but linking the postage failed. Try Link postage again.`, 'warn');
     return;
   }
@@ -309,7 +310,7 @@ async function saveRecoverWebsiteOrder() {
   _recoverOrderRef = '';
   renderShippingReconciliationWorklist();
   renderOrders();
-  renderHist();
+  screens.renderHist();
   renderTaxCenter();
   showToast(`✓ ${entry.num} added and postage linked`);
 }
@@ -388,7 +389,7 @@ async function linkPostageToOrder(ref, orderNumber) {
   }
   renderShippingReconciliationWorklist();
   renderOrders();
-  renderHist();
+  screens.renderHist();
   renderTaxCenter();
   showToast(`Postage linked to ${number}`);
   return true;

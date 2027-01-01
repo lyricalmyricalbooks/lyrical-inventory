@@ -2,7 +2,6 @@
 // to check it, and the line on the To-do list. What goes in it is worked out by
 // lib/shop-topup.js. Loaded once the books are in. The count only changes when
 // the owner presses Send books; postage is a step of its own afterwards.
-import { refreshAttentionSurfaces } from './todo-screens.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { registerActions } from '../lib/actions.js';
 import { fmtD } from '../lib/dates.js';
@@ -12,14 +11,12 @@ import { closeM, openM } from '../lib/modal.js';
 import { moreIconHtml } from '../lib/more-icons.js';
 import { printPage } from '../lib/print-look.js';
 import { boxCopies, boxLine, paceWords, planBoxes } from '../lib/shop-topup.js';
-import { renderLedger } from './bookshop-ledger.js';
-import { renderStores } from './bookshops.js';
 import { shipToStore } from './consignment-moves.js';
-import { updateDash } from './dashboard.js';
 import { today } from '../lib/calendar-day.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 const $ = id => document.getElementById(id);
 let kept = null, started = false;
@@ -136,7 +133,7 @@ function notThisTime() {
 
 function refresh() {
   kept = null;
-  for (const draw of [renderStores, renderLedger, updateDash, refreshAttentionSurfaces]) {
+  for (const draw of [screens.renderStores, screens.renderLedger, screens.updateDash, screens.refreshAttentionSurfaces]) {
     try { draw(); } catch (error) { console.warn('[shop-box]', error); }
   }
 }
@@ -165,7 +162,7 @@ function startShopBoxes() {
     'box.open': el => openBox(el.dataset.shop), 'box.count': count, 'box.send': sendBox, 'box.not': notThisTime, 'box.print': printBox,
   });
   started = true;
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
   markBoxes();
 }
 

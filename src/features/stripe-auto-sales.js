@@ -2,11 +2,9 @@
 // switch that turns it off, and the card-reader payments still to match. Used
 // by the background check (stripe-watch.js) and by Sync on the Payments page.
 import { BOOKS, states } from '../core/store.js';
-import { updateDash } from './dashboard.js';
-import { reconcileSync } from './payments-list.js';
 import {
   _reconApplyPaymentToBook, _reconApplySaleToBook, _reconLikelyAlreadyLogged, _reconRecordedChargeIds, classifyStripePayment,
-  getReconMemory, getReconStripeKey, resolveStripeRate, saveReconMemory,
+  resolveStripeRate,
 } from './stripe-payments.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
@@ -22,7 +20,8 @@ import { SYNC_TONES } from '../lib/sync-status.js';
 import { switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { getReconMemory, getReconStripeKey, saveReconMemory } from '../core/stripe-memory.js';
+import { screens } from '../core/screens.js';
 
 /**
  * Reflect the saved preference (and whatever the browser's permission actually
@@ -233,8 +232,8 @@ async function recordReadyStripeSales(payments, { budgetMs = RECON_AUTO_BUDGET_M
     const at = Date.now();
     recorded.forEach(r => { mem.recorded[r.chargeId] = { bookId: r.bookId, num: r.num, at }; });
     saveReconMemory(mem);
-    renderHist();
-    updateDash();
+    screens.renderHist();
+    screens.updateDash();
     if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   }
   return recorded;
@@ -353,7 +352,7 @@ function openStripeWorklistFromAlert(event) {
   if (event) event.stopPropagation();
   dismissAppAlert('stripe-card-sales');
   switchTab('reconcile');
-  if (getReconStripeKey()) reconcileSync();
+  if (getReconStripeKey()) screens.reconcileSync();
 }
 
 function renderStripeSaleAutoToggle() {
