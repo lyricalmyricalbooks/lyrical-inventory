@@ -51,11 +51,19 @@ export function _filterAlreadyImportedDrafts(drafts) {
   // A receipt kept as a subscription charge's proof sits on that charge under
   // receiptRef, since the charge's own ref says where the charge came from.
   const importedRefs = new Set(expenses.flatMap(e => [e.ref, e.receiptRef]).filter(Boolean));
-  const importedMsgIds = new Set(expenses.map(e => e.emailMsgId).filter(Boolean));
+  // One email can hold several receipts, each with a ref of its own. A cost filed
+  // from one of them says nothing about the others, so only a cost that doesn't
+  // say which receipt it was speaks for the whole email.
+  const oneOfSeveral = (ref, msgId) => String(ref || '').startsWith(`receipt-email:${msgId}:`);
+  const fromEmail = expenses.filter(e => e.emailMsgId);
+  const filedMsgIds = new Set(fromEmail.map(e => e.emailMsgId));
+  const wholeMsgIds = new Set(fromEmail
+    .filter(e => !oneOfSeveral(e.ref, e.emailMsgId) && !oneOfSeveral(e.receiptRef, e.emailMsgId))
+    .map(e => e.emailMsgId));
   return drafts.filter(d => {
     if (d.ref && importedRefs.has(d.ref)) return false;
-    if (d.msgId && importedMsgIds.has(d.msgId)) return false;
-    return true;
+    if (!d.msgId) return true;
+    return !wholeMsgIds.has(d.msgId) && (!filedMsgIds.has(d.msgId) || oneOfSeveral(d.ref, d.msgId));
   });
 }
 

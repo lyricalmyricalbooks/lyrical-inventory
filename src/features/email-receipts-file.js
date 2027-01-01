@@ -604,7 +604,7 @@ function addReceiptCost({ baseCur, datedRates, rateKeyOf, run, dupIndex, item, c
   // this brand-new expense is still recognized as a duplicate.
   if (!newExpense.amountUnknown) {
     const key = _duplicateExpenseKey(newExpense.date, newExpense.amount, newExpense.currency);
-    if (!dupIndex.has(key)) dupIndex.set(key, newExpense);
+    if (dupIndex.has(key)) dupIndex.get(key).push(newExpense); else dupIndex.set(key, [newExpense]);
   }
   run.imported++;
   if (item.amountUnknown) run.importedNeedsAmount++;

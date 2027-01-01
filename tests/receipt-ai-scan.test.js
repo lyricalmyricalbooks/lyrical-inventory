@@ -64,7 +64,7 @@ function scanHarness({ reply, prepare, apiKey = 'k-test', businessExpenses = [],
         '_friendlyScanError', '_receiptScanHome', '_receiptHabitIndex', '_scanLedgerDuplicate',
         'RECEIPT_SCAN_FIELD_IDS', 'RECEIPT_SCAN_FIELD_WORDS', '_markReceiptScanField', '_unmarkReceiptScanField',
         'clearReceiptScanReview', '_paintReceiptScanPill', '_scanReadCheckItem',
-        '_applyReceiptScanFix', '_renderReceiptScanReview', '_duplicateExpenseKey', '_findDuplicateExpense'
+        '_applyReceiptScanFix', '_renderReceiptScanReview', '_duplicateExpenseKey', '_isAnotherReceipt', '_findDuplicateExpense'
       ],
       deps: {
         claudeOn, anyAiReady,
