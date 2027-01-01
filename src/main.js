@@ -1,5 +1,7 @@
 // Must stay the first import: isolates the Test Profile before anything else runs.
 import { TEST_PROFILE_ACTIVE } from './test-profile-boot.js';
+// Next, so a fault while the rest of the app loads is caught too.
+import { describeAppInErrors, reportClientError } from './lib/client-errors.js';
 // The app's one look, shared with the website's admin (src/styles/CLAUDE.md).
 import './styles/index.css';
 import { attentionInput, noteBooksReady, visibleAttentionResult } from './features/attention.js';
@@ -22,11 +24,16 @@ initPhoneLayouts(document.body);
 initFolioIcons(document.body);
 import './firebase.js';
 import { applyReceiptAddition, isReceiptAddition, receiptAdditionApplied } from './lib/expense-receipts.js';
-import { TEST_PROFILE_FLAG, SAMPLE_BOOK_ID, clearTestStorage, isSampleDataSeeded, markSampleDataSeeded } from './lib/test-profile.js';
 import { installGasAuth } from './lib/gas-auth.js';
 installGasAuth(() => (typeof window._fbGetIdToken === 'function' ? window._fbGetIdToken() : ''));
-import { registerSW } from 'virtual:pwa-register';
-import { startUpdateChecks } from './lib/update-check.js';
+import { checkAppUpdate, refreshUpdateBadge, renderUpdatedStamps, startAppUpdates } from './features/app-update.js';
+import { openHelpPage, startHelpPage } from './features/help-page.js';
+import { prepareTestProfile, startPracticeBooks, updateProfileTabs } from './features/practice-books.js';
+import { setThemePreference, startTheme } from './features/theme-controls.js';
+import { renderWebAnalytics, startWebAnalytics } from './features/web-analytics.js';
+import { updateModalAccentPreview, watchAccentPickers } from './lib/accent-preview.js';
+import { $, setFigure as animateCountValue } from './lib/dom.js';
+import { guardScreen } from './lib/guarded-screen.js';
 import { startDeviceSpaceWatch } from './lib/device-space.js';
 import { restoredSale } from './lib/restored-sale.js';
 import { tierEffectiveCap } from './lib/earnings.js';
@@ -108,24 +115,9 @@ import {
   roundCents,
   putCurrencyFirst,
 } from './lib/money.js';
-import {
-  getPaperSafeText,
-  getAccentFillPair,
-  hexToRgba,
-} from './lib/color.js';
 import { sumMoney } from './lib/cents.js';
 import { noteAiOff } from './lib/ai-switch.js';
 import { localDay, sheetDay } from './lib/calendar-day.js';
-import {
-  THEME_LABELS,
-  THEME_PREFERENCES,
-  applyThemeToDocument,
-  nextThemePreference,
-  normalizeThemePreference,
-  oppositeThemePreference,
-  readThemePreference,
-  writeThemePreference,
-} from './lib/theme.js';
 import { initStickyOffset } from './lib/sticky-header.js';
 import { openSyncClashes, refreshSyncConflictUi, reportMergeOutcome, startSyncReview } from './features/sync-review.js';
 import { renderFairSyncPill, setSyncState, startSyncStatus } from './features/sync-status.js';
@@ -286,13 +278,16 @@ import {
 import { bookInSyncWithCloud, saveState, sendWaitingChanges } from './core/book-saves.js';
 import { cloudReady, lastSavedHashes, lastSaveTimes, liveBaseFor, noteCloudReady, noteScreenBase } from './core/cloud-copy.js';
 import { recomputeAfters } from './core/recompute.js';
+import {
+  authorIsSignedIn, inAuthorPreview, isAuthor, isPublisherSession, loadAuthorViewOverrides, lockedBook, startAuthorSession,
+  startPublisherSession, toggleAuthorPreview,
+} from './core/session.js';
 import { parkSyncItemsForMissingBooks, syncQueue } from './core/waiting-changes.js';
 import { lazyFeature } from './lib/lazy-feature.js';
 import { allowOnPage, callList, calls, exposeToPage, on, onActionFailure, pageOpenedBy, pressPasses, registerActions } from './lib/actions.js';
 import { OPEN_CALL_EXPORTS } from './lib/opencall-handlers.js';
 import { parseMarkdownToHtml } from './lib/markdown.js';
 import { readableSubmissions } from './lib/submissions.js';
-import { makeScreenGuard, SCREEN_FAILED_MSG } from './lib/screen-guard.js';
 import { storageGet, storageSet, storageRead, storageRemove } from './lib/safe-storage.js';
 
 // Open Call is a publisher-only screen and a sixth of the app's code, so it is
@@ -794,13 +789,12 @@ import {
 import { IN_PERSON_CHANNELS } from './lib/channel-mix.js';
 import { mapImportRow, planImportRefunds } from './lib/import-columns.js';
 import { csvToObjects } from './lib/csv.js';
-import { plainChanges, kindLabel, parseBuildDate, relativeWhen, dayHeading } from './lib/whats-new.js';
 import { fixControlHtml } from './lib/todo-html.js';
 import { deriveOnHand, buildOrderTimeline, inventoryBreakdown, recalculateBookStatsFromHistory, orderStockPreview, orderStockPreviewCopy, deriveStockBreakdown, transferAuthorStock, isVoidStale } from './lib/inventory.js';
 import { reconcileConsignmentMirrors, ledgerSaleIndexForHistMirror } from './lib/consignment.js';
 import { filterHistoryRows, historySearchIsActive, describeHistorySearch } from './lib/order-history-search.js';
-import { resolveCountryCode } from './lib/countries.js';
-import { PUBLISHER_ONLY_TABS, AUTHOR_ONLY_TABS, helpTabOpenFor, helpQueryWords, helpMatches } from './lib/help-guide.js';
+import { normalizeCountryCode } from './lib/countries.js';
+import { PUBLISHER_ONLY_TABS, AUTHOR_ONLY_TABS } from './lib/help-guide.js';
 import { isTestBook } from './lib/test-book.js';
 
 
@@ -808,222 +802,8 @@ import { isTestBook } from './lib/test-book.js';
 // needs loaded, so it stands down instead of reporting a failed start.
 window.__lmAppLoaded = true;
 
-// ─────────────────────────────────────────────
-// CLIENT ERROR REPORTING
-// ─────────────────────────────────────────────
-// Installed first thing, before any app code runs, so errors thrown during
-// start-up are caught too.
-//
-// Until now nothing observed failures in the field. An exception inside an
-// async handler becomes a rejected promise and disappears — no console anyone
-// reads, no toast, no report. That is how a "Relink" button calling a
-// non-existent promptDialog stayed broken: it rendered fine and did nothing.
-// On a POS and ledger app the first sign of a fault should not be a customer
-// mentioning it.
-//
-// Deliberately silent to the user. Toasting every scripting error would be
-// worse than the disease; these go to a publisher-only Firestore collection to
-// be read after the fact.
-const ERR_MAX_PER_SESSION = 25;
-const _errSeen = new Set();
-let _errCount = 0;
-let _errPending = [];   // buffered until Firebase is ready (start-up errors)
-let _errFlushing = false;
-
-function _errSignature(entry) {
-  return [entry.kind, entry.message, entry.source, entry.line].join('|');
-}
-
-function _flushClientErrors() {
-  if (_errFlushing || !_errPending.length) return;
-  if (typeof window._fbLogClientError !== 'function') return;
-  _errFlushing = true;
-  const batch = _errPending;
-  _errPending = [];
-  Promise.allSettled(batch.map(e => window._fbLogClientError(e)))
-    .catch(() => { })
-    .finally(() => {
-      _errFlushing = false;
-      // Anything that arrived mid-flight goes out on the next tick.
-      if (_errPending.length) setTimeout(_flushClientErrors, 0);
-    });
-}
-
-// Each context field is gathered behind its own guard. This function runs
-// before most of the module has evaluated, so reading a `let` declared further
-// down (IS_AUTHOR_MODE, activeBook) throws a temporal-dead-zone ReferenceError
-// during start-up — and a start-up error is precisely the one worth keeping.
-// Degrade the field, never the report.
-function _errField(read, fallback) {
-  try { const v = read(); return v == null ? fallback : v; } catch (_) { return fallback; }
-}
-
-// Nothing in here may throw: an error reporter that raises its own error would
-// recurse through the very listeners that called it.
-export function reportClientError(kind, message, extra = {}) {
-  try {
-    if (_errCount >= ERR_MAX_PER_SESSION) return;
-    const entry = {
-      kind,
-      message: String(message ?? 'unknown').slice(0, 500),
-      stack: String(extra.stack || '').slice(0, 2000),
-      source: String(extra.source || '').slice(0, 300),
-      line: Number(extra.line) || 0,
-      // Context that makes a report actionable without carrying book data,
-      // customer details or anything else private into the log.
-      tab: _errField(() => (document.querySelector('.tab-panel.active') || {}).id, ''),
-      role: _errField(() => (window.IS_PUBLISHER ? 'publisher' : (IS_AUTHOR_MODE ? 'author' : 'anon')), 'unknown'),
-      book: _errField(() => (typeof activeBook === 'string' ? activeBook : ''), ''),
-      online: _errField(() => !!navigator.onLine, false),
-      build: _errField(() => (typeof __GIT_COMMIT_DATE__ === 'string' ? __GIT_COMMIT_DATE__ : ''), ''),
-      ua: _errField(() => String(navigator.userAgent || '').slice(0, 300), ''),
-      ts: Date.now(),
-    };
-
-    // One report per distinct fault per session — a failure inside a render
-    // loop would otherwise write thousands of identical rows.
-    const sig = _errSignature(entry);
-    if (_errSeen.has(sig)) return;
-    _errSeen.add(sig);
-    _errCount++;
-
-    if (_errPending.length < 50) _errPending.push(entry);
-    _flushClientErrors();
-  } catch (_) {
-    // Reporting is best-effort by definition.
-  }
-}
-
-window.addEventListener('error', (e) => {
-  reportClientError('error', e && e.message, {
-    stack: e && e.error && e.error.stack,
-    source: e && e.filename,
-    line: e && e.lineno,
-  });
-});
-
-// The important one. `await somethingUndefined()` inside a click handler lands
-// here and nowhere else.
-window.addEventListener('unhandledrejection', (e) => {
-  const r = e && e.reason;
-  reportClientError('unhandledrejection', (r && r.message) || r, { stack: r && r.stack });
-});
-
-// Start-up errors are buffered until Firebase can accept them.
-document.addEventListener('firebase-ready', _flushClientErrors);
-window.addEventListener('online', _flushClientErrors);
-
-let updateSWFunc = null;
-// When "Later" was last pressed on the new-version prompt, and how long until
-// the same waiting version is offered again.
-let _updateDismissedAt = 0;
-const UPDATE_REOFFER_MS = 6 * 60 * 60 * 1000;
-
-// Runs one screen-drawing step so that, if it throws, the user hears about it
-// once and the steps after it still run (see lib/screen-guard.js).
-export const guardScreen = makeScreenGuard({
-  report: (label, err) => {
-    console.error(`[screen] ${label} failed`, err);
-    reportClientError('render', `${label}: ${(err && err.message) || err}`, { stack: err && err.stack });
-  },
-  notify: () => showToast(SCREEN_FAILED_MSG, 'warn', 7000),
-});
-
-function revealUpdatingScreen() {
-  const upScreen = document.getElementById('updating-screen');
-  if (!upScreen) return;
-  upScreen.setAttribute('aria-hidden', 'false');
-  upScreen.classList.add('is-visible');
-}
-
-function hideUpdatePrompt() {
-  const pwaPrompt = document.getElementById('pwa-update-prompt');
-  if (!pwaPrompt) return;
-  pwaPrompt.classList.remove('is-visible');
-}
-
-function bindUpdatePromptInteractions() {
-  const pwaPrompt = document.getElementById('pwa-update-prompt');
-  if (!pwaPrompt || pwaPrompt.dataset.bound === 'true') return;
-  pwaPrompt.dataset.bound = 'true';
-  pwaPrompt.addEventListener('click', (event) => {
-    if (event.target.closest('button')) return;
-    window.triggerPwaUpdate();
-  });
-  pwaPrompt.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    if (event.target.closest('button')) return;
-    event.preventDefault();
-    window.triggerPwaUpdate();
-  });
-}
-
-// How long the "Updating…" screen may wait for the new version to take over
-// before the page reloads anyway. updateSW(true) only reloads when the waiting
-// worker announces it is in control; if that never comes (another tab already
-// activated it, the browser paused the worker, the waiting worker went
-// redundant) the screen used to stay up forever.
-const UPDATE_RELOAD_FAILSAFE_MS = 3000;
-
-export function applyPwaUpdate(updateSW, { reload = () => window.location.reload(), failsafeMs = UPDATE_RELOAD_FAILSAFE_MS } = {}) {
-  hideUpdatePrompt();
-  revealUpdatingScreen();
-  let done = false;
-  const reloadOnce = () => {
-    if (done) return;
-    done = true;
-    reload();
-  };
-  // Reload the moment the new worker takes control, not after a fixed delay.
-  navigator.serviceWorker?.addEventListener?.('controllerchange', reloadOnce, { once: true });
-  setTimeout(reloadOnce, failsafeMs);
-  try {
-    Promise.resolve(updateSW(true)).catch(reloadOnce);
-  } catch (_) {
-    reloadOnce();
-  }
-}
-
-const _updateSW = registerSW({
-  onNeedRefresh() {
-    updateSWFunc = () => applyPwaUpdate(_updateSW);
-
-    const pwaPrompt = document.getElementById('pwa-update-prompt');
-    if (pwaPrompt) {
-      bindUpdatePromptInteractions();
-      pwaPrompt.classList.add('is-visible');
-    }
-  },
-  onOfflineReady() {
-    showToast('✓ App is ready to work offline', 'ok');
-  },
-  // An app left open for days still hears about new versions: look hourly and
-  // when it comes back to the screen (lib/update-check.js). Never reloads.
-  onRegisteredSW(_url, registration) {
-    startUpdateChecks(registration, {
-      // A new version set aside with "Later" is offered again after a while,
-      // so a device doesn't stay on the old one for good.
-      onStillWaiting(now) {
-        const prompt = document.getElementById('pwa-update-prompt');
-        if (!prompt || !updateSWFunc || prompt.classList.contains('is-visible')) return;
-        if (now - _updateDismissedAt < UPDATE_REOFFER_MS) return;
-        prompt.classList.add('is-visible');
-      },
-    });
-  },
-});
-
-window.triggerPwaUpdate = function () {
-  if (typeof updateSWFunc === 'function') {
-    updateSWFunc();
-  }
-};
-
-window.dismissPwaUpdate = function (event) {
-  if (event) event.stopPropagation();
-  _updateDismissedAt = Date.now();
-  hideUpdatePrompt();
-};
+describeAppInErrors({ role: () => (authorIsSignedIn() ? 'author' : 'anon'), book: () => activeBook });
+startAppUpdates();
 
 // Twice a day: is this device running out of room for the app? (lib/device-space.js)
 startDeviceSpaceWatch();
@@ -1235,49 +1015,11 @@ export async function syncCatalog() {
 //  Decided at sign-in from the account's email: the publisher sees every
 //  book; an author whose email is on a book is locked to that book.
 // ═══════════════════════════════════════════════════════
-let IS_AUTHOR_MODE = false;
-let ACTIVE_BOOK_FORCED = null;
-let AUTHOR_VIEW_BY_BOOK = {};
-
-function loadAuthorViewOverrides() {
-  try {
-    AUTHOR_VIEW_BY_BOOK = JSON.parse(sessionStorage.getItem('lm-author-view-overrides') || '{}') || {};
-  } catch (e) {
-    AUTHOR_VIEW_BY_BOOK = {};
-  }
-}
-
-function saveAuthorViewOverrides() {
-  sessionStorage.setItem('lm-author-view-overrides', JSON.stringify(AUTHOR_VIEW_BY_BOOK));
-}
-
-export function isPublisherSession() {
-  // Source of truth is the runtime flag set after Google sign-in (showApp).
-  // The legacy 'lm-unlocked' sessionStorage key is never written, so relying on
-  // it here hid the "Author view" preview toggle from every signed-in publisher.
-  return !!window.IS_PUBLISHER;
-}
-
-// Runtime role check — works for both URL-based AND password-based author login
-export function isAuthor() {
-  if (IS_AUTHOR_MODE) return true;
-  const s = sessionStorage.getItem('lm-unlocked') || '';
-  if (s.startsWith('author:')) return true;
-  return !!(isPublisherSession() && activeBook && activeBook !== 'all' && AUTHOR_VIEW_BY_BOOK[activeBook]);
-}
+// core/session.js.
 
 // ── UTILITIES
-export const $ = id => document.getElementById(id);
-
-// Set a KPI value. Previously this ran a count-up tween, but on startup the
-// header refreshes several times (initial render + sync), so the tween kept
-// restarting from 0 and the numbers spun erratically. Just show the final
-// value — it appears naturally and stays stable.
-export function animateCountValue(id, target, _duration, _formatFunc) {
-  const obj = $(id);
-  if (!obj) return;
-  obj.textContent = target;
-}
+// Still re-exported for the screens that take them from main.js; new code imports them from where they live.
+export { $, isAuthor, isPublisherSession, normalizeCountryCode, reportClientError, animateCountValue, setThemePreference, updateModalAccentPreview };
 
 // Micro-animations for view state changes
 // Restarts the entrance animation on the cards now on screen. It used to set
@@ -1339,136 +1081,16 @@ if (sheetsUrl) {
 // Expose so modules loaded before main.js completes (firebase.js) can call back.
 window.showToast = showToast;
 
-// ── APPEARANCE (light / dark) ─────────────────────────────────────────────
-// Preference logic lives in src/lib/theme.js; this is the wiring: render the
-// segmented control wherever it appears, keep it in sync, and re-resolve when
-// the OS flips while the app is open.
-let themePreference = readThemePreference();
-// The theme actually RENDERED. Distinct from themePreference: under 'system'
-// it is whatever the OS says, and the header toggle has to flip relative to
-// what's on screen, not relative to the stored preference.
-let resolvedTheme = 'light';
-
-const THEME_OPTION_ICONS = { system: moreIconHtml('contrast'), light: moreIconHtml('sun'), dark: moreIconHtml('moon') };
-const THEME_SUB_COPY = {
-  system: 'Following your device',
-  light: 'Always light',
-  dark: 'Always dark',
-};
-
-/**
- * (Re)renders every [data-theme-seg] radiogroup on the page. There are two —
- * the header account panel and the publisher sidebar — and both must reflect
- * the same state, so this always paints all of them rather than the one that
- * was clicked.
- */
-function renderThemeControls() {
-  const groups = document.querySelectorAll('[data-theme-seg]');
-  groups.forEach((group) => {
-    const index = THEME_PREFERENCES.indexOf(themePreference);
-    group.style.setProperty('--tseg-index', String(Math.max(0, index)));
-    // Rebuild only on first paint; afterwards just update state, so a click
-    // never destroys the element the user is still interacting with.
-    if (!group.children.length) {
-      group.innerHTML = THEME_PREFERENCES.map((pref) => `
-        <button type="button" class="theme-seg-opt" role="radio"
-                data-theme-opt="${pref}" ${on.click('setThemePreference', pref)}
-                title="${THEME_SUB_COPY[pref]}">
-          <span class="tso-ico" aria-hidden="true">${THEME_OPTION_ICONS[pref]}</span
-          ><span class="tso-txt">${THEME_LABELS[pref]}</span>
-        </button>`).join('');
-    }
-    group.querySelectorAll('[data-theme-opt]').forEach((btn) => {
-      const on = btn.dataset.themeOpt === themePreference;
-      btn.setAttribute('aria-checked', on ? 'true' : 'false');
-      // Roving tabindex: one stop for the whole group, arrows move within it.
-      btn.tabIndex = on ? 0 : -1;
-    });
-  });
-  document.querySelectorAll('#theme-sub-header, #theme-sub-side').forEach((el) => {
-    el.textContent = THEME_SUB_COPY[themePreference];
-  });
-
-  // The phone side menu names the mode it switches TO, which is what someone
-  // reaching for it wants to know.
-  const drawerTheme = document.getElementById('more-sheet-theme');
-  if (drawerTheme) {
-    drawerTheme.textContent = resolvedTheme === 'dark' ? 'Day mode' : 'Night mode';
-    drawerTheme.setAttribute('aria-pressed', resolvedTheme === 'dark' ? 'true' : 'false');
-  }
-}
-
-/**
- * Sets the appearance preference, persists it, and repaints the controls.
- * Exposed on window for the inline handlers above.
- */
-export function setThemePreference(preference, { announce = true } = {}) {
-  const next = normalizeThemePreference(preference);
-  const changed = next !== themePreference;
-  themePreference = next;
-  const resolved = applyThemeToDocument(next);
-  resolvedTheme = resolved;
-  const stored = writeThemePreference(next);
-  renderThemeControls();
-  if (announce && changed) {
-    showToast(stored
-      ? `Appearance: ${THEME_LABELS[next]}`
-      : `Appearance: ${THEME_LABELS[next]} — couldn't save the preference`,
-    stored ? 'ok' : 'warn');
-  }
-  return resolved;
-}
-
-/** Auto → Light → Dark → Auto. Bound to the header control's keyboard path. */
-export function cycleThemePreference() {
-  return setThemePreference(nextThemePreference(themePreference));
-}
-
-/** The header button: flip to the opposite of what is on screen. */
-export function toggleTheme() {
-  return setThemePreference(oppositeThemePreference(resolvedTheme));
-}
-
-/**
- * Boot: apply the stored preference, then keep following the OS for as long as
- * the preference is 'system'. matchMedia fires while the app is open, which is
- * the case that matters — a phone crossing into its scheduled night mode
- * mid-event should not leave the operator on a white screen.
- */
-function initTheme() {
-  resolvedTheme = applyThemeToDocument(themePreference);
-  renderThemeControls();
-  try {
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    media?.addEventListener?.('change', (e) => {
-      if (themePreference !== 'system') return;
-      resolvedTheme = applyThemeToDocument('system', { prefersDark: e.matches });
-      // Repaint so the toggle's icon follows the OS flip too.
-      renderThemeControls();
-    });
-  } catch (_) { /* matchMedia unavailable — the stored preference still applies */ }
-
-  // Arrow-key navigation inside the segmented control, per the radiogroup role.
-  document.addEventListener('keydown', (e) => {
-    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    const opt = e.target?.closest?.('[data-theme-opt]');
-    if (!opt) return;
-    e.preventDefault();
-    const step = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
-    const i = THEME_PREFERENCES.indexOf(themePreference);
-    const next = THEME_PREFERENCES[(i + step + THEME_PREFERENCES.length) % THEME_PREFERENCES.length];
-    setThemePreference(next);
-    opt.closest('[data-theme-seg]')?.querySelector(`[data-theme-opt="${next}"]`)?.focus();
-  });
-}
-
 // main.js is a deferred module, so the document is fully parsed by the time
-// this runs — the controls' host markup exists and needs no DOMContentLoaded.
-initTheme();
+// this runs, and none of these need DOMContentLoaded.
+startTheme();
+startWebAnalytics();
+startHelpPage({ openTab: switchTab });
+startPracticeBooks({ switchBook });
+watchAccentPickers(['nb-accent', 'pb-accent']);
 
 // Publish the app header's height as --sticky-top so the ledger tables marked
-// .sys-sticky-head can pin their column labels just below it. Same reasoning as
-// initTheme() above for running here rather than on DOMContentLoaded.
+// .sys-sticky-head can pin their column labels just below it.
 initStickyOffset();
 
 startSyncStatus({
@@ -2185,8 +1807,7 @@ function updateRoleToggleButton() {
     return;
   }
   btn.style.display = '';
-  const inAuthorPreview = !!AUTHOR_VIEW_BY_BOOK[activeBook];
-  btn.textContent = inAuthorPreview ? 'Publisher view' : 'Author view';
+  btn.textContent = inAuthorPreview(activeBook) ?'Publisher view' : 'Author view';
 }
 
 function updateSubheader() {
@@ -2209,37 +1830,8 @@ function updateSubheader() {
     }
   }
 
-  const isPub = window.IS_PUBLISHER && !isAuthor();
-
-  renderUpdatedStamps(isPub);
+  renderUpdatedStamps();
 }
-
-// "Updated 3 hours ago" rather than a raw build timestamp: the owner wants to
-// know whether the app is fresh, not the second it was built. The exact time
-// stays in the tooltip.
-function renderUpdatedStamps(isPub = window.IS_PUBLISHER && !isAuthor()) {
-  const built = parseBuildDate(typeof __GIT_COMMIT_DATE__ === 'string' ? __GIT_COMMIT_DATE__ : '');
-  const when = built ? relativeWhen(built) : '';
-  const exact = built ? built.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
-
-  const upd = $('tab-updated');
-  if (upd) {
-    // Authors don't need to know when the app was last deployed — only the
-    // publisher sees the stamp (it opens What's new).
-    upd.textContent = when && isPub ? `Updated ${when}` : '';
-    upd.hidden = !isPub;
-    upd.classList.toggle('is-clickable', !!isPub);
-    upd.title = isPub ? `Last updated ${exact} — click to see what changed` : (exact ? `Last updated ${exact}` : '');
-    upd.onclick = isPub ? (e) => showWhatsNew(e) : null;
-  }
-
-  // Publisher app-shell hides the tab bar, so the sidebar carries the card.
-  const whenEl = $('pub-updated-when');
-  if (whenEl) whenEl.textContent = when ? `Updated ${when}` : 'Up to date';
-  const pubUpd = $('pub-updated');
-  if (pubUpd) pubUpd.title = exact ? `Last updated ${exact}` : '';
-}
-setInterval(() => renderUpdatedStamps(), 5 * 60 * 1000);
 
 // The header can't hold the brand, book switcher, action menus AND the KPI
 // stats on one line at laptop widths, so on desktop the stat strip lives on
@@ -2298,10 +1890,10 @@ function syncRoleUI() {
   if (myqrTabBtn) myqrTabBtn.style.display = authorNow ? '' : 'none';
 
   const wm = $('author-watermark');
-  if (wm && isPublisherSession() && activeBook && activeBook !== 'all' && AUTHOR_VIEW_BY_BOOK[activeBook]) {
+  if (wm && isPublisherSession() && activeBook !== 'all' && inAuthorPreview(activeBook)) {
     wm.textContent = `${BOOKS[activeBook].title} · Author view preview`;
     wm.style.display = '';
-  } else if (wm && !IS_AUTHOR_MODE && !(sessionStorage.getItem('lm-unlocked') || '').startsWith('author:')) {
+  } else if (wm && !authorIsSignedIn() &&!(sessionStorage.getItem('lm-unlocked') || '').startsWith('author:')) {
     wm.style.display = 'none';
   }
 
@@ -2326,21 +1918,7 @@ function syncRoleUI() {
   renderInvoices();
 
   // Update badge visibility when changing views (publisher view vs author preview)
-  const badge = $('pub-update-badge');
-  if (badge) {
-    const lastSeen = storageRead('lm-last-seen-version');
-    const currentVersion = typeof __GIT_COMMIT_DATE__ !== 'undefined' ? __GIT_COMMIT_DATE__ : 'Unknown';
-    const hasUnseenUpdate = lastSeen && lastSeen !== currentVersion;
-    const showBadge = hasUnseenUpdate && !authorNow && isPublisherSession();
-    badge.hidden = !showBadge;
-    badge.classList.toggle('is-visible', showBadge);
-  }
-  const stamp = $('pub-updated');
-  if (stamp) {
-    const lastSeen = storageRead('lm-last-seen-version');
-    const currentVersion = typeof __GIT_COMMIT_DATE__ !== 'undefined' ? __GIT_COMMIT_DATE__ : 'Unknown';
-    stamp.classList.toggle('has-unseen-update', Boolean(lastSeen && lastSeen !== currentVersion && !authorNow && isPublisherSession()));
-  }
+  refreshUpdateBadge();
 
   // Update Profile/Test tabs visibility when changing views
   const profileToggle = $('profile-toggle-group');
@@ -2351,313 +1929,16 @@ function syncRoleUI() {
 
 function toggleCurrentBookView() {
   if (!isPublisherSession() || !activeBook || activeBook === 'all') return;
-  AUTHOR_VIEW_BY_BOOK[activeBook] = !AUTHOR_VIEW_BY_BOOK[activeBook];
-  saveAuthorViewOverrides();
+  const previewing = toggleAuthorPreview(activeBook);
   updateRoleToggleButton();
   syncRoleUI();
   renderAll();
   drawNeedsYou();
   showToast(
-    AUTHOR_VIEW_BY_BOOK[activeBook]
+    previewing
       ? `Author view enabled for ${BOOKS[activeBook].title}`
       : `Publisher view restored for ${BOOKS[activeBook].title}`
   );
-}
-
-// ── ACTIVE BOOK / TEST PROFILE TOGGLE TABS CONTROLLER ──
-window.lastActiveBookId = 'all';
-
-function updateProfileTabs(type) {
-  const activeTab = $('profile-tab-active');
-  const testTab = $('profile-tab-test');
-  if (!activeTab || !testTab) return;
-  // Inside the Test Profile every book is a sample book: the tab stays lit.
-  if (TEST_PROFILE_ACTIVE) type = 'test';
-
-  if (type === 'test') {
-    activeTab.classList.remove('active');
-    testTab.classList.add('active', 'test-active');
-  } else {
-    testTab.classList.remove('active', 'test-active');
-    activeTab.classList.add('active');
-  }
-}
-
-function selectProfileTab(type) {
-  if (!isPublisherSession() || isAuthor()) return;
-
-  // The Test Profile is a separate copy of the app (lib/test-profile.js), so
-  // moving between it and the real books is a reload, never a book switch:
-  // real and sample data are never in memory together.
-  if (type === 'test' && !TEST_PROFILE_ACTIVE) { enterTestProfile(); return; }
-  if (type !== 'test' && TEST_PROFILE_ACTIVE) { leaveTestProfile(); return; }
-  if (TEST_PROFILE_ACTIVE) return;
-
-  const testBook = BOOK_LIST.find(isTestBook);
-
-  if (type === 'test') {
-    if (testBook) {
-      if (activeBook !== testBook.id) {
-        window.lastActiveBookId = activeBook;
-      }
-      switchBook(testBook.id);
-      updateProfileTabs('test');
-    } else {
-      showToast('Test profile book not found in catalog', 'warn');
-    }
-  } else {
-    const restoreId = window.lastActiveBookId || 'all';
-    if (testBook && restoreId === testBook.id) {
-      switchBook('all');
-    } else {
-      switchBook(restoreId);
-    }
-    updateProfileTabs('active');
-  }
-}
-window.selectProfileTab = selectProfileTab;
-
-// ── THE TEST PROFILE: enter, leave, reset ──
-// See lib/test-profile.js. Each is a reload, so the page that comes back is
-// wholly one side or the other.
-function enterTestProfile() {
-  try { sessionStorage.setItem(TEST_PROFILE_FLAG, '1'); } catch (_) {
-    showToast('⚠ This browser blocked the Test Profile (private mode?)', 'err');
-    return;
-  }
-  location.reload();
-}
-function leaveTestProfile() {
-  try { sessionStorage.removeItem(TEST_PROFILE_FLAG); } catch (_) { /* reload decides */ }
-  location.reload();
-}
-async function resetTestProfile() {
-  if (!TEST_PROFILE_ACTIVE) return;
-  if (!(await confirmDialog(
-    'Throw away everything done in the Test Profile and start again from the sample books?\n\nYour real books are not affected.',
-    { title: 'Reset sample data', okLabel: 'Reset' }
-  ))) return;
-  clearTestStorage(window.__realLocalStorage || localStorage);
-  location.reload();
-}
-window.enterTestProfile = enterTestProfile;
-window.leaveTestProfile = leaveTestProfile;
-window.resetTestProfile = resetTestProfile;
-
-// First visit to the Test Profile (or the first after a reset): fill the
-// sample book with a realistic history, then open it.
-async function prepareTestProfile() {
-  if (!TEST_PROFILE_ACTIVE) return;
-  showTestProfileBanner();
-  if (BOOKS[SAMPLE_BOOK_ID] && !isSampleDataSeeded(localStorage)) {
-    await applySampleTestData(SAMPLE_BOOK_ID);
-    markSampleDataSeeded(localStorage);
-  }
-  if (BOOKS[SAMPLE_BOOK_ID] && activeBook === 'all') switchBook(SAMPLE_BOOK_ID);
-}
-
-function showTestProfileBanner() {
-  const banner = $('test-profile-banner');
-  if (banner) banner.hidden = false;
-}
-
-// Rich, realistic sample history for one book: two consignment stores, sales
-// on several channels, artist expenses (one owed, one repaid), an artist
-// transfer due and a deliberate stock drift. Only ever run inside the Test
-// Profile, whose saves never leave this device.
-async function applySampleTestData(testBookId) {
-  const book = BOOKS[testBookId];
-  if (!TEST_PROFILE_ACTIVE || !book) return;
-
-  // Build mock state
-  const testState = defaultState(book);
-  testState.stock = 15; // Set starting stock on hand in database (we'll intentionally drift this from derived count of 8)
-
-  // Consignment stores
-  testState.stores = [
-    {
-      id: 101,
-      name: 'Library Store',
-      contact: 'Jane Smith',
-      email: 'library@test.com',
-      phone: '123-456-7890',
-      address: '123 Main St',
-      city: 'London',
-      region: 'Greater London',
-      postal: 'EC1A 1BB',
-      country: 'UK',
-      website: 'librarystore.com',
-      terms: 'Net 30',
-      rate: 40,
-      notes: 'Main consignment partner',
-      sent: 5,
-      sold: 2,
-      returned: 0,
-      outstanding: 3,
-      amountOwed: 20.4
-    },
-    {
-      id: 102,
-      name: 'Bookish Cafe',
-      contact: 'Bob Jones',
-      email: 'cafe@test.com',
-      phone: '789-012-3456',
-      address: '456 High St',
-      city: 'Paris',
-      region: 'Île-de-France',
-      postal: '75001',
-      country: 'France',
-      website: 'bookishcafe.fr',
-      terms: 'Net 30',
-      rate: 45,
-      notes: 'Boutique coffee shop',
-      sent: 3,
-      sold: 3,
-      returned: 0,
-      outstanding: 0,
-      amountOwed: 0
-    }
-  ];
-
-  // Ledger entries (shipments & returns)
-  testState.ledger = [
-    {
-      id: 1001,
-      storeId: 101,
-      storeName: 'Library Store',
-      type: 'Shipment',
-      date: '2026-07-02',
-      qty: 5,
-      rate: 40,
-      amountDue: 0,
-      paid: 'n/a',
-      notes: 'Initial consignment stock',
-      status: 'sent',
-      sheetsId: 'evt_led_1'
-    },
-    {
-      id: 1002,
-      storeId: 102,
-      storeName: 'Bookish Cafe',
-      type: 'Shipment',
-      date: '2026-07-03',
-      qty: 3,
-      rate: 45,
-      amountDue: 0,
-      paid: 'n/a',
-      notes: 'Cafe window display copies',
-      status: 'sent',
-      sheetsId: 'evt_led_2'
-    }
-  ];
-
-  // Sales history (direct sales, consignment sales)
-  testState.hist = [
-    {
-      num: 1,
-      chan: 'Direct',
-      qty: 1,
-      price: 17,
-      after: 14,
-      notes: 'Cash sale to local supporter',
-      date: '2026-07-04',
-      payment: 'Cash',
-      enteredBy: 'publisher',
-      sheetsId: 'evt_hist_1'
-    },
-    {
-      num: 2,
-      chan: 'Consignment',
-      qty: 2,
-      price: 17,
-      after: 12,
-      notes: 'Library Store sales batch',
-      date: '2026-07-05',
-      sheetsId: 'evt_hist_2',
-      consignmentLink: true
-    },
-    {
-      num: 3,
-      chan: 'Retail',
-      qty: 3,
-      price: 17,
-      after: 9,
-      notes: 'Bookish Cafe buyout settlement',
-      date: '2026-07-06',
-      sheetsId: 'evt_hist_3',
-      consignmentLink: true
-    },
-    {
-      // A copy the artist sold and kept the cash for: the held sale behind
-      // the artist transfer below, which Settle up nets against their earnings.
-      num: 'TEST-4',
-      chan: 'In Person',
-      qty: 1,
-      price: 17,
-      after: 8,
-      notes: 'Direct sale collected by author',
-      date: '2026-07-06',
-      sheetsId: 'evt_hist_4',
-      artistPending: true,
-      directToArtist: true
-    }
-  ];
-
-  // Expenses (pending & received artist reimbursements)
-  testState.expenses = [
-    {
-      id: 201,
-      desc: 'Printing proof copies (paperback)',
-      cat: 'Production',
-      amount: 80,
-      currency: '€',
-      origAmount: 80,
-      origCurrency: '€',
-      baseAmount: 80,
-      date: '2026-07-04',
-      ref: 'PR-001',
-      received: false,
-      gratuity: false
-    },
-    {
-      id: 202,
-      desc: 'Promotional flyers & posters',
-      cat: 'Marketing',
-      amount: 35,
-      currency: '€',
-      origAmount: 35,
-      origCurrency: '€',
-      baseAmount: 35,
-      date: '2026-07-03',
-      ref: 'FL-001',
-      received: true,
-      gratuity: false
-    }
-  ];
-
-  // Artist transfers due
-  testState.artistTransfers = [
-    {
-      id: 4001,
-      num: 'TEST-4',
-      chan: 'In Person',
-      qty: 1,
-      price: 17,
-      total: 17,
-      date: '2026-07-06',
-      notes: 'Direct sale collected by author'
-    }
-  ];
-
-  states[testBookId] = testState;
-
-  // Recompute statistics
-  recomputeAfters(states[testBookId], book);
-
-  // Intentionally set stock to 15 (instead of derived 8) to showcase stock drift banner!
-  states[testBookId].stock = 15;
-
-  await saveState(testBookId);
 }
 
 export function switchBook(bookId) {
@@ -3229,141 +2510,10 @@ export function switchTab(name) {
       } else window.shopAgent?.hide();
     }
     if (name === 'backups') refreshSyncConflictUi();
-    if (name === 'help') initHelpAudience();
+    if (name === 'help') openHelpPage();
   });
   fairSetAwake(name === 'pos');
   scheduleTodoBadgeRefresh();
-}
-
-// Help tab: two guides (artist / publisher) on one page, plus a word search.
-// A section or a single question can belong to one guide (data-audience) or both.
-const helpAudienceOf = (el) => el.dataset.audience || 'both';
-const helpInAudience = (el, aud) => { const a = helpAudienceOf(el); return a === 'both' || a === aud; };
-
-function helpPage() { return document.querySelector('#tab-help .help-page'); }
-
-// Only a signed-in publisher (not in Author view) may see the publisher guide.
-const canSeePublisherHelp = () => !!window.IS_PUBLISHER && !isAuthor();
-
-// What a question is searched on: its title and answer, not its "Open …" button,
-// so typing "open" doesn't match every answer that has one.
-const helpQuestionText = (q) => [...q.querySelectorAll('summary, .help-a > :not(.help-go-row)')].map((n) => n.textContent).join(' ');
-
-export function setHelpAudience(aud) {
-  const page = helpPage();
-  if (!page || (aud !== 'artist' && aud !== 'publisher')) return;
-  if (aud === 'publisher' && !canSeePublisherHelp()) aud = 'artist';
-  page.dataset.audience = aud;
-  page.querySelectorAll('.help-aud-btn').forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.aud === aud)));
-  filterHelp($('help-search')?.value || '');
-}
-
-// "Open Manual entry →" in an answer goes straight there; a topic button
-// scrolls to its section and puts focus on its first question.
-function onHelpClick(e) {
-  const go = e.target.closest('[data-go]');
-  if (go) { switchTab(go.dataset.go); return; }
-  const jump = e.target.closest('[data-jump]');
-  const sec = jump && $(jump.dataset.jump);
-  if (!sec) return;
-  sec.scrollIntoView({ behavior: _prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  sec.querySelector('.help-q:not([hidden]) summary')?.focus({ preventScroll: true });
-}
-
-// Runs every time Help opens: artists get only their guide (no switch at all);
-// a publisher starts on the publisher guide the first time.
-function initHelpAudience() {
-  const page = helpPage();
-  if (!page) return;
-  const pub = canSeePublisherHelp();
-  const sw = page.querySelector('.help-aud');
-  if (sw) sw.hidden = !pub;
-  // A "take me there" button only shows when this viewer can open that tab
-  // (the publisher reading the artist guide has no My QR Code tab, for one).
-  page.querySelectorAll('[data-go]').forEach((btn) => {
-    btn.closest('.help-go-row').hidden = !helpTabOpenFor(btn.dataset.go, { author: isAuthor() });
-  });
-  if (!page.dataset.audienceChosen) {
-    page.dataset.audienceChosen = '1';
-    // Opening one question by hand keeps the Open all / Close all label honest.
-    page.addEventListener('toggle', syncHelpToggleLabel, true);
-    page.addEventListener('click', onHelpClick);
-    setHelpAudience(pub ? 'publisher' : 'artist');
-  } else if (!pub && page.dataset.audience !== 'artist') {
-    setHelpAudience('artist');
-  }
-}
-
-export function filterHelp(text) {
-  const page = helpPage();
-  if (!page) return;
-  const pub = canSeePublisherHelp();
-  const aud = pub ? (page.dataset.audience || 'artist') : 'artist';
-  const otherAud = aud === 'artist' ? 'publisher' : 'artist';
-  const words = helpQueryWords(text);
-  let shown = 0;
-  let otherHits = 0;
-  page.querySelectorAll('.help-sec').forEach((sec) => {
-    let secShown = 0;
-    sec.querySelectorAll('.help-q').forEach((q) => {
-      const match = helpMatches(helpQuestionText(q), words);
-      if (!helpInAudience(sec, aud) || !helpInAudience(q, aud)) {
-        if (pub && words.length && match && helpInAudience(sec, otherAud) && helpInAudience(q, otherAud)) otherHits++;
-        q.hidden = true;
-        q.open = false;
-        return;
-      }
-      q.hidden = !match;
-      // Clearing the search folds back the questions it opened.
-      q.open = words.length ? match : false;
-      if (match) secShown++;
-    });
-    sec.hidden = secShown === 0;
-    shown += secShown;
-  });
-  page.querySelectorAll('.help-foot').forEach((f) => { f.hidden = !helpInAudience(f, aud); });
-  const empty = $('help-empty');
-  if (empty) empty.hidden = shown > 0;
-  const other = $('help-other-aud');
-  if (other) {
-    other.hidden = shown > 0 || otherHits === 0;
-    other.dataset.aud = otherAud;
-    other.textContent = `See ${otherHits} answer${otherHits === 1 ? '' : 's'} in the ${otherAud} guide`;
-  }
-  const count = $('help-count');
-  if (count) count.textContent = words.length ? (shown ? `${shown} answer${shown === 1 ? '' : 's'} found` : '') : `${shown} questions`;
-  renderHelpTopics(page, words.length > 0);
-  syncHelpToggleLabel();
-}
-
-// A row of topic buttons under the search, one per section in this guide.
-// Hidden while searching (the results are already short) and on a short guide.
-function renderHelpTopics(page, searching) {
-  const nav = $('help-topics');
-  if (!nav) return;
-  const secs = [...page.querySelectorAll('.help-sec[id]:not([hidden])')];
-  nav.hidden = searching || secs.length < 3;
-  if (nav.hidden) return;
-  nav.innerHTML = secs.map((sec) => `<button type="button" class="help-tool-btn" data-jump="${escapeHtml(sec.id)}">${sec.querySelector('.help-sec-title')?.innerHTML || ''}</button>`).join('');
-}
-
-function visibleHelpQuestions() {
-  return [...document.querySelectorAll('#tab-help .help-sec:not([hidden]) .help-q:not([hidden])')];
-}
-
-function syncHelpToggleLabel() {
-  const btn = $('help-toggle-all');
-  if (!btn) return;
-  const qs = visibleHelpQuestions();
-  btn.hidden = qs.length < 2;
-  btn.textContent = qs.length && qs.every((q) => q.open) ? 'Close all' : 'Open all';
-}
-
-export function toggleAllHelp() {
-  const qs = visibleHelpQuestions();
-  const open = !qs.every((q) => q.open);
-  qs.forEach((q) => { q.open = open; });
-  syncHelpToggleLabel();
 }
 
 const BOOK_SCOPED_TABS = new Set(['website', 'manual', 'consignment', 'history', 'expenses', 'opencall']);
@@ -7804,19 +6954,19 @@ function logout() {
 
 function showApp(role, bookId) {
   showAppShell(role, bookId);
-  boot(bookId || ACTIVE_BOOK_FORCED);
+  boot(bookId || lockedBook());
 }
 
 // The app's frame for a role, without loading anything (boot does that).
 function showAppShell(role, bookId) {
   $('pw-gate').style.display = 'none';
   $('pw-app').style.display = '';
-  if (role === 'author' || IS_AUTHOR_MODE) {
+  if (role === 'author' || authorIsSignedIn()) {
     document.getElementById('main-app').classList.add('author-mode');
     const allOv = $('tab-all-overview');
     if (allOv) { allOv.style.display = 'none'; allOv.classList.remove('active'); }
     $('tab-bar').style.display = '';
-    const wm = $('author-watermark'); if (wm) { wm.textContent = BOOKS[bookId || ACTIVE_BOOK_FORCED]?.title + ' · Author view'; wm.style.display = ''; }
+    const wm = $('author-watermark'); if (wm) { wm.textContent = BOOKS[bookId || lockedBook()]?.title + ' · Author view'; wm.style.display = ''; }
     const sheetsBtn = $('sheets-tab-btn'); if (sheetsBtn) sheetsBtn.style.display = 'none';
     const websiteTabBtn = $('website-tab-btn'); if (websiteTabBtn) websiteTabBtn.style.display = 'none';
     const backupsBtn = $('backups-tab-btn'); if (backupsBtn) backupsBtn.style.display = 'none';
@@ -8183,7 +7333,7 @@ exposeToPage({
   reconOnFilter, reconClearFilters, reconEditKey, reconCancelKey,
   toggleStripePaidNotify,
   generateBookStripeLink,
-  logout, switchTab, filterHelp, setHelpAudience, toggleAllHelp, toggleBookDropdown, toggleHeaderMenu, closeHeaderMenus, toggleSideAccount, switchBook, forceSync, recalcOnHand,
+  logout, switchTab, toggleBookDropdown, toggleHeaderMenu, closeHeaderMenus, toggleSideAccount, switchBook, forceSync, recalcOnHand,
   showMoreHist, showAllHist,
   restateBookCurrency, onCurrencyModeChange, onCurrencyRateModeChange, refreshCurrencyPreview,
   toggleCurrentBookView,
@@ -8236,132 +7386,6 @@ exposeToPage({
   removePosBook,
 });
 
-// ── APP UPDATE NOTIFICATION FOR PUBLISHER ──
-function checkAppUpdate() {
-  if (!window.IS_PUBLISHER || isAuthor()) return;
-
-  const lastSeen = storageRead('lm-last-seen-version');
-  const currentVersion = typeof __GIT_COMMIT_DATE__ !== 'undefined' ? __GIT_COMMIT_DATE__ : 'Unknown';
-
-  if (!lastSeen) {
-    // First load: initialize version, don't show updated indicators
-    storageSet('lm-last-seen-version', currentVersion);
-    return;
-  }
-
-  if (lastSeen !== currentVersion) {
-    // App was updated! Show badge and toast.
-    const badge = $('pub-update-badge');
-    if (badge) {
-      badge.hidden = false;
-      badge.classList.add('is-visible');
-    }
-    const stamp = $('pub-updated');
-    if (stamp) stamp.classList.add('has-unseen-update');
-    showToast('✨ The app has been updated. Click "What\'s new" at the bottom of the side menu to see what changed.', 'ok', 6000);
-  }
-}
-
-function dismissAppUpdate(event) {
-  if (event) event.stopPropagation();
-  const currentVersion = typeof __GIT_COMMIT_DATE__ !== 'undefined' ? __GIT_COMMIT_DATE__ : 'Unknown';
-  storageSet('lm-last-seen-version', currentVersion);
-
-  const badge = $('pub-update-badge');
-  if (badge) {
-    badge.classList.remove('is-visible');
-    window.setTimeout(() => { badge.hidden = true; }, 260);
-  }
-  const stamp = $('pub-updated');
-  if (stamp) stamp.classList.remove('has-unseen-update');
-  showToast('✓ Update notification dismissed');
-}
-window.dismissAppUpdate = dismissAppUpdate;
-
-async function fetchRecentChanges() {
-  try {
-    const res = await fetch('https://api.github.com/repos/lyricalmyricalbooks/lyrical-inventory/commits?per_page=20');
-    if (!res.ok) throw new Error('GitHub API request failed');
-    const commits = await res.json();
-    return commits.map(c => ({
-      message: c.commit.message,
-      date: c.commit.author.date,
-      sha: c.sha.substring(0, 7),
-      fullSha: c.sha
-    }));
-  } catch (e) {
-    console.error('Failed to fetch changes from GitHub', e);
-    return null;
-  }
-}
-
-async function showWhatsNew(event) {
-  console.log('[showWhatsNew] Invoked. IS_PUBLISHER:', window.IS_PUBLISHER, 'isAuthor():', isAuthor());
-  if (!window.IS_PUBLISHER || isAuthor()) {
-    showToast(`⚠️ Role verification failed (Publisher: ${!!window.IS_PUBLISHER}, Author: ${isAuthor()})`, 'warn');
-    return;
-  }
-  if (event) event.stopPropagation();
-  try {
-    openM('whats-new');
-  } catch (err) {
-    showToast(`❌ Failed to open Whats New: ${err.message}`, 'err');
-    console.error('Failed to open Whats New modal:', err);
-  }
-
-  const container = $('whats-new-list');
-  if (!container) return;
-
-  container.innerHTML = '<div class="wn-state">Loading the latest changes…</div>';
-
-  // Update last seen version when they click/view the updates
-  const currentVersion = typeof __GIT_COMMIT_DATE__ !== 'undefined' ? __GIT_COMMIT_DATE__ : 'Unknown';
-  storageSet('lm-last-seen-version', currentVersion);
-
-  const badge = $('pub-update-badge');
-  if (badge) {
-    badge.classList.remove('is-visible');
-    window.setTimeout(() => { badge.hidden = true; }, 260);
-  }
-  const stamp = $('pub-updated');
-  if (stamp) stamp.classList.remove('has-unseen-update');
-
-  try {
-    const commits = await fetchRecentChanges();
-    const changes = commits ? plainChanges(commits) : null;
-    if (!changes || !changes.length) {
-      container.innerHTML = `
-        <div class="wn-state">
-          <strong>Couldn't load the list of changes.</strong>
-          You may be offline. Your app is still up to date — try again when you're connected.
-        </div>`;
-      return;
-    }
-
-    let lastHeading = '';
-    container.innerHTML = changes.map(c => {
-      const heading = dayHeading(new Date(c.date));
-      const head = heading !== lastHeading ? `<h3 class="wn-day">${escapeHtml(heading)}</h3>` : '';
-      lastHeading = heading;
-      const link = c.fullSha
-        ? `<a class="wn-tech" href="https://github.com/lyricalmyricalbooks/lyrical-inventory/commit/${encodeURIComponent(c.fullSha)}" target="_blank" rel="noopener">Technical details ↗</a>`
-        : '';
-      return `${head}
-        <article class="commit-item wn-item">
-          <span class="pill ${({ new: 'green', fixed: 'blue', faster: 'gold' })[c.kind] || 'gray'} wn-kind">${escapeHtml(kindLabel(c.kind))}</span>
-          <h4 class="wn-title">${escapeHtml(c.title)}</h4>
-          ${c.detail ? `<p class="wn-detail">${escapeHtml(c.detail)}</p>` : ''}
-          ${c.tryIt ? `<p class="wn-try"><strong>How to use it:</strong> ${escapeHtml(c.tryIt)}</p>` : ''}
-          ${link}
-        </article>`;
-    }).join('');
-  } catch (err) {
-    showToast(`❌ Error displaying changes: ${err.message}`, 'err');
-    console.error('Error in showWhatsNew mapping:', err);
-  }
-}
-window.showWhatsNew = showWhatsNew;
-
 // ── STARTUP ROUTING
 async function initStartup() {
   // Master Publisher Email
@@ -8383,8 +7407,7 @@ async function initStartup() {
       if (!user) {
         if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
           console.log('[Dev Bypass] Localhost/dev environment detected, bypassing login gate as publisher.');
-          window.IS_PUBLISHER = true;
-          IS_AUTHOR_MODE = false;
+          startPublisherSession();
           try {
             await loadCatalog();
           } catch (e) {
@@ -8458,8 +7481,7 @@ async function initStartup() {
       _pendingGateMsg = null;
       const uEmail = user.email.toLowerCase().trim();
       if (uEmail === publisherEmail && user.emailVerified === true) {
-        window.IS_PUBLISHER = true;
-        IS_AUTHOR_MODE = false;
+        startPublisherSession();
         // Seed/refresh the rules-readable ownership map now we're authenticated as
         // publisher, so authors' per-book writes resolve under the tightened rules
         // even if the catalog isn't edited this session.
@@ -8478,9 +7500,7 @@ async function initStartup() {
       });
 
       if (matchedBookId) {
-        window.IS_PUBLISHER = false;
-        IS_AUTHOR_MODE = true;
-        ACTIVE_BOOK_FORCED = matchedBookId;
+        startAuthorSession(matchedBookId);
         showApp('author', matchedBookId);
         openPayLinkSetupIfAsked();
         dismissSplash();
@@ -8567,14 +7587,11 @@ async function showStartupPreview(user, publisherAccount) {
   }
   _startupPreviewShown = true;
   if (publisherAccount) {
-    window.IS_PUBLISHER = true;
-    IS_AUTHOR_MODE = false;
+    startPublisherSession();
     setActiveBook('all');
     showAppShell('publisher', null);
   } else {
-    window.IS_PUBLISHER = false;
-    IS_AUTHOR_MODE = true;
-    ACTIVE_BOOK_FORCED = authorBookId;
+    startAuthorSession(authorBookId);
     setActiveBook(authorBookId);
     showAppShell('author', authorBookId);
     showAuthorBookFrame(authorBookId);
@@ -8609,352 +7626,8 @@ function setupGate(errMsg) {
   }
 }
 
-// ── WEB ANALYTICS ───────────────────────────────────────────────────────
-function parseUmamiShareUrl(url) {
-  if (!url || typeof url !== 'string') return null;
-  try {
-    const parsed = new URL(url);
-    const match = parsed.pathname.match(/\/share\/([a-zA-Z0-9\-_]+)/);
-    if (!match) return null;
-    return {
-      origin: parsed.origin,
-      shareId: match[1]
-    };
-  } catch (_) {
-    return null;
-  }
-}
-
-function formatUmamiDuration(seconds) {
-  const sec = Math.max(0, Math.round(Number(seconds) || 0));
-  if (sec === 0) return '0s';
-  if (sec < 60) return `${sec}s`;
-  const mins = Math.floor(sec / 60);
-  const remSec = sec % 60;
-  if (mins < 60) {
-    return remSec > 0 ? `${mins}m ${remSec}s` : `${mins}m`;
-  }
-  const hours = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return remMins > 0 ? `${hours}h ${remMins}m` : `${hours}h`;
-}
-
-function calculateUmamiTimeframe(hours = 24) {
-  const endAt = Date.now();
-  const durationMs = hours * 60 * 60 * 1000;
-  const startAt = endAt - durationMs;
-  const prevEndAt = startAt;
-  const prevStartAt = startAt - durationMs;
-  return { startAt, endAt, prevStartAt, prevEndAt };
-}
-
-function computeMetricChange(currentVal, prevVal) {
-  const cur = Number(currentVal) || 0;
-  const prev = Number(prevVal) || 0;
-  if (prev === 0) {
-    if (cur === 0) return { percent: 0, formatted: '0%', isIncrease: false };
-    return { percent: 100, formatted: '↑ 100%', isIncrease: true };
-  }
-  const diff = cur - prev;
-  const percent = Math.round((diff / prev) * 100);
-  if (percent === 0) return { percent: 0, formatted: '0%', isIncrease: false };
-  const isIncrease = percent > 0;
-  const formatted = `${isIncrease ? '↑' : '↓'} ${Math.abs(percent)}%`;
-  return { percent, formatted, isIncrease };
-}
-
-async function fetchUmamiApiStats(shareUrl) {
-  const parsed = parseUmamiShareUrl(shareUrl);
-  if (!parsed) return null;
-
-  const { origin, shareId } = parsed;
-  const timeframe = calculateUmamiTimeframe(24);
-
-  const shareRes = await fetch(`${origin}/api/share/${shareId}`, {
-    headers: { 'Accept': 'application/json' }
-  });
-  if (!shareRes.ok) throw new Error(`Share API returned HTTP ${shareRes.status}`);
-  const shareData = await shareRes.json();
-
-  const websiteId = shareData.websiteId || shareData.id || shareData.website?.id;
-  const token = shareData.token || shareId;
-  if (!websiteId) throw new Error('Could not resolve websiteId from Umami share API');
-
-  const headers = {
-    'Accept': 'application/json',
-    'x-umami-share-token': token
-  };
-
-  const [curRes, prevRes] = await Promise.all([
-    fetch(`${origin}/api/websites/${websiteId}/stats?startAt=${timeframe.startAt}&endAt=${timeframe.endAt}`, { headers }),
-    fetch(`${origin}/api/websites/${websiteId}/stats?startAt=${timeframe.prevStartAt}&endAt=${timeframe.prevEndAt}`, { headers })
-  ]);
-
-  if (!curRes.ok) throw new Error(`Stats API returned HTTP ${curRes.status}`);
-  const curStats = await curRes.json();
-  const prevStats = prevRes.ok ? await prevRes.json() : {};
-
-  const getVal = (obj, key) => (obj && obj[key] && typeof obj[key].value === 'number') ? obj[key].value : (typeof obj[key] === 'number' ? obj[key] : 0);
-
-  const visitors = getVal(curStats, 'visitors');
-  const prevVisitors = getVal(prevStats, 'visitors');
-
-  const visits = getVal(curStats, 'visits');
-  const prevVisits = getVal(prevStats, 'visits');
-
-  const views = getVal(curStats, 'pageviews');
-  const prevViews = getVal(prevStats, 'pageviews');
-
-  const bounces = getVal(curStats, 'bounces');
-  const prevBounces = getVal(prevStats, 'bounces');
-
-  const totalTime = getVal(curStats, 'totaltime');
-  const prevTotalTime = getVal(prevStats, 'totaltime');
-
-  const bounceRate = visits > 0 ? Math.round((bounces / visits) * 100) : 0;
-  const prevBounceRate = prevVisits > 0 ? Math.round((prevBounces / prevVisits) * 100) : 0;
-
-  const avgDuration = visits > 0 ? Math.round(totalTime / visits) : 0;
-  const prevAvgDuration = prevVisits > 0 ? Math.round(prevTotalTime / prevVisits) : 0;
-
-  return {
-    visitors: { value: visitors, change: computeMetricChange(visitors, prevVisitors) },
-    visits: { value: visits, change: computeMetricChange(visits, prevVisits) },
-    views: { value: views, change: computeMetricChange(views, prevViews) },
-    bounceRate: { value: `${bounceRate}%`, change: computeMetricChange(bounceRate, prevBounceRate), rawRate: bounceRate, prevRate: prevBounceRate },
-    avgDuration: { value: formatUmamiDuration(avgDuration), change: computeMetricChange(avgDuration, prevAvgDuration), rawSeconds: avgDuration }
-  };
-}
-
-async function renderUmamiStats(shareUrl) {
-  const kpiBar = $('webanalytics-kpi-bar');
-  const statusLabel = $('webanalytics-api-status');
-  if (!kpiBar) return;
-
-  const parsed = parseUmamiShareUrl(shareUrl);
-  if (!parsed) {
-    kpiBar.style.display = 'none';
-    return;
-  }
-
-  kpiBar.style.display = 'block';
-  if (statusLabel) statusLabel.textContent = 'Fetching live stats...';
-
-  try {
-    const stats = await fetchUmamiApiStats(shareUrl);
-    if (!stats) {
-      kpiBar.style.display = 'none';
-      return;
-    }
-
-    const setCard = (valId, changeId, metricObj, isBounce = false) => {
-      const valEl = $(valId);
-      const changeEl = $(changeId);
-      if (valEl) valEl.textContent = metricObj.value;
-      if (changeEl && metricObj.change) {
-        changeEl.textContent = metricObj.change.formatted;
-        let isGood = isBounce ? !metricObj.change.isIncrease : metricObj.change.isIncrease;
-        if (metricObj.change.percent === 0) {
-          changeEl.className = 'analytics-kpi-change neutral';
-        } else {
-          changeEl.className = `analytics-kpi-change ${isGood ? 'up' : 'down'}`;
-        }
-      }
-    };
-
-    setCard('umami-kpi-visitors', 'umami-change-visitors', stats.visitors);
-    setCard('umami-kpi-visits', 'umami-change-visits', stats.visits);
-    setCard('umami-kpi-views', 'umami-change-views', stats.views);
-    setCard('umami-kpi-bounces', 'umami-change-bounces', stats.bounceRate, true);
-    setCard('umami-kpi-duration', 'umami-change-duration', stats.avgDuration);
-
-    if (statusLabel) {
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      statusLabel.textContent = `Updated ${nowStr}`;
-    }
-  } catch (err) {
-    console.warn('Umami API fetch failed (falling back to iframe-only):', err.message);
-    if (statusLabel) statusLabel.textContent = 'API stats unavailable';
-  }
-}
-
-window.refreshUmamiStats = function () {
-  const url = storageRead('lm-analytics-url') || '';
-  if (url) renderUmamiStats(url);
-};
-
-function renderWebAnalytics() {
-  const url = storageRead('lm-analytics-url') || '';
-  const statusBadge = $('webanalytics-status-badge');
-  const connectedView = $('webanalytics-connected-view');
-  const setupView = $('webanalytics-setup-view');
-  const iframe = $('webanalytics-iframe');
-  const domainLabel = $('webanalytics-domain-label');
-  const urlInput = $('webanalytics-url-input');
-  const externalLink = $('webanalytics-external-link');
-
-  if (url) {
-    // Show Connected View
-    if (statusBadge) {
-      statusBadge.textContent = 'Connected';
-      statusBadge.className = 'sheets-badge';
-    }
-    if (setupView) setupView.style.display = 'none';
-    if (connectedView) connectedView.style.display = 'block';
-
-    // Extract domain from URL for aesthetics
-    try {
-      const parsed = new URL(url);
-      if (domainLabel) domainLabel.textContent = parsed.hostname;
-    } catch (_) {
-      if (domainLabel) domainLabel.textContent = 'External Dashboard';
-    }
-
-    // Only an http(s) address is loaded or linked; a pasted javascript: or
-    // data: value stays out of the frame and the link.
-    const safeUrl = safeHttpUrl(url);
-    if (iframe && safeUrl && iframe.src !== safeUrl) {
-      iframe.src = safeUrl;
-    }
-    if (externalLink && safeUrl) {
-      externalLink.href = safeUrl;
-    }
-
-    renderUmamiStats(url);
-  } else {
-    // Show Setup View
-    if (statusBadge) {
-      statusBadge.textContent = 'Not Connected';
-      statusBadge.className = 'sheets-badge off';
-    }
-    if (connectedView) connectedView.style.display = 'none';
-    if (setupView) setupView.style.display = 'block';
-    if (iframe) iframe.src = '';
-    if (urlInput) urlInput.value = '';
-    if (externalLink) externalLink.href = '#';
-
-    const kpiBar = $('webanalytics-kpi-bar');
-    if (kpiBar) kpiBar.style.display = 'none';
-  }
-}
-
-window.toggleAnalyticsHeight = function () {
-  const iframe = $('webanalytics-iframe');
-  const btn = $('webanalytics-height-btn');
-  if (!iframe || !btn) return;
-
-  if (iframe.style.height === '1200px') {
-    iframe.style.height = '700px';
-    btn.textContent = '↕ Expand';
-  } else {
-    iframe.style.height = '1200px';
-    btn.textContent = '↕ Collapse';
-  }
-};
-
-window.saveAnalyticsUrl = async function () {
-  const urlInput = $('webanalytics-url-input');
-  if (!urlInput) return;
-  const url = urlInput.value.trim();
-  if (!url) {
-    showToast('Please enter a valid URL', 'warn');
-    return;
-  }
-  if (!/^https?:\/\//i.test(url)) {
-    showToast('URL must start with http:// or https://', 'warn');
-    return;
-  }
-
-  showToast('Connecting...');
-  try {
-    localStorage.setItem('lm-analytics-url', url);
-    if (typeof window._fbSaveSettings === 'function') {
-      await window._fbSaveSettings('analyticsConfig', { url });
-    }
-    showToast('✓ Web Analytics connected');
-    renderWebAnalytics();
-  } catch (e) {
-    console.error('Failed to save Web Analytics settings', e);
-    showToast('Failed to save settings to cloud', 'err');
-  }
-};
-
-window.disconnectAnalytics = async function () {
-  try {
-    localStorage.removeItem('lm-analytics-url');
-    if (typeof window._fbSaveSettings === 'function') {
-      await window._fbSaveSettings('analyticsConfig', { url: '' });
-    }
-    showToast('✓ Web Analytics disconnected');
-    renderWebAnalytics();
-  } catch (e) {
-    console.error('Failed to clear Web Analytics settings', e);
-    showToast('Failed to disconnect in cloud', 'err');
-  }
-};
-
-// Global IS_PUBLISHER override for UI hooks
+// Nobody is signed in yet.
 window.IS_PUBLISHER = false;
-window.isPublisherSession = () => window.IS_PUBLISHER;
-window.isAuthor = () => IS_AUTHOR_MODE || (window.IS_PUBLISHER && activeBook && activeBook !== 'all' && AUTHOR_VIEW_BY_BOOK[activeBook]);
-
-export function updateModalAccentPreview(inputEl) {
-  if (!inputEl) return;
-  const color = inputEl.value;
-  const colorBg = hexToRgba(color, 0.1);
-  const modal = inputEl.closest('.modal');
-  if (modal) {
-    modal.style.setProperty('--local-accent', color);
-    modal.style.setProperty('--local-accent-bg', colorBg);
-    modal.style.setProperty('--local-accent-text', getPaperSafeText(color));
-    const pair = getAccentFillPair(color);
-    modal.style.setProperty('--local-accent-fill', pair.fill);
-    modal.style.setProperty('--local-accent-contrast', pair.label);
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const nbAccent = document.getElementById('nb-accent');
-  if (nbAccent) {
-    nbAccent.addEventListener('input', () => updateModalAccentPreview(nbAccent));
-  }
-  const pbAccent = document.getElementById('pb-accent');
-  if (pbAccent) {
-    pbAccent.addEventListener('input', () => updateModalAccentPreview(pbAccent));
-  }
-});
-
-// --- SHIPPO SHIPPING CALCULATOR AND QUANTITY SCALING ---
-
-// ISO country resolution lives in src/lib/countries.js. This used to be a
-// hand-kept table of about forty countries with a blanket 'US' fallback, which
-// filed a Serbian order under the United States because Serbia was simply not
-// in the list. The table is now the full ISO 3166-1 set and the fallback is
-// gone from every place that classifies an order.
-export function normalizeCountryCode(code) {
-  const resolved = resolveCountryCode(code);
-  if (resolved) return resolved;
-
-  // Not a country this app knows. Before defaulting, honour whatever the
-  // destination picker is actually offering — it is populated from the same
-  // ISO table, so this only matters if that list is ever extended by hand.
-  const raw = String(code ?? '').trim();
-  const select = typeof document !== 'undefined' ? document.getElementById('st-country') : null;
-  if (raw && select && select.options) {
-    const rawLower = raw.toLowerCase();
-    for (const opt of select.options) {
-      if (opt.value && (opt.value.toLowerCase() === rawLower || opt.textContent.toLowerCase() === rawLower)) {
-        return opt.value;
-      }
-    }
-  }
-
-  // Kept only so the Shipping tab's own form still has a country selected on
-  // first load. Nothing that buckets an order by region may rely on it — those
-  // callers use shipmentRegion, which sends an unplaceable country to
-  // "International" rather than to the United States.
-  return 'US';
-}
 
 export function getAllStores() {
   const stores = [];
@@ -8987,7 +7660,7 @@ function exposePageFunctions() {
   // arrive, then their own functions in its place.
   for (const screen of [intelScreen, inventoryValuationTools, sheetsTab, shippingScreen, taxCentre, receipts]) exposeToPage(screen.stubs);
   exposeToPage({
-    revealUpdatingScreen, hideUpdatePrompt, bindUpdatePromptInteractions, isTestBook, isTestBookId,
+    isTestBook, isTestBookId,
     ownersFromBooks, saveCatalogWithDeletions, loadCatalog, syncCatalog, switchBookModalTab,
     stepBookModal, updateBookModalFinancials, onBookTitleInput, selectBookAccentPreset, onCustomAccentInput, applyBookParcelPreset,
     resetBookForm, openAddBookModal, openEditBookModal, closeAddBookModal, isValidPaymentLink,
@@ -8995,14 +7668,13 @@ function exposePageFunctions() {
     updateUnsavedIndicator, saveBookFromModal, renderCatalogList, deleteBook, openPaymentQRModal,
     updateSingleBookPaymentQR, generateSingleBookStripeQR,
     copyPaymentLink, downloadPaymentQR, renderAllQRCodes, renderAuthorQRPage, copyBookQR, downloadBookQR, copyAuthorQR, downloadAuthorQR,
-    loadAuthorViewOverrides, saveAuthorViewOverrides, isPublisherSession, isAuthor,
-    animateCountValue, triggerCardAnimations,
+    isPublisherSession, isAuthor, triggerCardAnimations,
     defaultState, getState, getBook, showToast, confirmDialog, promptDialog, notify, setSyncState, saveState,
     loadBook, toggleFirestoreMode, loadTaxCenter, saveTaxCenter, processRecurringExpenses,
     refreshDailyRates, loadAllBooks, forceSync, buildBookSwitcher, toggleBookDropdown,
     closeBookDropdown, toggleHeaderMenu, closeHeaderMenus, closeSideAccount, toggleSideAccount,
     updateRoleToggleButton, updateSubheader, placeKpiStrip, bindKpiResize, syncRoleUI,
-    toggleCurrentBookView, updateProfileTabs, selectProfileTab, switchBook,
+    toggleCurrentBookView, switchBook,
     switchTab, updateHeader, updateAllOverview, renderCustomersStat, channelColor,
     renderChannelAnalytics, selectAllChCurrency, setChChannelFilter, clearChChannelFilter, setChBookSort, setChBookSearch, renderOverviewRail, renderTodoTab, updateContextBanners,
     openWebPage, openBookConsignment, toggleConGroup, toggleConGrouping, toggleAllConGroups, setConStatusFilter, onConSearchInput, clearConSearch, clearConSearchAndFilter, renderConsignmentTable,
@@ -9128,25 +7800,22 @@ function exposePageFunctions() {
     sendTestEmailCampaign, cancelCampaignSending, sendCampaignLaunch, sendNextCampaignEmail,
     finishCampaignSend, retryCampaignEmail, updateCampaignSendFinishedSummary, renderCampaigns,
     filterCustomers, customerPullStripe, customerPullDeeper, copyCustomerEmails,
-    exportCustomersCSV, checkAppUpdate, dismissAppUpdate, fetchRecentChanges, showWhatsNew,
-    initStartup, setupGate, renderWebAnalytics, updateModalAccentPreview, normalizeCountryCode,
-    getAllStores,
+    exportCustomersCSV, initStartup, setupGate, getAllStores,
     prefillShippingFromBigCartelOrder,
     syncBigCartelShippingPaid, triggerBigCartelShippingSync,
     toggleIntegrationSection,
-    setThemePreference, cycleThemePreference, toggleTheme
   });
 }
 
 exposePageFunctions();
 // These are put on window where they are written.
 allowOnPage([
-  'backfillGratuityExpenses', 'checkBigCartelLedgerGaps', 'clearNotificationHistory', 'disconnectAnalytics',
-  'dismissAllBigCartelGaps', 'dismissNewOrderAlert', 'dismissPwaUpdate', 'leaveTestProfile', 'loadBigCartelData',
-  'openNotificationsPanel', 'openReviewInbox', 'recordNewOrderFromAlert', 'refreshUmamiStats', 'resetTestProfile', 'restoreBigCartelGaps',
-  'reviewNewOrdersFromAlert', 'saveAnalyticsUrl', 'saveBigCartelSettings', 'setActivityFilter', 'setManualMode', 'shipNewOrderFromAlert',
-  'switchBigCartelSubTab', 'testBigCartelConnection', 'toggleAnalyticsHeight', 'toggleBigCartelAutoRecord', 'toggleBigCartelGapPanel',
-  'toggleBigCartelOrderNotify', 'toggleGratuityExpense', 'triggerPwaUpdate', 'tryGoogleLogin', 'updateGratuityExpenseHint',
+  'backfillGratuityExpenses', 'checkBigCartelLedgerGaps', 'clearNotificationHistory',
+  'dismissAllBigCartelGaps', 'dismissNewOrderAlert', 'loadBigCartelData',
+  'openNotificationsPanel', 'openReviewInbox', 'recordNewOrderFromAlert', 'restoreBigCartelGaps',
+  'reviewNewOrdersFromAlert', 'saveBigCartelSettings', 'setActivityFilter', 'setManualMode', 'shipNewOrderFromAlert',
+  'switchBigCartelSubTab', 'testBigCartelConnection', 'toggleBigCartelAutoRecord', 'toggleBigCartelGapPanel',
+  'toggleBigCartelOrderNotify', 'toggleGratuityExpense', 'tryGoogleLogin', 'updateGratuityExpenseHint',
   'updateGratuitySourceHint',
   'approveSubmission', 'clearHistChanFilter', 'dismissAppAlert', 'dismissNotification',
   'drillToChannel', 'markAppAlertReviewed', 'recheckIntegration', 'rejectSubmission',

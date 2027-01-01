@@ -5,13 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const mainJs = readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+const source = readFileSync(path.join(__dirname, '../src/features/app-update.js'), 'utf8');
 
-// Run the real update helper without booting the whole app.
-const start = mainJs.indexOf('function revealUpdatingScreen');
-const end = mainJs.indexOf('const _updateSW = registerSW(');
-const src = mainJs.slice(start, end).replace(/export function/g, 'function');
-const load = () => new Function(`${src}; return applyPwaUpdate;`)();
+// The real update helper, without starting the whole app.
+const { applyPwaUpdate } = await import('../src/features/app-update.js');
+const load = () => applyPwaUpdate;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,5 +37,5 @@ test('a failed update request reloads right away instead of hanging', async () =
 });
 
 test('the fixed half-second pause before updating is gone', () => {
-  expect(mainJs).not.toMatch(/_updateSW\(true\);\s*\}, 520\)/);
+  expect(source).not.toMatch(/updateSW\(true\);\s*\}, 520\)/);
 });

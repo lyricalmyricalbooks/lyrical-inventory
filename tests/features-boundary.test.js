@@ -21,6 +21,11 @@ const MAIN_IMPORT_BUDGET = {
   'tax-records.js': 6,
   'shipping-orders.js': 7,
   'bento.js': 0,
+  'app-update.js': 0,
+  'help-page.js': 0,
+  'practice-books.js': 0,
+  'theme-controls.js': 0,
+  'web-analytics.js': 0,
   'page-head.js': 0,
   // 17 -> 8 when the Customers tab moved out to customers.js: the six
   // mailing-list / campaign names Open Call used now come from that sibling,

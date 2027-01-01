@@ -5,52 +5,29 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const mainJs = fs.readFileSync(path.join(root, 'src/main.js'), 'utf8');
 const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
 
 // The reporter runs on the failure path, so its own failure modes matter more
 // than usual: it must not throw, must not recurse, and must not flood. Those
 // are behaviours, not text, so they're exercised rather than grepped.
 //
-// main.js can't be imported (top-level Firebase side effects), so the reporting
-// block is lifted from source and run against a stub _fbLogClientError.
-function loadReporter({ logImpl, doc } = {}) {
-  const start = mainJs.indexOf('const ERR_MAX_PER_SESSION');
-  const end = mainJs.indexOf('let updateSWFunc = null;');
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('client error reporting block not found in src/main.js');
-  }
-  // `export` is illegal inside new Function and is not part of what is under
-  // test — main.js exports some of these helpers now that feature modules
-  // import them. Stripped the same way tests/helpers/extract-decl.js does.
-  const block = mainJs.slice(start, end).replace(/^export\s+/gm, '');
-
+// The real module is loaded afresh for every test, against a stand-in for the
+// database's own writer.
+async function loadReporter({ logImpl, describe } = {}) {
+  vi.resetModules();
   const calls = [];
-  const win = {
-    IS_PUBLISHER: true,
-    _fbLogClientError: logImpl || (async (e) => { calls.push(e); }),
-    addEventListener: () => {},
-  };
-
-  // eslint-disable-next-line no-new-func
-  const factory = new Function(
-    'window', 'document', 'navigator', 'IS_AUTHOR_MODE', 'activeBook', '__GIT_COMMIT_DATE__',
-    `${block}\n return { reportClientError, flush: _flushClientErrors };`
-  );
-  const api = factory(
-    win,
-    doc || { querySelector: () => null, addEventListener: () => {} },
-    { onLine: true, userAgent: 'test-agent' },
-    false, 'book-1', '2026-07-25',
-  );
-  return { ...api, calls, win };
+  window.IS_PUBLISHER = true;
+  window._fbLogClientError = logImpl || (async (e) => { calls.push(e); });
+  const { reportClientError, sendClientErrors, describeAppInErrors } = await import('../src/lib/client-errors.js');
+  describeAppInErrors(describe || { role: () => 'anon', book: () => 'book-1' });
+  return { reportClientError, flush: sendClientErrors, calls, win: window };
 }
 
 const flushAsync = () => new Promise(r => setTimeout(r, 0));
 
 describe('client error reporting', () => {
   let r;
-  beforeEach(() => { r = loadReporter(); });
+  beforeEach(async () => { r = await loadReporter(); });
 
   it('reports an error with actionable context', async () => {
     r.reportClientError('unhandledrejection', 'promptDialog is not defined', {
@@ -64,7 +41,7 @@ describe('client error reporting', () => {
       message: 'promptDialog is not defined',
       role: 'publisher',
       book: 'book-1',
-      build: '2026-07-25',
+      build: __GIT_COMMIT_DATE__,
     });
     expect(r.calls[0].ts).toBeGreaterThan(0);
   });
@@ -94,7 +71,7 @@ describe('client error reporting', () => {
   });
 
   it('does not throw when the Firestore write rejects', async () => {
-    const failing = loadReporter({ logImpl: async () => { throw new Error('offline'); } });
+    const failing = await loadReporter({ logImpl: async () => { throw new Error('offline'); } });
     expect(() => failing.reportClientError('error', 'boom')).not.toThrow();
     await flushAsync();
     // And a later report still works rather than the reporter wedging itself.
@@ -102,7 +79,7 @@ describe('client error reporting', () => {
   });
 
   it('does not throw when no Firestore sink is installed yet', async () => {
-    const early = loadReporter();
+    const early = await loadReporter();
     delete early.win._fbLogClientError;
     expect(() => early.reportClientError('error', 'during startup')).not.toThrow();
     await flushAsync();
@@ -117,22 +94,21 @@ describe('client error reporting', () => {
   });
 
   it('still reports when gathering context throws', async () => {
-    // Stands in for the real hazard: reportClientError runs before main.js has
-    // finished evaluating, so reading IS_AUTHOR_MODE or activeBook can raise a
-    // temporal-dead-zone ReferenceError. The field should degrade, not the
-    // report — a start-up error is the one most worth keeping.
-    const hostile = loadReporter({
-      doc: {
-        querySelector: () => { throw new ReferenceError("Cannot access 'x' before initialization"); },
-        addEventListener: () => {},
-      },
-    });
+    // Stands in for the real hazard: a fault before the rest of the app has
+    // finished loading, when reading the page or the open book can throw. The
+    // field should degrade, not the report — a start-up error is the one most
+    // worth keeping.
+    const broken = () => { throw new ReferenceError("Cannot access 'x' before initialization"); };
+    const hostile = await loadReporter({ describe: { role: broken, book: broken } });
+    window.IS_PUBLISHER = false;
+    const page = vi.spyOn(document, 'querySelector').mockImplementation(broken);
     hostile.reportClientError('error', 'failed during startup');
+    page.mockRestore();
     await flushAsync();
 
     expect(hostile.calls).toHaveLength(1);
     expect(hostile.calls[0].message).toBe('failed during startup');
-    expect(hostile.calls[0].tab).toBe('');
+    expect(hostile.calls[0]).toMatchObject({ tab: '', role: 'unknown', book: '' });
   });
 
   it('never lets a malformed reason reach the sink as a throw', async () => {
@@ -140,6 +116,17 @@ describe('client error reporting', () => {
     expect(() => r.reportClientError('unhandledrejection', null)).not.toThrow();
     await flushAsync();
     expect(r.calls.every(c => typeof c.message === 'string')).toBe(true);
+  });
+});
+
+describe('what reaches the reporter by itself', () => {
+  it('a fault on the page, and a promise nobody caught', async () => {
+    const r = await loadReporter();
+    window.dispatchEvent(new ErrorEvent('error', { message: 'broken button', filename: 'pos.js', lineno: 7 }));
+    window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error('nobody caught this') }));
+    await flushAsync();
+    await flushAsync();
+    expect(r.calls.map((c) => c.message)).toEqual(expect.arrayContaining(['broken button', 'nobody caught this']));
   });
 });
 
