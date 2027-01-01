@@ -498,7 +498,7 @@ function openInventoryValuationModal() {
 
       return `
         <tr>
-          <td><div class="iv-book">${coverHtml({ title: item.title, author: BOOKS[item.id]?.author }, BOOK_LIST.findIndex(b => b.id === item.id))}<div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.isbn)} · ${escapeHtml(item.format)}</small></div></div></td>
+          <td><div class="iv-book">${coverHtml({ id: item.id, title: item.title, author: BOOKS[item.id]?.author }, BOOK_LIST.findIndex(b => b.id === item.id))}<div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.isbn)} · ${escapeHtml(item.format)}</small></div></div></td>
           <td class="r">${item.stockOnHand}</td>
           <td class="r">${storePill}</td>
           <td class="r is-main">${item.totalUnsold}</td>

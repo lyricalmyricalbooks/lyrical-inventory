@@ -131,7 +131,7 @@ const worthText = (l) => (l.worth == null ? 'Needs a cost' : cad(l.worth));
 function rowHtml(count, l, locked) {
   const id = escapeHtml(l.id);
   const start = count.key === 'start';
-  const cover = coverHtml({ title: l.title, author: BOOKS[l.id]?.author }, BOOK_LIST.findIndex((b) => b.id === l.id));
+  const cover = coverHtml({ id: l.id, title: l.title, author: BOOKS[l.id]?.author }, BOOK_LIST.findIndex((b) => b.id === l.id));
   const name = escapeHtml(l.title);
   const typed = l.entry?.n ?? '';
   const shelf = locked ? `<b>${l.shelf}</b>${l.counted ? '' : '<small>Not counted by hand</small>'}`

@@ -327,6 +327,7 @@ linked: [ {                               // ≤ 500: every printed website edit
                                           // the book's for a book without editions; null when none
   sharedWith: 1,                          // how many website editions are matched to this same app book
   status: "published" | "draft" | "scheduled" | "archived", // is the page out (1 January 2027); for the app's new book checklist
+  cover: "https://…" | "",                // a small copy of the first photo; the app shows the book by it everywhere (1 January 2027)
 } ]
 ```
 
