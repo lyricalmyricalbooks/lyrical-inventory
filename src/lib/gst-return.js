@@ -52,6 +52,7 @@ export function currentPeriod(periods, today) {
   return periods.find((p) => p.to < today && today <= due(p)) || periods[0];
 }
 
+/** @type {Array<[string, string, (chan: string) => boolean]>} */
 const GROUPS = [
   ['website', 'Website', (c) => c === 'website' || c === 'big cartel'],
   ['person', 'Book fairs and in person', (c) => c === 'book fair' || IN_PERSON_CHANNELS.some((p) => p.toLowerCase() === c)],
@@ -63,7 +64,7 @@ export const GROUP_NAMES = { ...Object.fromEntries(GROUPS.map(([id, name]) => [i
 const isLiveInvoice = (inv) => inv && !['draft', 'cancelled', 'canceled', 'void'].includes(inv.status);
 
 /** Every sale the Tax Centre counts, one entry per order: its CAD value and any tax the app has on record for it. */
-export function salesOf({ books, states, taxCenter, rates = {}, skip = () => false }) {
+export function salesOf(/** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, taxCenter?: any, rates?: Record<string, any>, skip?: (...args: any[]) => any }} */ { books, states, taxCenter, rates = {}, skip = () => false }) {
   const orders = new Map();
   for (const [bookId, book] of Object.entries(books)) {
     if (!book || skip(bookId, book)) continue;
@@ -108,7 +109,7 @@ export function salesOf({ books, states, taxCenter, rates = {}, skip = () => fal
 }
 
 /** Tax billed on invoices, by the day of the invoice, in CAD. */
-export function invoiceTaxOf({ books, states, rates = {}, skip = () => false }) {
+export function invoiceTaxOf(/** @type {{ books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, rates?: Record<string, any>, skip?: (...args: any[]) => any }} */ { books, states, rates = {}, skip = () => false }) {
   const out = [];
   for (const [bookId, book] of Object.entries(books)) {
     if (!book || skip(bookId, book)) continue;
@@ -156,7 +157,7 @@ export function costTax(e) {
 export const suggestedGst = (amount) => roundCents((Number(amount) * ONTARIO_HST) / (1 + ONTARIO_HST));
 
 /** The whole return for `period`. `settings` is TAX_CENTER.gst; `expenses` are allCanonicalExpenses(). */
-export function buildReturn({ sales, invoices, expenses, period, settings = {} }) {
+export function buildReturn(/** @type {{ sales?: any, invoices?: any, expenses?: import('../types/ledger').ExpenseRow[], period?: any, settings?: Record<string, any> }} */ { sales, invoices, expenses, period, settings = {} }) {
   const from = settings.since && settings.since > period.from ? settings.since : period.from;
   const inside = (row) => { const day = String(row.date || '').slice(0, 10); return day >= from && day <= period.to; };
   const groups = new Map();

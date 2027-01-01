@@ -235,7 +235,7 @@ const sameConflict = (e, bookId, c) =>
  *
  * @param {Storage | null} storage
  * @param {{ bookId?: string, bookTitle?: string, cur?: string, conflicts?: any[], now?: number }} [found]
- * @returns {{ added: object[], entries: object[], unsaved?: number }} what was recorded, the full stored list,
+ * @returns {{ added: Record<string, any>[], entries: Record<string, any>[], unsaved?: number }} what was recorded, the full stored list,
  *   and how many conflicts could not be stored (device storage full)
  */
 export function recordConflicts(storage, { bookId, bookTitle = '', cur = '', conflicts = [], now = Date.now() } = {}) {

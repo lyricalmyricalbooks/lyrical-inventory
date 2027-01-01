@@ -10,7 +10,7 @@ export const packRows = (step, books = {}) => (step?.pack || []).filter((p) => p
 export const PART_OPENS = { stock: 'Open the print run', fair: 'Open the packing list', book: 'See website books', close: 'Open the month end' };
 
 /** A draft to copy. The text is read back from the card, so nothing long travels in the button. */
-export const draftHtml = ({ title, text, open }, esc) => `<details class="ag-plan-draft"${open ? ' open' : ''}><summary>${esc(title)}</summary>
+export const draftHtml = (/** @type {{ title?: string, text?: string, open?: boolean }} */ { title, text, open }, esc) => `<details class="ag-plan-draft"${open ? ' open' : ''}><summary>${esc(title)}</summary>
     <p data-copy-text>${esc(text)}</p><button type="button" class="ag-b ag-b-sm" data-copy-draft aria-label="${esc(`Copy: ${title}`)}">Copy</button></details>`;
 
 function rowHtml(r, plan, { esc, locked, typed }) {

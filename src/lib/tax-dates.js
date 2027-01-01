@@ -21,7 +21,7 @@ export const taxYear = (today) => Number(today.slice(0, 4)) - (today.slice(5, 7)
  * The dates for `year`, soonest first: { id, date, name, small, done, doneOn, page, own, soft }.
  * `own` is one the app ticks off by itself; `soft` is one with no penalty for being late.
  */
-export function taxDates({ year, today, stockSaved, gst = {}, type = '', slips = { t5: 0, nr4: 0, ask: 0 }, done = {} }) {
+export function taxDates(/** @type {{ year?: any, today?: string, stockSaved?: any, gst?: Record<string, any>, type?: string, slips?: Record<string, any>, done?: Record<string, any> }} */ { year, today, stockSaved, gst = {}, type = '', slips = { t5: 0, nr4: 0, ask: 0 }, done = {} }) {
   const out = [];
   const next = year + 1;
   const add = (id, date, name, small, page, more = {}) => out.push({ id, date, name, small, page, done: !!done[id], doneOn: done[id] || '', own: false, soft: false, ...more });

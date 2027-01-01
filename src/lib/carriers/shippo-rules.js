@@ -33,7 +33,7 @@ export function toShippoParcel(parcel) {
  * 'changed'  — the form no longer matches what was quoted.
  * 'expired'  — the quote is older than Shippo keeps rates.
  */
-export function shippoQuoteProblem(quote, { fingerprint, now = Date.now() } = {}) {
+export function shippoQuoteProblem(quote, /** @type {{ fingerprint?: any, now?: any }} */ { fingerprint, now = Date.now() } = {}) {
   if (!quote || !quote.fingerprint) return 'missing';
   if (quote.fingerprint !== fingerprint) return 'changed';
   const age = now - Number(quote.at);

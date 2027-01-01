@@ -31,8 +31,8 @@ export function typedBalance(value) {
  * @param {any[]} o.lines
  * @param {any} o.closing
  * @param {any} [o.opening]
- * @param {Record<string, any>} [o.reconciliations]
- * @param {Record<string, any>} [o.accountMeta]
+ * @param {object} [o.reconciliations]
+ * @param {object} [o.accountMeta]
  * @param {Set<string>} [o.copies]
  * @param {number} [o.now]
  * @returns {{ status: 'closed', recon: any } | { status: 'off', differenceCents: number, hints: any[] } | { status: 'opening' | 'unreadable' | 'already' | 'earlier' }}

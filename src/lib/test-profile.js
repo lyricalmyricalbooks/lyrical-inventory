@@ -112,6 +112,7 @@ const ALLOWED_HOSTS = new Set([
 ]);
 
 // What a refused address is, in the words the owner would use.
+/** @type {Array<[RegExp, string]>} */
 const FRIENDLY = [
   [/stripe\.com$/, 'Stripe'],
   [/goshippo\.com$/, 'Shippo'],
@@ -150,7 +151,7 @@ export function blockedHost(input, origin) {
  * about each one (the app shows a small note so a "send" that went nowhere
  * isn't a mystery).
  */
-export function installNetworkGuard(target = globalThis, onBlocked = () => {}) {
+export function installNetworkGuard(target = globalThis, onBlocked = (/** @type {string} */ _host) => {}) {
   if (target.__testProfileGuard) return;
   target.__testProfileGuard = true;
   const origin = (target.location && target.location.origin) || 'https://invalid.example';
@@ -168,6 +169,7 @@ export function installNetworkGuard(target = globalThis, onBlocked = () => {}) {
     };
   }
 
+  /** @type {any} */
   const XHR = target.XMLHttpRequest;
   if (XHR && XHR.prototype) {
     const open = XHR.prototype.open;

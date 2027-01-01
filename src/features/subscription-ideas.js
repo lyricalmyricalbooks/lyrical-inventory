@@ -142,7 +142,7 @@ async function _tcPersistBankUpdates({ updates = null, releaseIds = [], freshBan
 
 /**
  * Bring every subscription up to date with what the bank and the ledger show.
- * @param {{force?: boolean, now?: number | Date, freshBankData?: object | null, autoAttach?: boolean}} [opts]
+ * @param {{force?: boolean, now?: number | Date, freshBankData?: Record<string, any> | null, autoAttach?: boolean}} [opts]
  */
 async function reconcileSubscriptionsLive({ force = false, now = Date.now(), freshBankData = null, autoAttach = true } = {}) {
   _tcEnsureBankSyncSubscribed();

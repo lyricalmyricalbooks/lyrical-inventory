@@ -33,10 +33,10 @@ function bookToChange(bookId) {
 /**
  * Remember everything a book holds, and give back a function that puts it all back. The same rows and lists are kept,
  * not copies of them: a screen may be holding one.
- * @param {object} whole
+ * @param {Record<string, any>} whole
  */
 function remember(whole) {
-  /** @type {Map<object, any>} */
+  /** @type {Map<Record<string, any>, any>} */
   const before = new Map();
   const visit = (/** @type {any} */ thing) => {
     if (!thing || typeof thing !== 'object' || before.has(thing)) return;

@@ -49,7 +49,7 @@ export function needsReceiptAmount(row = {}) {
  * this keeps today's actual fallback: whatever `reference` Gemini or the
  * owner typed, blank or not.
  */
-export function receiptDraftRef({ msgId, rowIndex, reference } = {}, { totalForMsg = 1 } = {}) {
+export function receiptDraftRef(/** @type {{ msgId?: any, rowIndex?: any, reference?: any }} */ { msgId, rowIndex, reference } = {}, { totalForMsg = 1 } = {}) {
   const id = clean(msgId);
   if (!id) return clean(reference);
   return totalForMsg > 1 ? `receipt-email:${id}:${Number(rowIndex) || 0}` : `receipt-email:${id}`;

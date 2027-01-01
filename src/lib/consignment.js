@@ -273,8 +273,8 @@ export function consignmentSyncPayload(book, e) {
  * catalogue-wide inventory numbers (sent, sold, outstanding) and associated book titles.
  *
  * @param {Record<string, import('../types/ledger').BookState>} states - State map keyed by bookId
- * @param {Array<{id: string, title: string}>} bookList - List of book definitions
- * @returns {Array<object>} Sorted list of unique consignment stores
+ * @param {Array<{id: string, title?: string}>} bookList - List of book definitions
+ * @returns {Array<Record<string, any>>} Sorted list of unique consignment stores
  */
 export function collectUniqueConsignmentStores(states, bookList) {
   if (!states || typeof states !== 'object') return [];

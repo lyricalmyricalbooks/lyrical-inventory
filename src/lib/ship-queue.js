@@ -82,7 +82,7 @@ export function storefrontSaysShipped(order = {}) {
  * the ledger already calls shipped, pick-ups, and anything older than
  * `withinDays` — an order that old went out some other way.
  */
-export function bigCartelShipQueue(orders = [], {
+export function bigCartelShipQueue(orders = [], /** @type {{ shipped?: Set<any>, pickups?: Set<any>, hidden?: Set<any>, orderNumber?: (...args: any[]) => any, reversed?: (...args: any[]) => any, normalize?: (...args: any[]) => any, now?: any, withinDays?: number }} */ {
   shipped = new Set(),
   pickups = new Set(),
   hidden = new Set(),

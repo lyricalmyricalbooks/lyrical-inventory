@@ -17,7 +17,7 @@ npm run lint:contrast  # colour-contrast ratchet (scripts/contrast-baseline.json
 npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
 npm run lint:buttons   # every button is in scripts/every-button.map.mjs
 npm run check:styles   # computed-style snapshot: --out=before.json, change CSS, --compare=before.json
-npm run typecheck      # tsc over all of src (JSDoc types) as a ratchet: scripts/types-baseline.json only goes down (--update after fixing, --list <file> to see what is left)
+npm run typecheck      # tsc over all of src (JSDoc types, record shapes in src/types/); nothing is reported, and nothing may be
 npm run build          # Vite production build; npm run check:size checks the bundle budget
 npm run e2e            # browser walk-throughs: fair day, website order, offline sale, a long day left open, a slow start, speed (scripts/e2e/)
 npm run shots          # phone screenshots (scripts/phone-shots/)

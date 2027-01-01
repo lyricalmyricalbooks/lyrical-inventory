@@ -444,7 +444,7 @@ export function createHome(host) {
     addRule,
     markWrong,
     /** Back to the chat, on the conversation when one was just asked for. */
-    toChat({ talk } = {}) {
+    toChat(/** @type {{ talk?: any }} */ { talk } = {}) {
       view = 'chat';
       if (talk !== undefined) talking = talk;
     },

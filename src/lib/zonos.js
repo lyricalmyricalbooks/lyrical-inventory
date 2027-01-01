@@ -277,7 +277,7 @@ export async function testZonosConnection(apiKey) {
 /**
  * Calculate Landed Cost (Duties, Taxes, Clearance Fees) via Zonos GraphQL API
  */
-export async function calculateZonosLandedCost({
+export async function calculateZonosLandedCost(/** @type {{ apiKey?: string, origin?: Record<string, any>, destination?: Record<string, any>, items?: any[], parcel?: Record<string, any>, shippingRate?: Record<string, any>, incoterm?: string, currency?: string }} */ {
   apiKey,
   origin = {},
   destination = {},
@@ -497,7 +497,6 @@ export function estimateOfflineLandedCost({
   destCountryCode = 'US',
   declaredValueCad = 25.00,
   shippingCostCad = 15.00,
-  _hsCode = '490199'
 }) {
   const dest = String(destCountryCode || 'US').toUpperCase();
   const value = Math.max(0, parseFloat(declaredValueCad || 0));

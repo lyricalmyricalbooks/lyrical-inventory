@@ -201,7 +201,7 @@ export function subscriptionCandidate(receipt = {}, sub = {}, expenses = [], { l
   }).filter(Boolean);
   if (!options.length) return null;
 
-  options.sort((a, b) => (a.covered - b.covered) || (a.gapDays - b.gapDays) || (a.charge.date < b.charge.date ? -1 : 1));
+  options.sort((a, b) => (Number(a.covered) - Number(b.covered)) || (a.gapDays - b.gapDays) || (a.charge.date < b.charge.date ? -1 : 1));
   const best = options[0];
   // A name that only resembles the subscription's, or a charge that already
   // has its receipt, is only this charge if the money says so too.
@@ -230,9 +230,9 @@ export function matchReceiptToSubscription(receipt = {}, subscriptions = [], exp
   const candidates = (subscriptions || [])
     .map(sub => subscriptionCandidate(receipt, sub, expenses))
     .filter(Boolean)
-    .sort((a, b) => (b.amountMatches - a.amountMatches)
+    .sort((a, b) => (Number(b.amountMatches) - Number(a.amountMatches))
       || (IDENTITY_RANK[b.identity] - IDENTITY_RANK[a.identity])
-      || (a.covered - b.covered)
+      || (Number(a.covered) - Number(b.covered))
       || (a.gapDays - b.gapDays));
   if (!candidates.length) return null;
 

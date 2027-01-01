@@ -24,7 +24,7 @@ export function parseSubmissionData(data) {
   if (typeof value === 'string') {
     try { value = JSON.parse(value); } catch (_) { return null; }
   }
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  return value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : null;
 }
 
 /**

@@ -127,8 +127,8 @@ function unsureInvoice(inv, state, bookCur) {
  * (sales/payouts, consignment payments & open invoices, author debt repayments,
  * and refundable expenses).
  * @param {object} [ctx]
- * @param {Record<string, any>} [ctx.books]
- * @param {Record<string, any>} [ctx.states]
+ * @param {object} [ctx.books]
+ * @param {object} [ctx.states]
  * @param {any[]} [ctx.expenses]
  * @param {any[]} [ctx.bookCosts]
  * @param {any[]} [ctx.invoices]
@@ -507,13 +507,13 @@ function linkLabel(link, byId) {
 /**
  * Partition all Money-In lines into clear accounting workflow buckets.
  * @param {any[]} lines
- * @param {object} opts
+ * @param {Record<string, any>} opts
  * @returns {{
  *   ready: any[], review: any[], matched: any[], filedIncome: any[],
  *   transferIn: any[], ownerContrib: any[], skipped: any[], all: any[]
  * }}
  */
-export function sortDeposits(lines, {
+export function sortDeposits(lines, /** @type {{ depositAnswers?: Record<string, any>, depositLinks?: Record<string, any>, incomeFiledIds?: Set<any>, copyIds?: Set<any>, transferInMap?: Map<any, any>, refundMap?: Map<any, any>, refundHints?: Map<any, any>, stores?: any[], rules?: any[], pool?: any[], payouts?: Map<any, any> }} */ {
   depositAnswers = {},
   depositLinks = {},
   incomeFiledIds = new Set(),

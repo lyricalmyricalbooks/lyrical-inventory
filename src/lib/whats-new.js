@@ -131,7 +131,7 @@ const LONG_DAY_FMT = new Intl.DateTimeFormat([], { weekday: 'long', day: 'numeri
 /** "just now" / "3 hours ago" / "yesterday" / "4 days ago" / "on 2 Sep". */
 export function relativeWhen(date, now = new Date()) {
   if (!(date instanceof Date) || isNaN(date)) return '';
-  const mins = Math.round((now - date) / 60000);
+  const mins = Math.round((now.getTime() - date.getTime()) / 60000);
   if (mins < 2) return 'just now';
   if (mins < 60) return `${mins} minutes ago`;
   const hours = Math.round(mins / 60);

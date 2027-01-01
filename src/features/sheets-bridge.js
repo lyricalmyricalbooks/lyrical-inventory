@@ -147,6 +147,7 @@ async function backfillAndResync() {
 async function notifyPublisherSubmission(kind, data, summary) {
   if (isCloudRoute('mail')) {
     try {
+      /** @type {Partial<import('../types/ledger').Book>} */
       const book = (typeof getBook === 'function') ? getBook() : (BOOKS && BOOKS[activeBook]) || {};
       await callCloud(
         'mail',
@@ -172,6 +173,7 @@ async function notifyPublisherSubmission(kind, data, summary) {
   const url = sheetsUrl || notifyUrl;
   if (!url) return;
   try {
+    /** @type {Partial<import('../types/ledger').Book>} */
     const book = (typeof getBook === 'function') ? getBook() : (BOOKS && BOOKS[activeBook]) || {};
     await postToSheets({
       version: 2,

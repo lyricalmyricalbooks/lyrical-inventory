@@ -95,6 +95,7 @@ async function simulatePostToSheets(body) {
     const currency = item.currency || item.paymentCurrency || 'EUR';
     const total = item.amountDue ?? item.total ?? 0;
 
+    /** @type {string | number} */
     let cad = '';
     if (currency === 'CAD') {
       cad = total;

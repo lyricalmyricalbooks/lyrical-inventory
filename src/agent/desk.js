@@ -371,9 +371,10 @@ export async function mount(app) {
   };
   // Two ways out to a model: plain fetch, and the cloud function Vertex uses.
   // Both count against the same daily limit.
-  const budget = async (...args) => {
+  /** @type {typeof fetch} */
+  const budget = async (input, init) => {
     spendCall();
-    return fetch(...args);
+    return fetch(input, init);
   };
   const cloudBudget = async (...args) => {
     spendCall();
@@ -815,7 +816,7 @@ export async function mount(app) {
     }
     if (authorized()) draw();
   }
-  function draw({ preserveDrafts = true } = {}) {
+  function draw(/** @type {{ preserveDrafts?: boolean }} */ { preserveDrafts = true } = {}) {
     if (!authorized()) return hide();
     if (!active || !intel) return;
     const front = page === 'assistant';

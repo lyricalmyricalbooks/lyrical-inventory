@@ -28,7 +28,7 @@ function validDay(y, m, d) {
  * @param {{ order?: 'mdy'|'dmy', todayStr: string, excelSerial?: (n: number) => string|null }} opts
  * @returns {{ date: string, issue: null|'ambiguous'|'unreadable'|'missing'|'shortYear' }}
  */
-export function parseImportDate(raw, { order = 'mdy', todayStr, excelSerial } = {}) {
+export function parseImportDate(raw, /** @type {{ order?: string, todayStr?: any, excelSerial?: any }} */ { order = 'mdy', todayStr, excelSerial } = {}) {
   if (raw instanceof Date) {
     if (isNaN(raw)) return { date: todayStr, issue: 'unreadable' };
     // SheetJS (0.18, cellDates) builds a date cell as LOCAL midnight, so read

@@ -708,7 +708,7 @@ export function setInvoiceBillToMode(mode, { silent = false } = {}) {
   if (personGroup) personGroup.hidden = !person;
   if (personDetails) personDetails.hidden = !person;
 
-  for (const [id, on] of [['inv-billto-tab-store', !person], ['inv-billto-tab-person', person]]) {
+  for (const [id, on] of /** @type {Array<[string, boolean]>} */ ([['inv-billto-tab-store', !person], ['inv-billto-tab-person', person]])) {
     const btn = $(id);
     if (!btn) continue;
     btn.classList.toggle('active', on);
@@ -977,7 +977,7 @@ function setInvoiceDiscountUI(type, value) {
 
 function syncInvoiceDiscountControls() {
   const t = getInvoiceDiscountType();
-  for (const [id, on] of [['inv-disc-mode-percent', t === 'percent'], ['inv-disc-mode-flat', t === 'flat']]) {
+  for (const [id, on] of /** @type {Array<[string, boolean]>} */ ([['inv-disc-mode-percent', t === 'percent'], ['inv-disc-mode-flat', t === 'flat']])) {
     const btn = $(id);
     if (!btn) continue;
     btn.classList.toggle('active', on);
@@ -1235,6 +1235,7 @@ export function saveInvoice(status) {
   const invoiceCurCode = getInvoiceCurrency();
   const invoiceCurSym = getSym(invoiceCurCode); // e.g. "US$", "€"
 
+  /** @type {import('../types/ledger').Invoice} */
   const payload = {
     id: invoiceCtx.editingId || ('inv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7)),
     num,

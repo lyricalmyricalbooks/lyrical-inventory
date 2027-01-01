@@ -1462,6 +1462,7 @@ async function runSetupCheck() {
       announce('App AI keys are saved and ready to scan.');
       return;
     }
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     // Settings being present is not the same as them working. When the
     // deployment can prove it, make it actually call Gemini once — a key Google
@@ -1521,6 +1522,7 @@ async function ensureServiceReady() {
   if (isCloudRoute('receiptAi')) {
     if (serviceReadyFor === 'cloud-ai') return endpoint;
     announce('Checking your Cloud receipt reading service…');
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     if (result.level === 'ready' && result.report?.capabilities?.receiptSelfTest) {
       result = describeAiTest(await testReceiptAiService({ endpoint }));
@@ -1540,6 +1542,7 @@ async function ensureServiceReady() {
   if (!endpoint) throw new Error('Connect your Google Sheet first — the finder reads receipts through that same script.');
   if (serviceReadyFor === endpoint || serviceReadyFor === 'app-ai') return endpoint;
   announce('Checking your receipt reading service…');
+  /** @type {Record<string, any>} */
   let result = await checkReceiptFinderService({ endpoint });
   // Prove the key before spending a single Gmail read on it. Checking only that
   // the setting exists is what let a scan work through a mailbox failing every

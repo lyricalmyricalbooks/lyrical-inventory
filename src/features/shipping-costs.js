@@ -35,7 +35,7 @@ export async function editPostageCost(bookId, orderIdentifier) {
   const h = findShippingLedgerOrder(bookId, orderIdentifier);
   if (!h) return;
 
-  const current = h.postagePaid || 0;
+  const current = /** @type {any} */ (h.postagePaid || 0);
   const input = await promptDialog(`What did you pay to ship order ${h.num}, in Canadian dollars?`, current, { title: 'Postage paid', okLabel: 'Save', inputType: 'number' });
   if (input === null) return;
 

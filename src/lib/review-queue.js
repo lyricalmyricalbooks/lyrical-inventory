@@ -145,7 +145,7 @@ function capitalize(text) {
  * The reasons are the ways filing it untouched could put something wrong in
  * the books — the same conditions isReadyToFile() uses, said in words.
  */
-export function receiptReviewItem(draft = {}, {
+export function receiptReviewItem(draft = {}, /** @type {{ duplicate?: boolean, index?: number, subscription?: any, separateFrom?: string, shippo?: any, separateFromShippo?: boolean }} */ {
   duplicate = false,
   index = 0,
   subscription = null,
@@ -435,7 +435,7 @@ export function labelReviewItem(expense = {}, { needsAmount = false, needsOrder 
  * — the caller decides what counts as unfinished, so this and the worklists it
  * links to can never disagree about it.
  */
-export function buildReviewQueue({
+export function buildReviewQueue(/** @type {{ receiptDrafts?: any[], isDuplicate?: (...args: any[]) => any, subscriptionMatch?: (...args: any[]) => any, shippoMatch?: (...args: any[]) => any, labels?: any[], doubles?: any[] }} */ {
   receiptDrafts = [],
   isDuplicate = () => false,
   subscriptionMatch = () => null,

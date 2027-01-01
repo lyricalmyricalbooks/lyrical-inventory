@@ -48,7 +48,7 @@ export function shippoTransactionId(expense = {}) {
  * order's postage nets to zero instead of the credit landing in the
  * "unmatched postage" pile.
  */
-export function refundCredit(original, { refundId, date, prefix = 'shippo-refund' } = {}, idSeed = Date.now()) {
+export function refundCredit(original, /** @type {{ refundId?: any, date?: string, prefix?: string }} */ { refundId, date, prefix = 'shippo-refund' } = {}, idSeed = Date.now()) {
   const entry = refundExpense({ id: refundId, date }, original, idSeed);
   if (!entry) return null;
   entry.ref = `${prefix}:${refundId}`;

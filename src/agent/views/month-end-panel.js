@@ -116,7 +116,7 @@ function renderFeedCoverageHtml(feedCoverage) {
 
 export function renderMonthEndPanel(
   review,
-  { esc = escapeHtml, btn, feedCoverage = [], authorSubmissionsPending = 0, selectedMonth = '' } = {},
+  /** @type {{ esc?: any, btn?: any, feedCoverage?: any[], authorSubmissionsPending?: number, selectedMonth?: string }} */ { esc = escapeHtml, btn, feedCoverage = [], authorSubmissionsPending = 0, selectedMonth = '' } = {},
 ) {
   if (!review || typeof review !== 'object') {
     return emptyStateHtml(
@@ -283,6 +283,7 @@ export async function loadAndRenderMonthEndPanel({
   expectedPublisherUid = '',
   esc = escapeHtml,
 } = {}) {
+  /** @type {Record<string, any>} */
   const ctx = context || {};
   const input = ctx.input || {};
   const rawFeeds = typeof ctx.monthEndFeeds === 'function' ? ctx.monthEndFeeds() : ctx.monthEndFeeds || null;

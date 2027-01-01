@@ -725,7 +725,7 @@ async function handleBookRestoreImportFile(e) {
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
-      const data = JSON.parse(event.target.result);
+      const data = JSON.parse(String(event.target.result));
       if (!data.BOOKS || typeof data.BOOKS !== 'object' || !Object.keys(data.BOOKS).length) {
         throw new Error('Invalid backup format: no books found');
       }
@@ -757,7 +757,7 @@ async function handleBackupImportFile(e) {
   const reader = new FileReader();
   reader.onload = async (event) => {
     try {
-      const data = JSON.parse(event.target.result);
+      const data = JSON.parse(String(event.target.result));
       if (!data.BOOKS || !data.states) throw new Error('Invalid backup format: Missing core data');
 
       if (!(await confirmDialog('Are you sure? This will OVERWRITE your entire existing database and reload the app.', { title: 'Restore from file', okLabel: 'Overwrite & restore', danger: true }))) {

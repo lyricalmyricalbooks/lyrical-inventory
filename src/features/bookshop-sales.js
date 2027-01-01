@@ -375,7 +375,7 @@ export async function markHistoryConsignmentPaid(num) {
       x.storeName === h.notes &&
       x.date === h.date &&
       (x.qty || 0) === (h.qty || 0) &&
-      Math.abs((x.amountDue || 0) - (h.price * h.qty)) < 0.01
+      Math.abs((Number(x.amountDue) || 0) - (Number(h.price) * Number(h.qty))) < 0.01
     );
   }
   if (!e) {

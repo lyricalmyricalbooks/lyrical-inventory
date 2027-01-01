@@ -225,6 +225,7 @@ function receiptFinderDependencies() {
         if (held) return held;
         const amt = roundCents(Number(amount) || 0);
         const cur = normalizeCurrencyCode(currency, getBookCurrencyCode(BOOKS[targetBook]));
+        /** @type {Record<string, any>} */
         const entry = {
           id: Date.now() + Math.floor(Math.random() * 1000),
           date: date || today(),
@@ -276,6 +277,7 @@ function receiptFinderDependencies() {
       TAX_CENTER.businessIncome = TAX_CENTER.businessIncome || [];
       const held = TAX_CENTER.businessIncome.find(row => row && !row.voided && row.bankLine === bankLine);
       if (held) return held;
+      /** @type {Record<string, any>} */
       const entry = {
         id: Date.now() + Math.floor(Math.random() * 1000),
         date: String(date || today()).slice(0, 10),
@@ -457,7 +459,7 @@ async function saveCostReceipts({ row, book }, refs, fields = {}) {
  * in and run it: the shop's name and the days around the cost. Used by "Find
  * the receipt" on bank charges and on Checks cards. False when it couldn't open.
  */
-async function openGmailFinder({ query, from, to } = {}) {
+async function openGmailFinder(/** @type {{ query?: any, from?: any, to?: any }} */ { query, from, to } = {}) {
   if (typeof window.switchReceiptsSubTab === 'function') window.switchReceiptsSubTab('email-import');
   switchEmailImportTab('gmail');
   const panel = $('email-panel-gmail');

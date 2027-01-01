@@ -98,7 +98,7 @@ export const roundCents = (n) => {
 // re-exported here because most screens import it alongside fmt().
 export { fmtD, fmtPaperD } from './dates.js';
 
-/** @param {Book | null | undefined} book @returns {string} */
+/** @param {Pick<Book, 'currency'> | null | undefined} book @returns {string} */
 export function getBookCurrencyCode(book) {
   const c = (book && book.currency) || 'EUR';
   return CURRENCY_SYMBOL_TO_CODE[c] || (String(c).length === 3 ? c : 'EUR');

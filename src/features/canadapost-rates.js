@@ -165,7 +165,7 @@ function hideCanadaPostRatesCard() {
   card.innerHTML = '';
 }
 
-function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisabled, errorNote, isTest, quotedFor } = {}) {
+function renderCanadaPostRatesCard(quotes, /** @type {{ stCountryCode?: any, isOffline?: any, isDisabled?: any, errorNote?: any, isTest?: any, quotedFor?: any }} */ { stCountryCode, isOffline, isDisabled, errorNote, isTest, quotedFor } = {}) {
   const card = $('canadapost-rates-card');
   if (!card) return;
   card.style.display = 'block';

@@ -67,7 +67,7 @@ function openRouterHeaders(apiKey) {
  * Validate a saved key, then make the smallest practical model request.
  * @param {{apiKey?: string, model?: string, fetchImpl?: typeof fetch}} [ask]
  */
-export async function testOpenRouterConnection({
+export async function testOpenRouterConnection(/** @type {{ apiKey?: string, model?: any, fetchImpl?: typeof fetch, signal?: AbortSignal }} */ {
   apiKey,
   model = DEFAULT_OPENROUTER_MODEL,
   fetchImpl = (typeof fetch === 'function' ? fetch.bind(globalThis) : null),
@@ -297,7 +297,7 @@ async function openRouterResetsLater(res, now = Date.now()) {
  * and a figure from Google are not equally trustworthy, and the publisher is
  * entitled to know which one they are reading.
  */
-export async function runOpenRouterTurn({
+export async function runOpenRouterTurn(/** @type {{ apiKey?: string, model?: any, history?: any[], userText?: any, tools?: any[], ctx?: Record<string, any>, systemInstruction?: string, fetchImpl?: typeof fetch, signal?: AbortSignal, maxRounds?: any, executeTool?: any, onToolStep?: any, beforeRound?: any }} */ {
   apiKey,
   model,
   history = [],
@@ -395,7 +395,7 @@ const NO_PROVIDER = /no endpoints found|no available providers?|provider.*(?:una
 
 /**
  * Read structured text, images or PDFs using the same saved backup as chat.
- * @param {{apiKey?: string, model?: string, parts?: import('./vertex-chat.js').AiPart[], schema?: object,
+ * @param {{apiKey?: string, model?: string, parts?: import('./vertex-chat.js').AiPart[], schema?: Record<string, any>,
  *   maxOutputTokens?: number, signal?: AbortSignal, fetchImpl?: typeof fetch}} [ask]
  */
 export async function runOpenRouterRead({
@@ -405,6 +405,7 @@ export async function runOpenRouterRead({
   if (!apiKey?.trim()) throw new Error('No backup AI key is set');
   const content = parts.map(part => {
     if (typeof part.text === 'string') return { type: 'text', text: part.text };
+    /** @type {{ mime_type?: string, mimeType?: string, data?: string }} */
     const file = part.inline_data || part.inlineData;
     const mime = file?.mime_type || file?.mimeType;
     if (!file?.data || !mime) throw new Error('The backup reader cannot open this attachment');

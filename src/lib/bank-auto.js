@@ -30,9 +30,9 @@ export function authorsOwed(books = {}, states = {}) {
  * @param {Map<string, any>} o.history
  * @param {number} o.limit
  * @param {any[]} o.lines
- * @param {Record<string, any>} [o.depositAnswers]
- * @param {Record<string, any>} [o.books]
- * @param {Record<string, any>} [o.states]
+ * @param {object} [o.depositAnswers]
+ * @param {object} [o.books]
+ * @param {object} [o.states]
  * @param {Set<string>} [o.locked]
  * @param {string} [o.from]  the first day still worth filing
  * @returns {Map<string, any>}  line id → { auto, why, code?, author?, books? }

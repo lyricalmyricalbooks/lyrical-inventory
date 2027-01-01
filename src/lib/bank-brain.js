@@ -88,6 +88,7 @@ const top = counts => {
 // ── The bank's own shop type (Plaid's personal finance category) ───────────
 // Detailed types first, then the broad one. A personal type only suggests
 // Personal: a publisher's groceries are rarely a business cost.
+/** @type {Array<[RegExp, string]>} */
 const PLAID_DETAIL = [
   [/POSTAGE_AND_SHIPPING/, 'Shipping & Postage'],
   [/OFFICE_SUPPLIES/, 'Office Supplies'],
@@ -111,7 +112,7 @@ export function plaidWords(line) {
 
 /**
  * What the bank's own shop type suggests: {as, category, words} or null.
- * @param {object} line
+ * @param {Record<string, any>} line
  * @param {string[]} [allowed] the publisher's categories; a category not in it is dropped
  */
 export function plaidHint(line, allowed = null) {
@@ -134,16 +135,16 @@ export function plaidHint(line, allowed = null) {
  * The best answer for a charge, how sure, and why. Null when nothing at all
  * points anywhere.
  *
- * @param {object} line
+ * @param {Record<string, any>} line
  * @param {object} ctx
  * @param {Map} [ctx.history]   shopHistory()
- * @param {object|null} [ctx.rule]  the publisher's bank rule for this charge
- * @param {(line:object)=>string} [ctx.sortingRule]  a Sorting rule's category
- * @param {(line:object)=>string} [ctx.habit]  how this shop's receipts were filed
- * @param {(line:object)=>string} [ctx.words]  the app's word list (keyword category)
- * @param {object} [ctx.ai]     {as, cat, alt, why} from an AI guess, if one was asked
+ * @param {Record<string, any>|null} [ctx.rule]  the publisher's bank rule for this charge
+ * @param {(line:Record<string, any>)=>string} [ctx.sortingRule]  a Sorting rule's category
+ * @param {(line:Record<string, any>)=>string} [ctx.habit]  how this shop's receipts were filed
+ * @param {(line:Record<string, any>)=>string} [ctx.words]  the app's word list (keyword category)
+ * @param {Record<string, any>} [ctx.ai]     {as, cat, alt, why} from an AI guess, if one was asked
  * @param {string[]} [ctx.allowed] the publisher's categories
- * @returns {{as:string, category:string, level:'sure'|'likely'|'guess', by:string, why:string, alt?:string, rule?:object}|null}
+ * @returns {{as:string, category:string, level:'sure'|'likely'|'guess', by:string, why:string, alt?:string, rule?:Record<string, any>}|null}
  */
 export function guessCharge(line, ctx = {}) {
   const allowed = Array.isArray(ctx.allowed) ? ctx.allowed : null;
@@ -192,6 +193,7 @@ export function guessCharge(line, ctx = {}) {
   if (!hints.length) return null;
   const first = hints[0];
   const agree = hints.slice(1).find(o => o.as === first.as && (first.as !== 'business' || o.category === first.category));
+  /** @type {ReturnType<typeof guessCharge>} */
   const guess = { as: first.as, category: first.category || (first.as === 'business' ? bestCat : ''), level: agree ? 'likely' : 'guess', by: first.by, why: agree ? `${first.why}, and ${agree.by === 'ai' ? 'the AI agrees' : 'the shop name agrees'}` : first.why };
   const alt = hints.find(o => o.alt)?.alt || hints.find(o => o.as === 'business' && o.category && o.category !== guess.category)?.category;
   if (alt && alt !== guess.category) guess.alt = alt;

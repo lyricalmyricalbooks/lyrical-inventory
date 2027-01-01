@@ -918,9 +918,9 @@ function automationSignals(ctx, out) {
 /**
  * Everything that wants the publisher's attention right now.
  *
- * @param {Object} input
- * @param {Array}  input.books        books to scan — the caller filters out test books
- * @param {Object} input.states       bookId → state
+ * @param {Object} [input]
+ * @param {Array}  [input.books]        books to scan — the caller filters out test books
+ * @param {Object} [input.states]       bookId → state
  * @param {Object} [input.sheets]     `{connected, deployedVersion, expectedVersion}`
  * @param {Object} [input.sync]       `{online, pending, failed}`
  * @param {Array}  [input.integrations] `[{id, label, failing, detail}]`
@@ -928,6 +928,8 @@ function automationSignals(ctx, out) {
  * @param {Object} [input.taxCenter]   the tax centre's own state — business expenses, recurring costs, settings
  * @param {Object} [input.tripsSummary] declared trips/events, keyed by name — same shape the Missing Costs scan already uses
  * @param {string} [input.today]      'YYYY-MM-DD', for invoice due dates
+ * @param {Object} [input.openCall]   the open call's own counts
+ * @param {Object} [input.automation] what the automatic checks could not finish
  * @returns {{signals: Array, total: number, urgent: number, byGroup: Object}}
  *          `signals` is sorted most urgent first. A shop with nothing to do
  *          gets an empty array — that is what makes the panels self-clearing.

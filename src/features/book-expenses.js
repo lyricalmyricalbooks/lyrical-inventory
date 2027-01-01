@@ -62,7 +62,7 @@ function _reqPromise(req) {
 
 function _txPromise(tx) {
   return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => resolve(undefined);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
   });
@@ -172,7 +172,7 @@ async function voidExpense(id) {
  * Take one expense off a book and save. The caller has already asked.
  * `sheetsId` also removes a Google Sheet row this device has not tracked yet.
  */
-async function removeBookExpense(bookId, id, { sheetsId } = {}) {
+async function removeBookExpense(bookId, id, /** @type {{ sheetsId?: any }} */ { sheetsId } = {}) {
   if (!states[bookId]) return;
   const { saved } = changeBook(bookId, 'Expense removed', (s) => { s.expenses = (s.expenses || []).filter(e => e.id !== id); });
   if (bookId === activeBook) renderExpenses();

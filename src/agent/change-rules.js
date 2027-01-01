@@ -85,7 +85,7 @@ function shown(kind, { id, bookId, rec }, ctx) {
   const book = ctx.books?.[bookId]?.title;
   const cancelled = rec.voided ? { cancelled: true } : {};
   const cur = bookId ? getBookCurrencyCode(ctx.books[bookId] || {}) : '';
-  if (BANK_FIELDS[kind]) return bankSeen(kind, id, rec, ctx);
+  if (BANK_FIELDS[kind]) return bankSeen(kind, id, rec);
   if (SETTING_FIELDS[kind]) return settingSeen(kind, id, rec);
   if (PRESS_FIELDS[kind]) return pressSeen(kind, id, rec, ctx, bookId);
   switch (kind) {
@@ -120,6 +120,7 @@ export const lookUpTool = {
 };
 
 const LIMIT = 25;
+/** @returns {Record<string, any>} */
 export function lookUpRecords(args = {}, ctx) {
   const { kind } = args;
   if (!KINDS.includes(kind)) return { error: 'There is no such kind of record.' };

@@ -35,6 +35,7 @@ export function loadExternalScript(src) {
     return Promise.resolve();
   }
 
+  /** @type {Promise<void>} */
   const pending = new Promise((resolve, reject) => {
     const script = existing || document.createElement('script');
 

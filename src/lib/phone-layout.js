@@ -354,8 +354,9 @@ export function initPhoneLayouts(root, { closeModal = (id) => globalThis.attempt
       const table = mutation.target.closest?.('table');
       if (table) tables.add(table);
       if (phone && mutation.target.matches?.(LEAD_EMOJI_HOSTS)) wrapLeadEmoji(mutation.target);
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType !== 1) continue;
+      for (const added of mutation.addedNodes) {
+        if (added.nodeType !== 1) continue;
+        const node = /** @type {Element} */ (added);
         if (node.matches('table')) tables.add(node);
         node.querySelectorAll('table').forEach(t => tables.add(t));
         if (phone) wrapLeadEmojiIn(node);

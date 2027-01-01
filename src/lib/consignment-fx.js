@@ -29,9 +29,9 @@ const positive = v => {
  *
  * @param {{qty:number, unitPrice:number, commission:number, saleCur?:string,
  *          bookCur:string, fxRate?:number}} args
- * @returns {{gross:number, due:number, sale:object|null}|null}
+ * @returns {{gross:number, due:number, sale:Record<string, any>|null}|null}
  */
-export function consignmentSaleAmounts({ qty, unitPrice, commission, saleCur, bookCur, fxRate }) {
+export function consignmentSaleAmounts(/** @type {{ qty?: number, unitPrice?: any, commission?: any, saleCur?: any, bookCur?: any, fxRate?: any }} */ { qty, unitPrice, commission, saleCur, bookCur, fxRate }) {
   const book = normalizeCurrencyCode(bookCur, 'CAD');
   const cur = normalizeCurrencyCode(saleCur || book, book);
   const units = Number(qty) || 0;
@@ -121,7 +121,7 @@ export function consignmentFxSummary(entry, bookCur) {
  * last row takes the rounding remainder, so the shares add up to the payment
  * exactly. Returns one record per row, in order.
  *
- * @param {object} payment  a consignmentPaymentRecord()
+ * @param {Record<string, any>} payment  a consignmentPaymentRecord()
  * @param {Array<{amountDue:number}>} rows
  */
 export function splitConsignmentPayment(payment, rows) {

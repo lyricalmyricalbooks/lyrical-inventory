@@ -13,6 +13,7 @@ const LETTER_OWN = { address: 'Address', email: 'Email', phone: 'Phone', recipie
 const s = (id, label, of, more = {}) => ({ id, label, of, kind: 'text', max: 300, ...more });
 const on = (id, label, of, more = {}) => s(id, label, of, { kind: 'switch', ...more });
 /** Every setting the assistant can change. `of` reads it from ctx.settings; `own` is contact details. */
+/** @type {Record<string, any>[]} */
 export const SETTINGS = [
   s('invoice.name', 'Business name on invoices', (c) => c.invoice.name || 'Lyricalmyrical Books'),
   s('invoice.email', 'Email on invoices', (c) => c.invoice.email, { own: true }),

@@ -311,6 +311,7 @@ export async function addIsbnToApp(id) {
 // ── One book's details ─────────────────────────────────────────────────────
 
 const YES_NO_BLANK = [['', 'My usual: no returns'], ...RETURN_CHOICES];
+/** @type {Array<[string, string, Record<string, any>[]]>} */
 const SECTIONS = [
   ['sale', 'How it’s sold', [
     { f: 'status', label: 'Availability', choices: STATUS_CHOICES, wide: true, hint: 'With “Follow my stock count”, BookNet hears in stock or out of stock from the copies you have.' },
@@ -356,6 +357,7 @@ const SECTIONS = [
   ]],
 ];
 
+/** @type {(choice: any[], chosen: any) => string} */
 const option = ([value, label], chosen) => `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`;
 const fieldId = (f) => `bk-f-${f}`;
 

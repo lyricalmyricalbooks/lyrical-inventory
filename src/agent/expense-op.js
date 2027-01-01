@@ -108,7 +108,7 @@ export function approvedExpenseFingerprint(op) {
 }
 
 /** Builds a permanent book-expense operation record ready to store in the journal. */
-export function buildBookExpenseOperation({
+export function buildBookExpenseOperation(/** @type {{ operationId?: any, proposalId?: string, bookId?: string, book?: import('../types/ledger').Book, expense?: import('../types/ledger').ExpenseRow, bankLine?: string, bankAccount?: string, receiptRefs?: any[], emailMsgId?: string, fileHash?: string, hasFileToUpload?: boolean, allowSharedReceipt?: boolean, now?: any }} */ {
   operationId,
   proposalId = '',
   bookId,
@@ -185,6 +185,7 @@ export function buildBookExpenseOperation({
 /** Materializes the book expense object stamped with its permanent `operationId`. */
 export function buildExpenseRecord(op, nowIso = new Date().toISOString()) {
   const v = op.approvedValues;
+  /** @type {import('../types/ledger').ExpenseRow} */
   const row = {
     id: op.expenseId,
     operationId: op.operationId,

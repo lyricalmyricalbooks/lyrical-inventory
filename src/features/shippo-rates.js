@@ -145,6 +145,7 @@ function shippoRateRules(opts) {
   const filled = (v) => String(v ?? '').trim().length > 0;
   const positive = (v) => parseFloat(v) > 0;
 
+  /** @type {Array<{ id: string, label: string, msg: string, test: (value: any, el?: Element) => boolean }>} */
   const rules = [
     { id: 'sf-name', label: 'Sender name', msg: 'Who is the parcel coming from?', test: filled },
   ];
@@ -209,7 +210,7 @@ export function shippoRateFormState() {
   return { rules, missing, international };
 }
 
-export function setCarrierTilePrice(carrier, amounts, { currency = 'CAD', estimate = false, fingerprint } = {}) {
+export function setCarrierTilePrice(carrier, amounts, /** @type {{ currency?: string, estimate?: boolean, fingerprint?: any }} */ { currency = 'CAD', estimate = false, fingerprint } = {}) {
   const valid = (amounts || []).map(Number).filter(n => Number.isFinite(n) && n > 0);
   _carrierTilePrices[carrier] = valid.length
     ? { amount: Math.min(...valid), currency, estimate, fingerprint: fingerprint ?? shippingFormFingerprint() }

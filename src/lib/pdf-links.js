@@ -48,7 +48,7 @@ function num(value) {
  * half on the far side of the break is not clickable by virtue of the same
  * annotation being on the wrong page.
  */
-export function pdfLinkPlacements(rects, { scale, margin = 0, contentHeight, pageCount = 1 } = {}) {
+export function pdfLinkPlacements(rects, /** @type {{ scale?: any, margin?: number, contentHeight?: any, pageCount?: number }} */ { scale, margin = 0, contentHeight, pageCount = 1 } = {}) {
   const k = num(scale);
   const top = num(margin) ?? 0;
   const span = num(contentHeight);

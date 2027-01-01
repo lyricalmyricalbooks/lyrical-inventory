@@ -770,7 +770,7 @@ export function getLastPurchasedShipmentContext() {
  * carry a "POSTAGE PAID / PORT PAYÉ" indicia and nothing to contradict it,
  * which is exactly the wrong way round.
  */
-export function generateCanadaPostLabelSvg({
+export function generateCanadaPostLabelSvg(/** @type {{ serviceCode?: string, serviceName?: string, trackingPin?: string, _shipmentId?: string, orderNum?: string, sender?: Record<string, any>, destination?: Record<string, any>, parcel?: Record<string, any>, customs?: any, declarationId?: string, customerNumber?: string }} */ {
   serviceCode = 'DOM.EP',
   serviceName = 'Expedited Parcel / Colis accéléré',
   trackingPin = '7012 3456 7890 1234',
@@ -2104,7 +2104,7 @@ export function formatHsTariffCode(code) {
 /**
  * Build JSON payload for creating a Shipment with Canada Post Developer Portal Shipping v1
  */
-export function buildNonContractShipmentJson({
+export function buildNonContractShipmentJson(/** @type {{ serviceCode?: string, sender?: Record<string, any>, destination?: Record<string, any>, parcel?: Record<string, any>, orderNum?: string, customs?: any, declarationId?: string, customerNumber?: string, contractId?: string, allowPlaceholders?: boolean, transmitShipment?: boolean, groupId?: string, intendedMethodOfPayment?: string, paidByCustomer?: string, outputFormat?: string, encoding?: string, options?: any }} */ {
   serviceCode = 'DOM.EP',
   sender = {},
   destination = {},
@@ -2455,7 +2455,7 @@ export function parseShipmentPrice(shipmentInfo = {}) {
 /**
  * Buy a Canada Post shipping label and create the shipment
  */
-export async function buyCanadaPostLabel({
+export async function buyCanadaPostLabel(/** @type {{ serviceCode?: string, sender?: Record<string, any>, destination?: Record<string, any>, parcel?: Record<string, any>, orderNum?: string, customs?: any, declarationId?: string, apiKey?: string, apiSecret?: any, customerNumber?: any, contractId?: string, zonosAccountKey?: string, isTest?: boolean, options?: any, mobo?: string }} */ {
   serviceCode = 'DOM.EP',
   sender = {},
   destination = {},
@@ -2689,23 +2689,7 @@ export async function buyCanadaPostLabel({
   };
 }
 
-/**
- * Fetch the official Canada Post label artifact (a print-ready PDF).
- *
- * This is the label the post office accepts. The app also draws its own 4x6
- * preview, and for a long time that preview was the ONLY thing the shipping
- * screen ever showed or printed — this function existed but nothing called it,
- * so a publisher could buy real postage, print the redrawn sheet, and be turned
- * away at the counter. The two are kept apart deliberately here:
- *
- *   kind: 'pdf'  -> the real artifact, safe to print and mail
- *   kind: 'svg'  -> our own preview, NOT mailable, for reference/reprint only
- *
- * Callers must show that difference; `mailable` is on the result so it cannot
- * be missed. Returns null only when there is nothing at all to show.
- *
- * @returns {Promise<{blob: Blob, kind: 'pdf'|'svg', mailable: boolean, source: string, reason?: string}|null>}
- */
+/** What a fetched label is remembered by: its tracking number, its shipment, or its address. */
 function extractArtifactCacheKey(labelUrl, context) {
   if (context?.trackingPin) return String(context.trackingPin).trim();
   if (context?.shipmentId) return `cp-ship:${String(context.shipmentId).trim()}`;
@@ -2733,7 +2717,24 @@ async function isArtifactBlobValid(blob, mime) {
   return true;
 }
 
-export async function fetchCanadaPostLabelArtifact({
+/**
+ * Fetch the official Canada Post label artifact (a print-ready PDF).
+ *
+ * This is the label the post office accepts. The app also draws its own 4x6
+ * preview, and for a long time that preview was the ONLY thing the shipping
+ * screen ever showed or printed — this function existed but nothing called it,
+ * so a publisher could buy real postage, print the redrawn sheet, and be turned
+ * away at the counter. The two are kept apart deliberately here:
+ *
+ *   kind: 'pdf'  -> the real artifact, safe to print and mail
+ *   kind: 'svg'  -> our own preview, NOT mailable, for reference/reprint only
+ *
+ * Callers must show that difference; `mailable` is on the result so it cannot
+ * be missed. Returns null only when there is nothing at all to show.
+ *
+ * @returns {Promise<{blob: Blob, kind: string, mailable: boolean, source: string, reason?: string}|null>}
+ */
+export async function fetchCanadaPostLabelArtifact(/** @type {{ labelUrl?: any, apiKey?: string, apiSecret?: any, shipmentContext?: any, forceRefresh?: boolean }} */ {
   labelUrl,
   apiKey = DEFAULT_CP_API_KEY,
   apiSecret = DEFAULT_CP_API_SECRET,
@@ -3093,7 +3094,7 @@ export async function transmitCanadaPostShipments({
 /**
  * Fetch the printable manifest PDF artifact for a transmitted manifest.
  */
-export async function fetchCanadaPostManifestArtifact({
+export async function fetchCanadaPostManifestArtifact(/** @type {{ artifactUrl?: any, apiKey?: string, apiSecret?: any }} */ {
   artifactUrl,
   apiKey = DEFAULT_CP_API_KEY,
   apiSecret = DEFAULT_CP_API_SECRET

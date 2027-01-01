@@ -2753,7 +2753,7 @@ async function _persistOpenCalls() {
 // any still there into their own project. Runs on the books main.js has just
 // loaded (loadAllBooks), so it costs no reads of its own: it used to re-read
 // every book from Firestore on every start, before the books themselves loaded.
-async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async () => {}) {
+async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async (/** @type {string} */ _bookId) => {}) {
   let migrated = false;
   const promises = Object.keys(BOOKS).map(async (bid) => {
     const book = BOOKS[bid];
@@ -2980,7 +2980,7 @@ async function handleOcCsvFile(file) {
     try {
       let text;
       if (isExcel) {
-        const wb = xlsx.read(new Uint8Array(e.target.result), { type: 'array' });
+        const wb = xlsx.read(new Uint8Array(/** @type {ArrayBuffer} */ (e.target.result)), { type: 'array' });
         text = xlsx.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
       } else {
         text = e.target.result;

@@ -759,7 +759,7 @@ async function fairVoidSale(saleNum) {
     let took = 0;
     for (const id of guestIds) took += removeRegisterSale(posExtraBooks[id], saleNum);
     if (took) {
-      undone = true;
+      undone += took;
       try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only void save failed', e); }
     }
   }
@@ -1409,7 +1409,7 @@ function repaintAfterSale() {
  * buildPOSCartRows(). Also used after a fair for a sale nobody rang up, which
  * brings the fair's own `date`. Returns whether a comp got its marketing expense.
  */
-function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
+function recordRegisterLine(row, /** @type {{ method?: any, currency?: string, saleNum?: any, comp?: any, date?: string, fair?: string }} */ { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
   const { book, qty } = row;
   // basePrice = native-currency unit price (what flows into revenue, ledger, and Sheets)
   const basePrice = comp ? 0 : row.sourceUnit;

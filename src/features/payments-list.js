@@ -250,7 +250,7 @@ function _reconWide() {
 }
 function _reconInitFolds() {
   const wide = _reconWide();
-  [['pm-settings', wide]].forEach(([id, open]) => {
+  /** @type {Array<[string, boolean]>} */ ([['pm-settings', wide]]).forEach(([id, open]) => {
     const el = document.getElementById(id);
     if (!el || el.dataset.foldInit) return;
     el.dataset.foldInit = '1';

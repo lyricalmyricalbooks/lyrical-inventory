@@ -2550,7 +2550,7 @@ async function renumberPlaceholderOrder(placeholderNum, realNum) {
     }
     syncToSheets({
       type: 'order', book: book.title, date: entry.date, num: entry.num, chan: 'Website',
-      qty: entry.qty, price: entry.price, total: entry.qty * entry.price, stockAfter: entry.after,
+      qty: entry.qty, price: entry.price, total: Number(entry.qty) * Number(entry.price), stockAfter: entry.after,
       notes: entry.notes, sheetsId: entry.sheetsId, currency: getBookCurrencyCode(book),
     });
     if (entry.shippingPaid > 0) {

@@ -468,6 +468,7 @@ function computeDeposits(charges = sortCharges(sortInput())) {
   const ent = enterpriseContext();
   const pairs = transferPairMap(data.lines);
   const copies = new Set(bankCopies(data.lines, { answers: data.answers, links: data.links }).keys());
+  /** @type {(list: any[], ok?: (x: any) => boolean) => Set<any>} */
   const idsOf = (list, ok = () => true) => new Set(list.filter(ok).map(x => x.line.id));
   const refunds = new Map();
   for (const r of refundPairs(data.lines, idsOf(charges.done, x => x.as === 'business' || x.as === 'receipt'), data.refunds)) refunds.set(r.refund.id, r.charge.id);
@@ -2148,7 +2149,7 @@ function restoreSnapshots(snapshots) {
     if (s.recipient) {
       data.who[s.recipient] = s.hasWho && s.who ? { ...s.who, at: now } : { as: '', at: now };
     }
-    for (const [field, to] of [['combo', data.combos], ['part', data.parts], ['refund', data.refunds]]) {
+    for (const [field, to] of /** @type {Array<[string, Record<string, any>]>} */ ([['combo', data.combos], ['part', data.parts], ['refund', data.refunds]])) {
       if (s[field]) to[s.id] = { ...s[field], at: now };
       else if (to[s.id]) to[s.id] = { at: now };
     }

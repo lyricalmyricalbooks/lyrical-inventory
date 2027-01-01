@@ -60,7 +60,7 @@ function wrongHtml(e, mark, esc) {
 const canMark = (e, mark) => e.local && e.kind === 'question' && e.ai && !e.wrong && !mark.open;
 
 /** vm: { entry, websiteAdmin, mark, now, esc } */
-export function renderEntry({ entry: e, websiteAdmin = '', mark = {}, now, esc }) {
+export function renderEntry(/** @type {{ entry?: any, websiteAdmin?: string, mark?: Record<string, any>, now?: any, esc?: any }} */ { entry: e, websiteAdmin = '', mark = {}, now, esc }) {
   const many = e.did.length > 1;
   const here = e.from === 'inventory';
   const asked = e.kind === 'question' || e.kind === 'reply' ? 'You asked' : e.kind === 'practice' ? 'It practised' : here ? 'This app asked' : 'The website asked';

@@ -74,7 +74,7 @@ function calculateInventoryValuationData() {
     const storeBreakdown = storesList
       .map(st => ({
         storeName: st.name || st.storeName || st.store || 'Partner Store',
-        onHand: Math.max(0, parseInt(st.outstanding || (st.qty != null && st.sold != null ? st.qty - st.sold : 0), 10))
+        onHand: Math.max(0, parseInt(st.outstanding || (st.qty != null && st.sold != null ? Number(st.qty) - Number(st.sold) : 0), 10))
       }))
       .filter(x => x.onHand > 0);
 
@@ -295,7 +295,7 @@ function recalcWriteOffValue() {
 }
 
 /** Take written-off copies out of a book's stock, under the same id as their Tax Centre record. */
-async function takeOffStock(bookId, record, { quantity, reason, notes, fair }) {
+async function takeOffStock(bookId, record, /** @type {{ quantity?: any, reason?: string, notes?: string, fair?: any }} */ { quantity, reason, notes, fair }) {
   states[bookId] ||= defaultState(BOOKS[bookId]);
   await changeBook(bookId, 'Copies written off', (s, book) => {
     const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, fair, sheetsId: makeEventId() });
@@ -408,7 +408,6 @@ function leftOutNote(items) {
   return titles.length ? `Not in the CAD totals (no exchange rate yet): ${titles.join(', ')}` : '';
 }
 const cad = value => `$${value.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const cadMoney = (item, value, suffix = '') => (item.fxMissing ? 'no rate yet' : `$${value.toFixed(2)}${suffix}`);
 
 function downloadInventoryValuationCSV() {
   const { items, totals } = calculateInventoryValuationData();

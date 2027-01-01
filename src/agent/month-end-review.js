@@ -704,7 +704,7 @@ function finalizeProfitTrace(acc) {
  * Stripe, website, Big Cartel, subscriptions, customers, authors/royalties,
  * stores/invoices, tax records, submissions, Open Call, backups, and sync health.
  */
-export function runMonthEndReview({
+export function runMonthEndReview(/** @type {{ month?: any, books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, taxCenter?: Record<string, any>, stripe?: any, website?: any, bigCartel?: any, subscriptions?: any, customers?: any, submissions?: any, openCall?: any, sync?: any, backups?: any, fxRates?: any[], baseCurrency?: string, session?: any, expectedPublisherUid?: string }} */ {
   month,
   books = {},
   states = {},
@@ -1804,7 +1804,7 @@ export function createMetricsTracker() {
       duplicatesPrevented.push({ id: key, area: String(area), kind: String(kind), sourceId: String(sourceId), at });
       return true;
     },
-    recordUnresolved({ id, area = 'overview', reason = '', blocking = false, at = new Date().toISOString() } = {}) {
+    recordUnresolved(/** @type {{ id?: any, area?: string, reason?: string, blocking?: boolean, at?: any }} */ { id, area = 'overview', reason = '', blocking = false, at = new Date().toISOString() } = {}) {
       const key = String(id || `task-${unresolved.size + 1}`);
       unresolved.set(key, { id: key, area: String(area), reason: String(reason), blocking: !!blocking, at });
       return key;

@@ -162,7 +162,7 @@ export function findBankRule(rules, line) {
 }
 
 /** Add a rule, or re-point the one with the same words. Returns {rules, rule} or {error}. */
-export function addBankRule(rules, input, { id, now = Date.now() } = {}) {
+export function addBankRule(rules, input, /** @type {{ id?: any, now?: any }} */ { id, now = Date.now() } = {}) {
   const match = String(input?.match ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
   if (normalizeRuleText(match).length < RULE_MIN_LENGTH) return { error: 'A rule needs a shop name or word of at least two letters.' };
   if (!BANK_ANSWERS.includes(input?.as)) return { error: 'Pick what the rule should file these charges as.' };
@@ -220,7 +220,7 @@ export function answerOf(answers, id) {
  *   refunds {chargeId: {by: refundLineId} | {no: refundLineId}}
  *   by: 'you' | 'match' | 'recipient' | 'rule' | 'pair' | 'bank' | 'copy'
  */
-export function sortCharges({ lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], splits = {}, from = '', to = '', category = () => '', guess = null, combos = {}, parts = {}, refunds = {} } = {}) {
+export function sortCharges(/** @type {{ lines?: any[], expenses?: any[], links?: Record<string, any>, answers?: Record<string, any>, who?: Record<string, any>, rules?: any[], subscriptions?: any[], splits?: Record<string, any>, from?: string, to?: string, category?: (...args: any[]) => any, guess?: any, combos?: Record<string, any>, parts?: Record<string, any>, refunds?: Record<string, any> }} */ { lines = [], expenses = [], links = {}, answers = {}, who = {}, rules = [], subscriptions = [], splits = {}, from = '', to = '', category = () => '', guess = null, combos = {}, parts = {}, refunds = {} } = {}) {
   const all = Array.isArray(lines) ? lines : [];
   const inRange = all.filter(l => l && l.amount > 0 && (!from || l.date >= from) && (!to || l.date <= to));
   const pairs = transferPairs(all);

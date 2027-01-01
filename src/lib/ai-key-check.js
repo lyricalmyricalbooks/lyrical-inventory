@@ -84,7 +84,7 @@ let busy = false;
  * settings ({ geminiKey, openRouterKey }); it is read each time, so a key
  * changed in Settings is the one tested.
  */
-export function startAiKeyWatch(settings, {
+export function startAiKeyWatch(settings, /** @type {{ store?: any, fetchImpl?: typeof fetch, now?: (...args: any[]) => any }} */ {
   store = getLocalStorage(),
   fetchImpl,
   now = () => Date.now(),

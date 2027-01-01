@@ -126,7 +126,7 @@ function renderReplay(replay, safeEsc) {
   </div>`;
 }
 
-export function renderStockPlanPanel({
+export function renderStockPlanPanel(/** @type {{ projection?: any, replay?: any, stockCase?: any, bookTitle?: string, currency?: string, bookOptions?: any[], selectedBookId?: string, caseNotice?: string, ready?: boolean, esc?: any }} */ {
   projection,
   replay = null,
   stockCase = null,

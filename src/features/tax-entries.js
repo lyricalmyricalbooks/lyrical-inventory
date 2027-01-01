@@ -1355,7 +1355,7 @@ function downloadFullTaxSeasonExport() {
       const fx = saleCadAmounts(h, cur, _fxRateCache);
       revenueCAD = roundCents(revenueCAD + fx.merchandiseCad + fx.shippingCad);
       if (fx.missing && fx.merchandise > 0) saleRateMissing = true;
-      if (!h.gratuity) sold += (h.qty || 0);
+      if (!h.gratuity) sold += (Number(h.qty) || 0);
     }
 
     // ⚡ Bolt Optimization: Loop Fusion - Compute expTotal in a single pass without intermediate array allocation
@@ -1371,6 +1371,7 @@ function downloadFullTaxSeasonExport() {
     // Royalty
     let shares = 0;
     if (isAllTime) {
+      /** @type {any} */
       const earn = calculateArtistEarnings(book.id);
       shares = (earn && typeof earn === 'object') ? (earn.totalArtistEarned || 0) : (earn || 0);
     } else {

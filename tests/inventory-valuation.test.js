@@ -95,7 +95,7 @@ describe('Robust Inventory Valuation Suite & CSV Export', () => {
     expect(csvMatch).not.toBeNull();
 
     // The CSV names any title it leaves out for want of an exchange rate.
-    const helperMatch = mainContent.match(/function unconvertedTitles[\s\S]+?\nconst cadMoney[^\n]+/);
+    const helperMatch = mainContent.match(/function unconvertedTitles[\s\S]+?\nconst cad = [^\n]+/);
     expect(helperMatch).not.toBeNull();
     const leftOutHelpers = helperMatch[0];
 

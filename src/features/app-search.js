@@ -273,7 +273,7 @@ function openAppSearch(text = '') {
 }
 
 /** The top-bar button and the keyboard shortcuts. Once. */
-function startAppSearch({ moneySources } = {}) {
+function startAppSearch(/** @type {{ moneySources?: any }} */ { moneySources } = {}) {
   if (typeof document === 'undefined') return;
   if (typeof moneySources === 'function') _moneySources = moneySources;
   registerActions({ 'search.open': () => openAppSearch(''), 'search.close': () => close() });
