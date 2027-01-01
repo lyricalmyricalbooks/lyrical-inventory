@@ -4,6 +4,7 @@ import { renderPhoneBooks } from '../features/all-books.js';
 import { refreshAppSwitch } from '../features/app-switch.js';
 import { renderArtistTransfers } from '../features/author-money.js';
 import { renderCatalogList } from '../features/book-catalogue.js';
+import { renderBookChecklist } from '../features/book-checklist.js';
 import { renderExpenses } from '../features/book-expenses.js';
 import { renderPaymentConfig } from '../features/book-payments.js';
 import { renderLedger, setConTabCount } from '../features/bookshop-ledger.js';
@@ -33,6 +34,7 @@ export function startScreens() {
     refreshAppSwitch,
     renderArtistTransfers,
     renderCatalogList,
+    renderBookChecklist,
     renderExpenses,
     renderPaymentConfig,
     renderLedger, setConTabCount,

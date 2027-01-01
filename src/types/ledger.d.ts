@@ -260,6 +260,8 @@ export interface Book {
   /** Worth of one copy on a customs form. */
   shipCustomsVal?: any;
   totalPrinted?: number;
+  /** The new book checklist: on or off, the steps left out, and the day all of it was done (lib/book-checklist.js). */
+  checklist?: { on?: boolean; skip?: string[]; finished?: string };
   /** Ways to pay an invoice for this book, when it doesn't follow the shop's own. */
   acceptedMethods?: string[];
   [key: string]: unknown;

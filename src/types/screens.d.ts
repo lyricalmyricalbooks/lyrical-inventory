@@ -4,6 +4,7 @@ export interface Screens {
   refreshAppSwitch: typeof import('../features/app-switch.js').refreshAppSwitch;
   renderArtistTransfers: typeof import('../features/author-money.js').renderArtistTransfers;
   renderCatalogList: typeof import('../features/book-catalogue.js').renderCatalogList;
+  renderBookChecklist: typeof import('../features/book-checklist.js').renderBookChecklist;
   renderExpenses: typeof import('../features/book-expenses.js').renderExpenses;
   renderPaymentConfig: typeof import('../features/book-payments.js').renderPaymentConfig;
   renderLedger: typeof import('../features/bookshop-ledger.js').renderLedger;

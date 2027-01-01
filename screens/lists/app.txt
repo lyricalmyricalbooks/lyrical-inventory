@@ -300,6 +300,7 @@ fold:src/lib/settle-up-view.js#settleUpHtml/details[ps-settle-preview]
 menu:index.html#page/div[book-dropdown-menu]
 menu:index.html#page/div[cust-more-menu]
 menu:index.html#page/div[custom-ship-dest-menu]
+menu:index.html#page/div[d-book-menu]
 menu:index.html#page/div[edit-exp-trip-menu]
 menu:index.html#page/div[hmenu-account]
 menu:index.html#page/div[inv-more-menu]
@@ -311,6 +312,7 @@ menu:index.html#page/div[tc-pending-trip-menu]
 menu:index.html#page/ul[as-results]
 menu:src/agent/home.js#buildHome/div[cl-menu ag-jobs-menu]
 menu:src/features/bank-check-rows.js#answerButtons/div[bank-more-menu]
+menu:src/features/book-checklist.js#tileHtml/div[nb-menu]
 menu:src/features/fair-setup.js#copyHtml/div[fs-copy]
 menu:src/features/fair-setup.js#moreMenuHtml/div[fs-more]
 menu:src/features/money-links.js#trailMenuHtml/div[cl-menu]
@@ -357,6 +359,7 @@ page:pop-up/import
 page:pop-up/inventory-valuation-modal
 page:pop-up/inventory-writeoff-modal
 page:pop-up/invoice-view
+page:pop-up/library-copies
 page:pop-up/notifications
 page:pop-up/payment-qr
 page:pop-up/pos-book
@@ -426,6 +429,7 @@ popup:index.html#page/div[m-inventory-writeoff-modal]
 popup:index.html#page/div[m-invoice-edit]
 popup:index.html#page/div[m-invoice-settings]
 popup:index.html#page/div[m-invoice-view]
+popup:index.html#page/div[m-library-copies]
 popup:index.html#page/div[m-notifications]
 popup:index.html#page/div[m-payment-qr]
 popup:index.html#page/div[m-pos-book]

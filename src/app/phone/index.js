@@ -9,6 +9,7 @@ import { onFairPlans } from '../../lib/fair-plan-store.js';
 import { fairSetAwake } from '../../features/pos.js';
 import { followPage as follow, pressed, showPage, stopFollowing } from './frame.js';
 import { bookScreen, booksScreen, bookSheet, countScreen, countSheet } from './books.js';
+import * as checklist from './checklist.js';
 import { history, saleSheet } from './history.js';
 import { S, btn, ic, pageTop, tabTop, tool } from './kit.js';
 import { askScreen, askSheetMore, showAsk } from './ask.js';
@@ -56,6 +57,7 @@ const SCREENS = {
 /** @type {Record<string, (...args: any[]) => Sheet>} */
 const SHEETS = {
   people: peopleMore, call: callSheet, caller: callerSheet,
+  checklist: checklist.checklistSheet,
   sale: saleSheet, register: registerSheet, cash: cashSheet, qr: () => qrSheet(redrawSoon), price: priceSheet, count: countSheet, book: bookSheet, 'send-to': sendToSheet,
   shop: shopSheet, which: whichSheet, visit: visitSheet, 'new-shop': newShopSheet, 'got-paid': paidSheet, ask: askSheet, after: afterSheet, 'email-book': emailBookSheet, 'email-order': emailOrderSheet,
   invoice: invoiceSheet, 'inv-hold': invoiceHoldSheet, 'inv-paid': invoicePaidSheet, artist: artistSheet, payout: payoutSheet, held: heldSheet, statement: statementSheet, 'artist-link': artistLinkSheet,
@@ -173,7 +175,7 @@ const pageNames = () => ({
   showPhoneCart: press.showPhoneCart, showPhonePrice: press.showPhonePrice, showPhoneFailed: press.showPhoneFailed, showPhoneLater: press.showPhoneLater, showPhoneWebsiteSales: press.showPhoneWebsiteSales, showPhoneCountAll: press.showPhoneCountAll,
   phoneUndo: press.phoneUndo, phoneCharge: press.phoneCharge, phoneUndoSale: press.phoneUndoSale, phoneVoidSale: press.phoneVoidSale, phoneShopSold: press.phoneShopSold, phoneSendBooks: press.phoneSendBooks,
   phoneShopPaid: press.phoneShopPaid, phoneAddShop: press.phoneAddShop, phoneCountDone: press.phoneCountDone, phoneEmailOrder: press.phoneEmailOrder, phoneHideOrder: press.phoneHideOrder, phoneFairPack: press.phoneFairPack, phoneFairTick: press.phoneFairTick,
-  ...byName(pressMoney), ...byName(pressTax), ...byName(pressJobs), ...byName(pressMore),
+  ...byName(pressMoney), ...byName(pressTax), ...byName(pressJobs), ...byName(pressMore), ...byName(checklist),
 });
 /** For tests. */
 export const inside = { go, back, hashOf, showSheet, SCREENS, SHEETS };

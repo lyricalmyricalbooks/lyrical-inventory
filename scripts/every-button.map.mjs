@@ -13,6 +13,7 @@ export const LOOKS = names(`
   batchExpenseFilesChosen bulkApplyQty clearAddStoreForm clearConSearch clearHistSearch clearIntelThread clearNotificationHistory
   clearShippoDestSelection lc.gmail tcPendingRemindIn removeLetterheadLogo cloudcosts.month cloudcosts.toggle deselectDuplicateBatchExpenses deselectDuplicateEmailDrafts dismissPwaUpdate
   editInvoiceFromView editCampaignDraft editArtistPayout expFileChosen expFileDragOver expFileDragLeave expFileDrop expFileClear
+  checklist.do checklist.qty checklist.editBook
   bookForm.close nav.booknet booknet.addPerson booknet.cancel booknet.edit booknet.reload booknet.removePerson
   fair.step fair.search fair.print fair.cancel fair.done fair.details fair.addTo fair.editList fair.tidy fair.count fair.countLess fair.countMore fair.countRest fair.why
   fairOpenCharge fairOpenSummary fairOpenToday fairShareSummary fairShowQR fairSetName fairSetCurrency
@@ -81,7 +82,7 @@ export const LOOKS = names(`
  */
 export const BY = {
   sale: names('submitManual fairCharge posConfirmSale ql.log reconcileRecordSale phoneCharge'),
-  gift: names('submitGratuity toggleGratuityExpense backfillGratuityExpenses'),
+  gift: names('submitGratuity toggleGratuityExpense backfillGratuityExpenses checklist.sent phoneLibrarySent'),
   cost: names('submitExpense submitTaxExpense submitBatchExpenses logExpenseForTrip'),
   sent_to_shop: names('confirmSend confirmBulkSend box.send phoneSendBooks'),
   shop_sold: names('confirmSale approvePendingTransferSale phoneShopSold'),
@@ -238,6 +239,7 @@ export const OWN = {
   'Keys and passwords': names('clearStoredStripeKey editShippoApiKey savePaymentConfig updateGlobalPaymentMethod toggleBookUseGlobal ocSaveResendConfig saveAnalyticsUrl'),
   'Signing in and connecting accounts': names('logout tryGoogleLogin connect connectSheets disconnectSheets disconnectAnalytics authorizeReceiptFolder chooseBackupFolder setupReceiptFolder ocSaveSenderConfig'),
   'Which AI answers': names('tc.claudeCheck tc.claudeOn tc.vertexRefresh tc.vertexSelect tc.vertexTest tc.vertexToggle'),
+  'Which steps of a new book\'s checklist are for it': names('checklist.show checklist.hide checklist.skip checklist.back phoneStepSkip phoneStepBack'),
   'Putting a shop\'s box off': names('box.not'),
   'Counting what is really on the shelf': names('yearEnd.count yearEnd.cost yearEnd.save fair.settle'),
   'What the tax return says': names('gst.dates gst.fill gst.how gst.none gst.own gst.since gst.undo gst.use inc.map inc.own inc.type slip.home slip.who slip.back'),

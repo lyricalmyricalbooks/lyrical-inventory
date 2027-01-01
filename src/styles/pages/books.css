@@ -533,6 +533,7 @@
 .ps-ledger-top .ps-receipt-actions .btn.gold { flex: 1 1 100% }
 @media (min-width: 1024px) {
   #tab-dashboard > :is(#dash-pending-approvals-alert, .metric-banner), #tab-dashboard > #book-context-dash { order: 0 }
+  #tab-dashboard > #dash-new-book { order: 0; grid-column: 1 / -1 }
   #tab-dashboard > :is(#d-profit-sharing-block, #artist-transfers-sect) { order: 3 }
   #tab-dashboard > #d-pending-expenses-sect { order: 5 }
   #tab-dashboard > #dash-channels { order: 6; grid-column: span 7 }

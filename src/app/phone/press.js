@@ -29,6 +29,7 @@ import { applyOne, cancelOrder, emailOrders, fetchOrders, restoreOrder, unapplyO
 import { runStorageCheck } from '../../features/website-link.js';
 import { pressDesk } from './ask.js';
 import { REASONS } from './books.js';
+import { CHECKLIST_TOOLS } from './checklist.js';
 import { inBook, quietly } from './frame.js';
 import { takeBack } from './history.js';
 import { S, many, typeKey } from './kit.js';
@@ -83,7 +84,7 @@ const onRecord = (pair, run, list = 'stores') => { const { bookId, id } = inTwo(
 
 /** @type {Record<string, (...args: any[]) => void>} */
 const TOOLS = {
-  ...MONEY_TOOLS, ...TAX_TOOLS, ...JOB_TOOLS, ...MORE_TOOLS,
+  ...MONEY_TOOLS, ...TAX_TOOLS, ...JOB_TOOLS, ...MORE_TOOLS, ...CHECKLIST_TOOLS,
   search: () => openAppSearch(),
   desk: (what, key) => { pressDesk(what, key); },
   'desk-more': () => window.shopAgent?.open(),
@@ -99,6 +100,8 @@ const TOOLS = {
   'new-book': () => openAddBookModal(),
   'edit-book': (id, field) => inBook(id, () => { if (field) openEditBookField(id, field); else openEditBookModal(id); }),
   'to-author': (id) => inBook(id, () => openStockTransferModal()),
+  // The page holds a sale form and a gift form, and a phone shows one at a time.
+  'give-copy': (id) => { go(hashOf('page', `manual/${id}`)); window.setManualMode?.('gift'); },
   'sell-one': (id) => { posUpdateQty(id, 1); go(hashOf('charge')); },
   'box-for': (key, bookId) => { S.tray[`send:${key}`] = { [bookId]: 1 }; go(hashOf('send', key)); },
   refill: (key) => { S.tray[`send:${key}`] = { ...S.tray[`refill:${key}`] }; go(hashOf('send', key)); },

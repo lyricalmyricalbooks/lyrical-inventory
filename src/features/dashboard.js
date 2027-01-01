@@ -176,6 +176,7 @@ export function updateDash() {
   // ── PROFIT SHARING BREAKDOWN
   screens.renderProfitSharingBreakdown(activeBook);
   renderDashBento({ id: activeBook, book, state: s });
+  screens.renderBookChecklist();
 }
 
 // The on-hand count is always worked out from the records now (syncStoredStock),
