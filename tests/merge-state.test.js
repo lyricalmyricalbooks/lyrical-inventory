@@ -158,6 +158,13 @@ describe('mergeRows — a save sent again after the app was closed', () => {
     expect(mergeRows('hist', [old], [fixed], [fixed], { mayBeSaved: true }).rows).toEqual([fixed]);
   });
 
+  it('leaves an identical sale alone when one of the two was corrected', () => {
+    const other = { ...old, num: 'B-2', price: 30 };
+    const { rows } = mergeRows('hist', [old, old], [fixed, old, other], [fixed, old], { mayBeSaved: true });
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(expect.arrayContaining([fixed, old, other]));
+  });
+
   it('still adds it when the cloud never got it, and keeps what another device added', () => {
     const other = { ...old, num: 'B-2', price: 30 };
     expect(mergeRows('hist', [old], [old], [fixed], { mayBeSaved: true }).rows).toEqual([fixed]);

@@ -382,10 +382,10 @@ export function mergeRows(part, base, remote, local, { baseKnown = true, mayBeSa
     const imported = part === 'hist' && !!sample && typeof sample === 'object'
       && sample.sheetsId != null && sample.sheetsId !== '';
     const shared = Math.min(l.length, r.length, b.length);
-    const survivingBase = Math.max(
-      0,
-      b.length - Math.max(0, b.length - l.length) - Math.max(0, b.length - r.length),
-    );
+    const goneL = Math.max(0, b.length - l.length);
+    const goneR = Math.max(0, b.length - r.length);
+    // A save that may already be there took its rows away there too: count that once, or an identical sale goes with it.
+    const survivingBase = Math.max(0, b.length - (mayBeSaved ? Math.max(goneL, goneR) : goneL + goneR));
     const addedL = Math.max(0, l.length - b.length);
     const addedR = Math.max(0, r.length - b.length);
     const total = (!baseKnown || imported || mayBeSaved)
