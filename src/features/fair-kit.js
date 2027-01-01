@@ -281,7 +281,6 @@ function computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage) {
     qrRenderSize: 120,
     titleFontSize: '1.05rem',
     authorFontSize: '0.68rem',
-    priceThFontSize: '0.5rem',
     priceTdPadding: '4px 0',
     priceCurFontSize: '0.58rem',
     priceValFontSize: '0.8rem',
@@ -317,7 +316,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 250,
     titleFontSize: '2.1rem',
     authorFontSize: '0.95rem',
-    priceThFontSize: '0.65rem',
     priceTdPadding: '8px 4px',
     priceCurFontSize: '0.82rem',
     priceValFontSize: '1.35rem',
@@ -335,7 +333,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 185,
     titleFontSize: '1.5rem',
     authorFontSize: '0.82rem',
-    priceThFontSize: '0.58rem',
     priceTdPadding: '6px 2px',
     priceCurFontSize: '0.72rem',
     priceValFontSize: '1.1rem',
@@ -353,7 +350,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 140,
     titleFontSize: '1.25rem',
     authorFontSize: '0.72rem',
-    priceThFontSize: '0.54rem',
     priceTdPadding: '5px 0',
     priceCurFontSize: '0.65rem',
     priceValFontSize: '0.98rem',
@@ -371,7 +367,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 108,
     titleFontSize: '1.05rem',
     authorFontSize: '0.65rem',
-    priceThFontSize: '0.5rem',
     priceTdPadding: '3px 0',
     priceCurFontSize: '0.58rem',
     priceValFontSize: '0.85rem',
@@ -389,7 +384,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 80,
     titleFontSize: '0.9rem',
     authorFontSize: '0.58rem',
-    priceThFontSize: '0.48rem',
     priceTdPadding: '2px 0',
     priceCurFontSize: '0.54rem',
     priceValFontSize: '0.78rem',
@@ -407,7 +401,6 @@ const QR_SHEET_SIZES = {
     qrRenderSize: 64,
     titleFontSize: '0.8rem',
     authorFontSize: '0.52rem',
-    priceThFontSize: '0.46rem',
     priceTdPadding: '1px 0',
     priceCurFontSize: '0.5rem',
     priceValFontSize: '0.72rem',
@@ -480,7 +473,7 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
   const {
     headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin,
     titleFontSize, authorFontSize,
-    priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize,
+    priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize,
   } = computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage);
   // The code itself grows or shrinks to the space each card actually gets on
   // the page, rather than jumping between a few fixed sizes.
@@ -495,7 +488,7 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
 
   const cardsHtml = payCardsHtml(booksData, qrRenderSize);
 
-  const html = payCodesPage({ fitOnePage, dateLine, count, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml });
+  const html = payCodesPage({ fitOnePage, dateLine, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml });
 
   return html;
 }
@@ -531,7 +524,7 @@ function payCardsHtml(booksData, qrRenderSize) {
 }
 
 /** The sheet to print. */
-function payCodesPage({ fitOnePage, dateLine, count, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml }) {
+function payCodesPage({ fitOnePage, dateLine, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml }) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
