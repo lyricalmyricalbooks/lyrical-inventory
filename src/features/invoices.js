@@ -4,16 +4,6 @@
 // span several books, the invoice editor (who it bills, due-date shortcuts,
 // line items, the invoice-wide discount), and the printable / emailed / PDF
 // invoice view.
-//
-// Lifted out of src/main.js as one unit, verbatim. Nothing here runs at
-// module-evaluation time (the top level is constants, empty state and
-// function declarations), which is what makes the main.js <-> feature import
-// cycle safe. The page's buttons keep reaching these functions through
-// exposeLegacyInlineHandlers in main.js, which imports them back.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { activeBook, BOOK_LIST, BOOKS, getBook, getState, states } from '../core/store.js';
 import { applyConSection } from './bookshop-ledger.js';
 import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';

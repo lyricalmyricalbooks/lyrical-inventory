@@ -1,4 +1,4 @@
-// Phase Two · Step 5: Complete multi-currency month-end review, reconciliation
+// The multi-currency month-end review, reconciliation
 // against manual shop reports, publisher-only access guard, and operational
 // metrics tracker.
 //

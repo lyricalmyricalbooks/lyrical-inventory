@@ -1,5 +1,5 @@
 // While the app opens, the Tax Centre on screen is this device's saved copy
-// (main.js showStartupPreview), and saving it is refused until the cloud copy
+// (app/startup-preview.js), and saving it is refused until the cloud copy
 // is in (data/firebase/settings.js saveSettings). An expense logged in that window is
 // already on screen, so when the cloud copy arrives it must be merged in, not
 // replaced — replacing it threw the expense away without a word.

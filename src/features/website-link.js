@@ -883,7 +883,7 @@ function noteTodo() {
   const sig = JSON.stringify(todo);
   if (sig === _todoSig) return;
   _todoSig = sig;
-  // main.js listens and redraws the To-do list and landing rail.
+  // todo-screens.js listens and redraws the To-do list and landing rail.
   try { window.dispatchEvent(new CustomEvent('website-link-todo')); } catch (_) { /* they refresh on their own later */ }
 }
 

@@ -9,7 +9,7 @@
 //
 // This decides which of those payments can be recorded on their own, and says
 // why the others cannot. Pure — no ledger, no network — so the rules can be
-// tested directly; main.js does the recording, through the same function the
+// tested directly; features/stripe-auto-sales.js does the recording, through the same function the
 // worklist's Record button uses.
 import { roundCents } from './money.js';
 

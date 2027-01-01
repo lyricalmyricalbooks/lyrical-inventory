@@ -1,3 +1,4 @@
+// One change to many books at once, shown before it is made.
 import { MAX_EDITS_PER_BATCH, runIntelTool } from './publisher-intel-tools.js';
 
 export const bulkModes = {

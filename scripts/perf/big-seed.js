@@ -18,21 +18,21 @@ const VENDORS = ['Canva', 'Canada Post', 'Shippo', 'Staples', 'Adobe', 'Esso', '
 const CATS = ['Software & Subscriptions', 'Shipping & Postage', 'Office Supplies', 'Travel & Transit', 'Printing', 'Marketing', 'Meals'];
 
 /** Adds sales, ledger rows and expenses to the demo states, in place. */
-export function inflateStates(states, { sales = 2500, ledger = 300, expenses = 400 } = {}) {
+export function inflateStates(states, { years = 2, sales = 1250 * years, ledger = 150 * years, expenses = 200 * years } = {}) {
   const ids = Object.keys(states).filter(id => (states[id].hist || []).length);
   ids.forEach((id, b) => {
     const st = states[id];
     const stores = st.stores || [];
     const hist = [];
     for (let i = 0; i < sales; i++) {
-      const date = isoDay(END - Math.floor(rand() * 730) * DAY);
+      const date = isoDay(END - Math.floor(rand() * 365 * years) * DAY);
       const qty = 1 + Math.floor(rand() * 3);
       hist.push({ recordedAt: `${date}T12:00:00.000Z`, num: `B${b}-${10000 + i}`, chan: pick(CHANNELS), qty, price: pick([15, 18, 20, 24]), after: 0, notes: rand() < 0.2 ? 'Signed copy' : '', date, payment: null, enteredBy: 'Publisher', sheetsId: `big-${b}-${i}`, cur: 'CAD' });
     }
     const rows = [];
     for (let i = 0; i < ledger && stores.length; i++) {
       const store = pick(stores);
-      const date = isoDay(END - Math.floor(rand() * 730) * DAY);
+      const date = isoDay(END - Math.floor(rand() * 365 * years) * DAY);
       const type = rand() < 0.35 ? 'Shipment' : 'Sale';
       const qty = 1 + Math.floor(rand() * 4);
       const amountDue = type === 'Sale' ? r2(qty * 20 * (1 - store.rate / 100)) : 0;
@@ -42,7 +42,7 @@ export function inflateStates(states, { sales = 2500, ledger = 300, expenses = 4
     const exps = [];
     for (let i = 0; i < expenses; i++) {
       const amount = r2(5 + rand() * 180);
-      exps.push({ id: 800000 + b * 10000 + i, desc: `${pick(VENDORS)} order`, cat: pick(CATS), amount, currency: 'CAD', origAmount: amount, origCurrency: 'CAD', baseAmount: amount, fxRate: null, date: isoDay(END - Math.floor(rand() * 730) * DAY), ref: rand() < 0.6 ? `R-${i}` : '', received: rand() < 0.5, gratuity: false });
+      exps.push({ id: 800000 + b * 10000 + i, desc: `${pick(VENDORS)} order`, cat: pick(CATS), amount, currency: 'CAD', origAmount: amount, origCurrency: 'CAD', baseAmount: amount, fxRate: null, date: isoDay(END - Math.floor(rand() * 365 * years) * DAY), ref: rand() < 0.6 ? `R-${i}` : '', received: rand() < 0.5, gratuity: false });
     }
     const byDesc = (a, b2) => (a.date < b2.date ? 1 : a.date > b2.date ? -1 : 0);
     st.hist = [...st.hist, ...hist].sort(byDesc);

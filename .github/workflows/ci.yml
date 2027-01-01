@@ -86,6 +86,9 @@ jobs:
       - name: Contrast check
         run: npm run lint:contrast
 
+      - name: Design tokens
+        run: npm run lint:tokens
+
       # Every button beside what the assistant does instead (scripts/every-button.map.mjs), so a new one isn't left out.
       - name: Every button the assistant knows
         run: npm run lint:buttons

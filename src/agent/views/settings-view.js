@@ -1,3 +1,4 @@
+// The assistant's settings page.
 import { escapeHtml } from '../../lib/html.js';
 import { needsRight } from '../practice-result.js';
 import { statusBadge } from '../ui-primitives.js';

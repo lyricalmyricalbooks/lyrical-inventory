@@ -2,12 +2,6 @@
 // instead of a real spreadsheet. Rows land in localStorage under
 // lm-mock-sheet-data and are drawn as a fake spreadsheet on the Sheets tab,
 // so a publisher can rehearse syncing without touching their real sheet.
-//
-// Lifted out of src/main.js as one unit. main.js and this module import from
-// each other; that cycle is fine because nothing here reads an imported name
-// at module-evaluation time — every export is a function called later. The
-// the page's buttons reach these through the Object.assign(window, …)
-// list in main.js's startup, as before.
 import { draw } from '../lib/draw.js';
 import { confirmDialog } from '../lib/modal.js';
 import { activeBook } from '../core/store.js';

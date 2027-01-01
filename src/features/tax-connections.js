@@ -451,7 +451,7 @@ async function testVertexModelFromSettings() {
   }
 }
 
-// Settings › AI and receipts action handlers (see lib/actions.js; main.js registers them).
+// Settings › AI and receipts action handlers (see lib/actions.js).
 const claudeSettingsActions = {
   'tc.claudeOn': () => refreshClaudeSettings(),
   'tc.claudeCheck': () => checkClaudeFromSettings(),

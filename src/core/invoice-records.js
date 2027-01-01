@@ -1,7 +1,4 @@
 // Finding an invoice in the books, and the invoice settings kept on this device.
-// ═══════════════════════════════════════════════════════════════════════
-//  INVOICES (publisher-only, lives inside Consignment tab)
-// ═══════════════════════════════════════════════════════════════════════
 import { BOOKS, activeBook, getBook, getState, states } from './store.js';
 import { findInvoiceAcrossBooks } from '../lib/invoices.js';
 import { readJson, storageSet } from '../data/device.js';

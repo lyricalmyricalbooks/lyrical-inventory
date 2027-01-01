@@ -1,3 +1,4 @@
+// The month-end review on the assistant's page.
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
 import { buildLiveMonthEndFeeds } from '../month-end-live-feeds.js';

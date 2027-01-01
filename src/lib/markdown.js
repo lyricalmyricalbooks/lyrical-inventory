@@ -10,7 +10,7 @@ import { escapeHtml } from './html.js';
 // open a web page, an email or a phone number, never run code in the app.
 // Browsers skip spaces and control characters in a scheme, so they go first.
 function linkAddress(url) {
-  // eslint-disable-next-line no-control-regex
+   
   const scheme = url.replace(/[\u0000-\u0020]/g, '').match(/^([a-z][a-z0-9+.-]*):/i);
   return !scheme || /^(https?|mailto|tel)$/i.test(scheme[1]) ? url : '#';
 }

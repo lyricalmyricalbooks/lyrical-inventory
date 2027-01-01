@@ -1,3 +1,4 @@
+// The assistant's own records: written on this device first, then sent to the cloud.
 import { cloud } from '../data/cloud.js';
 import { openDatabase } from '../data/device.js';
 

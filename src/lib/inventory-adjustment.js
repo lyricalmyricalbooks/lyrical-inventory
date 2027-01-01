@@ -1,3 +1,4 @@
+// Stock given away or thrown out, and what it means for the tax return.
 import { roundCents } from './money.js';
 
 function positiveWhole(value) {

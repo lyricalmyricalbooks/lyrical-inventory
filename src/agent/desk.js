@@ -1,3 +1,4 @@
+// The assistant, put together: what its files share, its buttons, and when its page and panel are drawn again.
 import { cloud } from '../data/cloud.js';
 import { btn, card, el, esc, routes } from './desk-parts.js';
 import { createHome } from './home.js';

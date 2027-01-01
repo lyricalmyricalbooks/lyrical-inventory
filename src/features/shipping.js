@@ -2,21 +2,6 @@
 // step. The shipping costs page is in shipping-costs.js, shipping-prices.js and
 // shipping-ledger.js, and matching counter receipts in postage-match.js.
 // Each carrier, customs, buying, batches and refunds have files of their own too.
-//
-// Lifted out of src/main.js as one unit, the same way Open Call was. The
-// reconciliation rules already lived in lib/shipping-reconciliation.js; this is
-// the API calls, the DOM and the state around them.
-//
-// Deliberately NOT included, because they belong to the Big Cartel integration
-// rather than to shipping: prefillShippingFromBigCartelOrder,
-// hydrateShippingDestinationPhone, syncBigCartelShippingPaid and
-// triggerBigCartelShippingSync. Shipping should not own a storefront's fetch
-// logic. getAllStores stays in main.js for the same reason in reverse — it is a
-// consignment concept that shipping merely reads.
-//
-// The cycle with main.js is safe for the reason set out in
-// tests/features-boundary.test.js: nothing here runs at module-evaluation
-// time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { askScript } from '../data/sheet-script.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { draw } from '../lib/draw.js';

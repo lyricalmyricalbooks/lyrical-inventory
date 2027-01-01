@@ -15,7 +15,7 @@
  * Pure and string-only on purpose: it never touches the DOM, never escapes
  * HTML (the caller owns escaping, because only the caller knows where the text
  * is going), and never filters anything itself — `_custApplyFilter()` in
- * main.js remains the single source of truth for who is actually in a segment.
+ * features/customers.js remains the single source of truth for who is actually in a segment.
  */
 
 /** The channel values the filter <select> offers, spelled the way the owner reads them. */

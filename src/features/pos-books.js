@@ -2,20 +2,7 @@
 // a friend's title on the table) with their own price, accent and Stripe
 // payment link. The add / edit / remove dialog, its live QR preview, and the
 // one-tap Stripe link all live here; the books themselves are kept in
-// posExtraBooks in main.js, which persists them in the catalog document.
-//
-// Lifted out of src/main.js as one unit, verbatim apart from the dialog's
-// handlers becoming plain function declarations (main.js puts them on
-// window). main.js and this module import from each other; that cycle is fine
-// because nothing here runs at module-evaluation time — the only top-level
-// statement besides function declarations is the id of the book being edited.
-//
-// posExtraBooks and posCart are live bindings: main.js replaces them when the
-// catalog loads or a sale completes, and this module only ever mutates them.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
+// posExtraBooks (src/core/catalogue.js), saved with the catalogue.
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { BOOKS } from '../core/store.js';
 import { posCart, renderPOS } from './pos.js';

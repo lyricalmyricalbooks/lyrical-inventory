@@ -1,9 +1,7 @@
 // The books and their numbers: one home for the state every screen reads.
 //
-// Before this module, these lived in main.js, so every screen that needed a
-// book had to import main.js — and main.js imports every screen. Screens now
-// read them from here, a module that imports nothing, so the shared data no
-// longer drags the whole app along with it.
+// This module imports nothing, so reading a book never drags the rest of the
+// app along with it.
 //
 // The bindings are `export let`, so importers always see the current value;
 // only this module can reassign them, through the setters below. That is

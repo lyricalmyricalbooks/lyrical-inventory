@@ -7,7 +7,7 @@ import { storageKeys, storageRead, storageSet } from '../device.js';
 let _modeFlags = {}; // in-memory cache after loadStorageFlags() resolves
 
 // While the flags are loading, the app can already be on screen (the startup
-// preview in main.js) and a change made there must not be saved to the store
+// preview, app/startup-preview.js) and a change made there must not be saved to the store
 // the still-empty flags would pick. The writes below that choose a store by
 // the flags wait for a load that is in progress; with none in progress they
 // go ahead as before.

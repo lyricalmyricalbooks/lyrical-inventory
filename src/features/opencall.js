@@ -1,20 +1,6 @@
 // Open Call — the submissions pipeline for a call for contributors:
 // intake, per-stage email templates and sends, reply scanning, the review
 // inbox, and the bulk send/remove tools.
-//
-// Lifted out of src/main.js as one unit. The pure rules already lived in
-// lib/opencall.js; this is the UI and orchestration around them, which is why
-// it stayed behind — it reaches into the DOM and into shared app state.
-//
-// Everything it needs from the app is imported explicitly below, so the
-// coupling is now 22 names rather than "all of main.js". main.js and this
-// module import from each other; that cycle is fine because nothing here runs
-// at module-evaluation time — every export is a hoisted function declaration
-// called later, from a click handler or from main.js after start-up.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { askScript, tellScript } from '../data/sheet-script.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
@@ -2775,7 +2761,7 @@ async function _persistOpenCalls() {
 }
 
 // Older builds kept a book's open-call contributors on the book itself. Move
-// any still there into their own project. Runs on the books main.js has just
+// any still there into their own project. Runs on the books the app has just
 // loaded (loadAllBooks), so it costs no reads of its own: it used to re-read
 // every book from Firestore on every start, before the books themselves loaded.
 async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async (/** @type {string} */ _bookId) => {}) {

@@ -21,7 +21,7 @@ export function reportWatchError(scope, err) {
 }
 
 // Append-only sink for the window.onerror / unhandledrejection handlers in
-// main.js. Any signed-in user can create a row (an author's broken screen is
+// lib/client-errors.js. Any signed-in user can create a row (an author's broken screen is
 // exactly as worth knowing about as the publisher's) but only the publisher can
 // read or clear them — see the clientErrors rule in firestore.rules.
 //

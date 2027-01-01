@@ -1,3 +1,4 @@
+// Receipts found in Gmail: the search, the list to check, and filing them as costs.
 import { draw } from '../lib/draw.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { emailDay, emailSenderName as senderName, receiptQuery, normalizeFoundReceipt, receiptProblems, receiptReviewStatus, receiptReviewReasons, receiptDuplicate, receiptMoney, receiptSkipReason, receiptWaitReason, RECEIPT_STATUSES } from '../lib/receipt-finder.js';

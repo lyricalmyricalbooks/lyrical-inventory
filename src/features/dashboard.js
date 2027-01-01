@@ -3,16 +3,6 @@
 // blocks, the author's profit tiers, and the author money card that sits on
 // it — what is owed from sales, settle up, payout requests, the payout
 // history and the payout form.
-//
-// Lifted out of src/main.js as one unit, verbatim apart from the inline
-// handlers, which became plain function declarations that main.js puts on
-// window. Nothing here runs at module-evaluation time (the top level is
-// constants, empty state and function declarations), which is what makes the
-// main.js <-> feature import cycle safe.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
 import { settlementPayState } from './author-money.js';
