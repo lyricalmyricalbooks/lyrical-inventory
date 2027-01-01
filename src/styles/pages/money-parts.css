@@ -96,7 +96,7 @@
 .mp-paper > i:nth-of-type(3) { width: 82% }
 .mp-paper > i:nth-of-type(4) { width: 68% }
 .mp-paper > strong { position: absolute; inset: auto 18px 28px; padding-top: 8px; border-top: 1px solid var(--os-line); font-size: 19px; letter-spacing: -.02em }
-.mp-two { display: flex; margin: 18px 0 24px 8px }
+.mp-two { display: flex; margin: 18px 0 24px 8px; padding-right: 6px }
 .mp-two > i { width: 74px; height: 94px; border: 2px dashed color-mix(in srgb, var(--os-ink) 42%, transparent); border-radius: var(--os-r-badge); background: var(--os-apricot) }
 .mp-two > i:first-child { transform: rotate(-7deg) }
 .mp-two > i:last-child { margin: -4px 0 4px -14px; transform: rotate(5deg) }
@@ -113,11 +113,14 @@
   .mp-seg.is-from > button .ic { display: none }
 }
 @media (max-width: 768px) {
+  .mp-link, .mp-tile.is-ink .mp-head .mp-link { min-height: 40px }
   .mp-strip { gap: 6px; margin: 0 0 14px }
   .mp-seg { width: 100%; gap: 0 }
   .mp-seg > button { flex: 1; gap: 6px; padding: 0 6px; font-size: 14px }
   .mp-seg em { margin-right: 0; padding: 5px 6px; min-width: 22px }
   .mp-tile { padding: 18px }
+  /* A late row also carries Remind, so its words take the cover's place. */
+  .mp-row.is-late .mp-pic { display: none }
   .mp-big { font-size: 38px }
   .mp-acts > .gold { flex: 1 0 100% }
   .mp-covers { grid-template-columns: repeat(2, minmax(0, 1fr)) }
