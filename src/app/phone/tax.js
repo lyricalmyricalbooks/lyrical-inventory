@@ -24,8 +24,10 @@ const yearPicked = () => S.pick['tax-year'] || thisYear();
 /** The years there is something in, newest first. */
 function years() {
   const has = new Set([thisYear()]);
-  for (const s of Object.values(states)) for (const h of s.hist || []) if (/^\d{4}/.test(h?.date || '')) has.add(h.date.slice(0, 4));
-  for (const e of TAX_CENTER.businessExpenses || []) if (/^\d{4}/.test(e?.date || '')) has.add(e.date.slice(0, 4));
+  const add = (/** @type {any[] | undefined} */ rows) => { for (const r of rows || []) if (/^\d{4}/.test(r?.date || '')) has.add(r.date.slice(0, 4)); };
+  // Everything the ledger is made of: a year with only a book's costs or an artist's payment counts too.
+  for (const s of Object.values(states)) { add(s.hist); add(s.expenses); add(s.artistPayouts); }
+  add(TAX_CENTER.businessExpenses);
   return [...has].sort().reverse();
 }
 const yearChips = () => chips('tax-year', [...years().slice(0, 5).map((y) => /** @type {[string, string]} */ ([y, y])), ['all', 'All years']], thisYear());

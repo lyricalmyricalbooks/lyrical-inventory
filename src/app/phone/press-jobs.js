@@ -76,9 +76,11 @@ export function phoneBank(what, id, value) {
   const hand = bankReady();
   if (!hand) return;
   closeSheet(async () => {
-    const line = bankLine(id), was = hand.undoName(), text = await hand.press(PRESS[what]?.(id, value) || { line: id, bankAnswer: what });
+    const line = bankLine(id), was = hand.undoMark(), text = await hand.press(PRESS[what]?.(id, value) || { line: id, bankAnswer: what });
     redraw();
-    const canUndo = what === 'maybe' ? () => { void hand.press({ bankUndo: id }).then(redraw); } : what !== 'back' && what !== 'not' && hand.undoName() && (hand.undoName() !== was || what !== 'sure') ? () => { void hand.undo().then(redraw); } : undefined;
+    // Undo takes back this press only. A match with a repeating cost has no undo of its own, so its answer is taken back instead.
+    const own = hand.undoMark() && hand.undoMark() !== was, later = (/** @type {() => Promise<any>} */ run) => () => { void run().then(redraw); };
+    const canUndo = what === 'maybe' ? later(() => hand.press({ bankUndo: id })) : what === 'bill' ? later(() => hand.press({ bankBack: id })) : what !== 'back' && what !== 'not' && own ? later(() => hand.undo()) : undefined;
     saved(what === 'sure' ? text || 'Filed' : what === 'back' ? 'Back to answer' : what === 'not' ? 'Not that one' : `${line?.name || 'Filed'}: ${value && what === 'cat' ? value : 'done'}`, canUndo);
   });
 }

@@ -38,6 +38,8 @@ export const bankHand = {
   },
   /** What the last answer can be taken back as, or nothing. */
   undoName: () => bank.undoEntry?.label || '',
+  /** The last thing that can be undone, to tell whether a press just made it. */
+  undoMark: () => bank.undoEntry,
   undo: undoLast,
 };
 
