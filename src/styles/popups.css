@@ -71,6 +71,13 @@
 .tcc-list-container { overflow-y: auto; min-height: 200px; display: flex; flex-direction: column }
 .tcc-footer-summary { display: flex; flex-direction: column; gap: 2px }
 .confirm-details { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: 4px 16px; margin: 0 0 16px; padding: 0 0 16px; border-bottom: 1px solid var(--os-hair); white-space: normal }
+@media (min-width: 769px) {
+  .confirm-details { gap: 10px 20px; padding: 16px 18px; border: 0; border-radius: var(--os-r-small); background: var(--os-inset) }
+  #m-confirm .confirm-details dt { padding: 0; font: 400 14px/1.35 var(--os-font) }
+  #m-confirm .confirm-details dd { font: 600 14px/1.35 var(--os-font); text-align: right }
+  #m-confirm-ok.danger-btn { background: var(--os-red); color: var(--os-text-bad) }
+  #m-confirm-ok.danger-btn:hover { background: color-mix(in srgb, var(--os-text-bad) 24%, var(--os-tile)) }
+}
 .confirm-message { margin: 0 }
 .wn-intro { font-size: 13px; color: var(--os-second); line-height: 1.55; margin: 0 0 14px }
 .tc-trip-picker-wrapper { position: relative; display: flex; flex-direction: column; gap: 6px; width: 100% }
@@ -560,7 +567,8 @@
 .modal > .modal-footer { justify-content: flex-end !important }
 .modal > .modal-title { top: -28px; margin: -28px 0 8px; padding: 28px 0 12px; background: var(--os-tile); --on: var(--os-inset) }
 :is(.rec-edit-signals, .rec-preview, .rec-edit-history):empty { display: none }
-.cl-menu-item:is(:hover, :focus-visible), .bm-metric-card:nth-child(2), .bm-metric-card:nth-child(3), .bm-metric-card:nth-child(4) { background: var(--os-inset) }
+.cl-menu-item:is(:hover, :focus-visible) { background: var(--on) }
+.bm-metric-card:nth-child(2), .bm-metric-card:nth-child(3), .bm-metric-card:nth-child(4) { background: var(--os-inset) }
 .book-modal-stepper .tab-step-num { justify-content: center; place-items: center; display: grid; width: 24px; height: 24px; border: 0; border-radius: var(--os-r-pill); background: var(--os-tile); color: var(--os-second); font: 600 12.5px/1 var(--os-font); --on: var(--os-inset) }
 .modal .book-modal-callout { padding: 0; border: 0; background: none; font: 400 13px/1.5 var(--os-font); color: var(--os-second); --on: inherit }
 .modal .book-modal-financial-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 22px; padding: 0; border: 0; background: none; --on: inherit }

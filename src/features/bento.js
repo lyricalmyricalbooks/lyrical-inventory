@@ -84,6 +84,13 @@ function nameBookInPopup(popup, id) {
   if (cover) head.insertAdjacentHTML('beforeend', `${cover}<span class="modal-title-book">${escapeHtml(BOOKS[id]?.title || '')}</span>`);
 }
 
+/** The one book a question names, or '' when it names none or several. @param {string} words */
+function bookSpokenOf(words) {
+  const said = BOOK_LIST.filter(b => b.title && words.includes(b.title));
+  const most = said.filter(b => !said.some(o => o !== b && o.title.includes(b.title)));
+  return most.length === 1 ? most[0].id : '';
+}
+
 /** An icon square in the top corner of a figure's tile, on a computer. @param {string} icon @param {string} tone */
 const cornerIconHtml = (icon, tone) => `<span class="bn-tile-ic bn-corner is-${tone}" aria-hidden="true">${moreIconHtml(icon)}</span>`;
 
@@ -343,7 +350,7 @@ export {
   costIconHtml,
   statTilesHtml,
   renderExpenseTiles,
-  nameBookInPopup, cornerIconHtml,
+  bookSpokenOf, nameBookInPopup, cornerIconHtml,
   renderCustomerTiles,
   showOnlyTodo,
 };
