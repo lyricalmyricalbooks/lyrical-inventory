@@ -6,7 +6,6 @@ import { recomputeAfters } from '../core/recompute.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { BOOKS, activeBook, defaultState, getBook, states } from '../core/store.js';
 import { createSystemBackup, loadSystemBackups } from './backups.js';
-import { updateDash } from './dashboard.js';
 import { setImportReady } from './sales-import.js';
 import { calls, exposeToPage } from '../lib/actions.js';
 import { sheetDay, today } from '../lib/calendar-day.js';
@@ -19,6 +18,7 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode, roundCents } from '../lib/money.js';
 import { restoredSale } from '../lib/restored-sale.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 /** A copy of everything, made before something that can not be put back by hand. True once it is safely online. */
 export async function saveSafetyCopy() {
@@ -460,7 +460,7 @@ export async function rebuildBookFromSheet(book, bookId, rows) {
 
     await saveState(bookId);
     renderAll();
-    updateDash();
+    screens.updateDash();
     return { sales: newHist.filter(h => !h.consignmentLink).length, moves: newLedger.length };
   }
 }

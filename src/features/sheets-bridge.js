@@ -18,7 +18,6 @@
 // read; only this module ever reassigns it.
 import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
 import { activeBook, BOOKS, getBook, states } from '../core/store.js';
-import { shippingPurchaseRowPayload } from './shipping-orders.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
@@ -36,7 +35,8 @@ import { isAuthor } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
-import { checkSheetsVersion } from './sheets-connection.js';
+import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
+import { screens } from '../core/screens.js';
 
 // Write one row and say what actually happened to it.
 //
@@ -103,7 +103,7 @@ async function testSheets() {
   } finally {
     if (btn) { btn.textContent = prev || 'Test connection'; btn.disabled = false; }
   }
-  checkSheetsVersion();
+  screens.checkSheetsVersion();
 }
 // Sheets delivery engine (rebuilt): durable queue + retry + deterministic event IDs
 const SHEETS_QUEUE_KEY = 'lm-sheets-write-queue-v2';

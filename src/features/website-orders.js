@@ -26,14 +26,12 @@ import { localDay, today } from '../lib/calendar-day.js';
 import { escapeHtml } from '../lib/html.js';
 import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
-import { updateDash } from './dashboard.js';
 import { addSaleToState, syncHistoryVoidDeletion } from './sales-ledger.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
   findShippingLedgerOrder, linkablePostageExpenses, ordersWithLabels, renderOrderShippingSummary, setOrderShipped,
-  shippingPurchaseRowPayload
 } from './shipping-orders.js';
 import { shippingScreen } from './shipping-door.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
@@ -46,18 +44,18 @@ import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
-import { WEBSITE_SALE_LOCKED } from './edit-entry.js';
-
-// The orders the last Gmail scan found, for every book. fetchOrders replaces
-// the list; everything else reads it.
-let orders = [];
+import { getAllAppliedIds, invalidateAppliedIds } from '../core/applied-orders.js';
+import { orders, setScannedOrders } from '../core/scanned-orders.js';
+import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
+import { WEBSITE_SALE_LOCKED } from '../core/website-sale.js';
+import { screens } from '../core/screens.js';
 
 // ── WEBSITE ORDERS — persistent scan memory
 const SCAN_MEMORY_KEY = 'lm-scan-memory';
-function getScanMemory() {
+export function getScanMemory() {
   try { return JSON.parse(localStorage.getItem(SCAN_MEMORY_KEY) || '{}'); } catch (e) { return {}; }
 }
-function saveScanMemory(mem) {
+export function saveScanMemory(mem) {
   storageSet(SCAN_MEMORY_KEY, JSON.stringify(mem));
 }
 
@@ -79,7 +77,7 @@ function saveScanMemory(mem) {
 // and notification older than a week, so build it once.
 const _WEB_SCAN_DAY_FMT = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
 
-function webScanRelativeTime(iso, now = Date.now()) {
+export function webScanRelativeTime(iso, now = Date.now()) {
   if (!iso) return 'Never';
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return 'Never';
@@ -181,24 +179,7 @@ function setWebScanning(on) {
   if (list) list.innerHTML = webOrdersSkeletonHtml(3);
 }
 
-// Build a cross-book set of all order IDs already applied across any session.
-// Cached until explicitly invalidated — rebuilt at most once per render cycle.
-let _appliedIdsCache = null;
-function getAllAppliedIds() {
-  if (_appliedIdsCache) return _appliedIdsCache;
-  const ids = new Set();
-  Object.values(states).forEach(s => {
-    (s.doneIds || []).forEach(id => ids.add(id));
-    (s.hist || []).forEach(h => { if (h.num) ids.add(h.num); });
-  });
-  _appliedIdsCache = ids;
-  return ids;
-}
-// Forget the cached set after a sale, a dismissal or a restore changes it.
-// Feature modules call this; they can't reassign the cache themselves.
-function invalidateAppliedIds() { _appliedIdsCache = null; }
-
-function renderOrders() {
+export function renderOrders() {
   wireParcelSteps();
   // A scan is mid-flight and the skeletons are on screen. Repainting the real
   // queue now would show the pre-scan state as though it were the result.
@@ -366,7 +347,7 @@ function setApplyAllHint(text) {
   hint.hidden = !text;
 }
 
-function cancelOrder(orderNum) {
+export function cancelOrder(orderNum) {
   const mem = getScanMemory();
   if (!mem.cancelledNums) mem.cancelledNums = [];
   if (!mem.cancelledNums.includes(orderNum)) {
@@ -377,7 +358,7 @@ function cancelOrder(orderNum) {
   showToast(`✓ Order ${orderNum} cancelled/hidden`, 'ok');
 }
 
-function restoreOrder(orderNum) {
+export function restoreOrder(orderNum) {
   const mem = getScanMemory();
   if (mem.cancelledNums) {
     mem.cancelledNums = mem.cancelledNums.filter(num => num !== orderNum);
@@ -396,7 +377,7 @@ function orderBookId(o) {
   return own(BOOKS, id) && own(states, id) ? id : null;
 }
 
-function unapplyOne(id) {
+export function unapplyOne(id) {
   const o = orders.find(x => x.id === id);
   if (!o) return;
   const targetBook = orderBookId(o);
@@ -430,20 +411,20 @@ function unapplyOne(id) {
     saveScanMemory(mem);
   }
 
-  _appliedIdsCache = null;
+  invalidateAppliedIds();
 
   syncHistoryVoidDeletion(h, true, book);
   saveState(targetBook);
 
   renderOrders();
-  if (targetBook === activeBook) updateDash();
+  if (targetBook === activeBook) screens.updateDash();
 
   showToast(`✓ Reverted ${o.orderNum} to New`, 'ok');
 }
 
 // Update an already-applied website order in place after a receipt backfill.
 // This deliberately does not decrement stock or increment sold units again.
-function reapplyOne(id) {
+export function reapplyOne(id) {
   const o = orders.find(x => x.id === id);
   if (!o) return;
   const targetBook = orderBookId(o);
@@ -473,7 +454,7 @@ function reapplyOne(id) {
   syncToSheets({ type: 'order', book: book.title, date: history.date, num: history.num, chan: 'Website', qty: history.qty, price: history.price, total: history.qty * history.price, stockAfter: history.after, notes: 'Big Cartel', sheetsId: history.sheetsId, currency: getBookCurrencyCode(book) });
   if (history.shippingPaid > 0) syncToSheets(shippingPurchaseRowPayload(book, getBookCurrencyCode(book), history));
   renderOrders();
-  updateDash();
+  screens.updateDash();
   showToast(`✓ ${o.orderNum} updated with receipt totals`, 'ok');
 }
 
@@ -490,7 +471,7 @@ function recordOrderNumApplied(mem, orderNum, { touchLastScan = false } = {}) {
   if (touchLastScan) mem.lastScan = new Date().toISOString();
 }
 
-function applyOne(id, { deferRender = false } = {}) {
+export function applyOne(id, { deferRender = false } = {}) {
   const o = orders.find(x => x.id === id);
   if (!o) return;
   const _checkedIds = getAllAppliedIds();
@@ -548,7 +529,7 @@ function applyOne(id, { deferRender = false } = {}) {
   saveState(targetBook);
   if (!deferRender) {
     renderOrders();
-    if (targetBook === activeBook) updateDash();
+    if (targetBook === activeBook) screens.updateDash();
   }
 }
 
@@ -564,7 +545,7 @@ function applyOne(id, { deferRender = false } = {}) {
  *
  * Returns the stored entry, or throws when the book is unknown.
  */
-function commitRecoveredWebsiteOrder(bookId, form, buildEntry) {
+export function commitRecoveredWebsiteOrder(bookId, form, buildEntry) {
   const targetState = states[bookId];
   const targetBook = BOOKS[bookId];
   if (!targetState || !targetBook) throw new Error('Cannot find that book');
@@ -607,7 +588,7 @@ function isOrderEligibleForApply(order, appliedIds, cancelledNumsSet) {
          !cancelledNumsSet.has(order.orderNum);
 }
 
-function applyAll() {
+export function applyAll() {
   const applied = getAllAppliedIds();
   const mem = getScanMemory();
   const cancelledNumsSet = new Set(mem.cancelledNums || []);
@@ -615,7 +596,7 @@ function applyAll() {
   // Apply the whole batch without rendering, then paint once at the end —
   // turns N full renderOrders()/updateDash() cycles into a single render.
   toApply.forEach(o => applyOne(o.id, { deferRender: true }));
-  if (toApply.length) { renderOrders(); updateDash(); }
+  if (toApply.length) { renderOrders(); screens.updateDash(); }
 }
 
 // Loosely matches book id/title/author/urlParam tokens inside free-form Gmail
@@ -745,7 +726,7 @@ function normalizeGmailOrder(o, book) {
   };
 }
 
-async function fetchOrders() {
+export async function fetchOrders() {
   const book = getBook();
   const btn = $('scan-btn');
   const log = 'log-web';
@@ -776,7 +757,7 @@ async function fetchOrders() {
 
   if (!parsed) {
     addLog(log, `❌ ${isCloudRoute('gmail') ? 'Cloud Gmail' : 'Apps Script'} Scan failed: ${lastError?.message || 'Unknown error'}.`, 'err');
-    orders = [];
+    setScannedOrders([]);
     setWebScanning(false);
     renderOrders();
     btn.textContent = 'Scan Gmail'; btn.disabled = false;
@@ -786,7 +767,7 @@ async function fetchOrders() {
   setStatus('Parsing results…');
 
   // Normalise and enrich
-  orders = (parsed.orders || []).map(o => normalizeGmailOrder(o, book)).filter(o => o.orderNum);
+  setScannedOrders((parsed.orders || []).map(o => normalizeGmailOrder(o, book)).filter(o => o.orderNum));
 
   // Cross-session deduplication
   const allDone = getAllAppliedIds();
@@ -816,21 +797,3 @@ async function fetchOrders() {
   renderOrders();
   btn.textContent = 'Scan Gmail'; btn.disabled = false;
 }
-
-export {
-  orders,
-  getScanMemory,
-  saveScanMemory,
-  webScanRelativeTime,
-  getAllAppliedIds,
-  invalidateAppliedIds,
-  renderOrders,
-  cancelOrder,
-  restoreOrder,
-  unapplyOne,
-  reapplyOne,
-  applyOne,
-  commitRecoveredWebsiteOrder,
-  applyAll,
-  fetchOrders,
-};

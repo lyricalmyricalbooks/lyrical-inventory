@@ -207,7 +207,7 @@ describe('the ledger entry a recovered order becomes', () => {
   it('writes every field applyOne writes', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const mainJs = fs.readFileSync(path.resolve(__dirname, '../src/features/website-orders.js'), 'utf8');
-    const start = mainJs.indexOf('\nfunction applyOne(');
+    const start = mainJs.indexOf('\nexport function applyOne(');
     expect(start).toBeGreaterThan(-1);
     // applyOne lists the shipping details in `extra` and hands the core
     // fields to the shared sale step (addSaleToState) by name.

@@ -305,3 +305,8 @@ export function describeInvoicePaymentReversal({ invoiceNum = '', storeName = ''
     detail: `The money${who} has been refunded or charged back, so it is no longer yours. Nothing was changed here — open the invoice and decide.`,
   };
 }
+
+// ── STRIPE FEES BY YEAR
+export function _stripeMinorToMajor(amt, cur) {
+  return isZeroDecimalCurrency(cur) ? amt : amt / 100;
+}

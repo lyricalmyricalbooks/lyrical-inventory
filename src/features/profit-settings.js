@@ -2,7 +2,6 @@
 // The sums on real sales are in src/lib/earnings.js; calculateArtistEarnings hands them the book and its records.
 import { BOOKS, BOOK_LIST, activeBook, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
-import { updateDash } from './dashboard.js';
 import { calcArtistEarnings, tierEffectiveCap } from '../lib/earnings.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
@@ -10,7 +9,8 @@ import { saveCatalogWithDeletions } from '../core/catalogue.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
-import { syncCatalog } from './catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
+import { screens } from '../core/screens.js';
 
 let psActiveBookId = null;
 let psSimGross = null;   // "what-if" gross revenue for the live earnings preview
@@ -443,7 +443,7 @@ async function saveProfitTiers() {
     }
     await saveCatalogWithDeletions();
     showToast('✓ Profit tiers saved');
-    if (activeBook === psActiveBookId) updateDash();
+    if (activeBook === psActiveBookId) screens.updateDash();
   } catch (e) {
     showToast('⚠ Error saving tiers', 'err');
   } finally {

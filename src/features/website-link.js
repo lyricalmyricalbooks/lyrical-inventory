@@ -43,15 +43,7 @@ import {
   todoSignature,
 } from '../lib/website-todo.js';
 import {
-  STRIPE_CHARGE_PI_KEY,
-  WEBSITE_IMPORT_BATCH,
-  appShipmentFor,
-  describeWebShipment,
-  hasAppTracking,
-  linkedPostageFor,
-  planWebsiteOrder,
-  promisedPreorders,
-  rowKey,
+  STRIPE_CHARGE_PI_KEY, WEBSITE_IMPORT_BATCH, appShipmentFor, hasAppTracking, linkedPostageFor, planWebsiteOrder, promisedPreorders, rowKey,
   websiteQuietSince,
 } from '../lib/website-link.js';
 import { applyBookDetailFromWebsite } from './book-catalogue.js';
@@ -69,7 +61,7 @@ import {
 } from '../lib/link-details.js';
 import { coverHtml } from './bento.js';
 import { addWebsiteInvoice, updateWebsiteInvoice } from './invoices.js';
-import { unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
+import { syncHistRowToSheets, unvoidHistEntry, voidHistEntry, writeOrderToLedger } from './sales-ledger.js';
 import { _fxRateCache, fetchHistoricalRate } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { scheduleRender } from '../core/navigation.js';
@@ -78,10 +70,9 @@ import { isTestBook } from '../lib/test-book.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { syncHistRowToSheets } from './edit-entry.js';
-
-const SENT_KEY = 'lm-website-shipments-sent';
-const SEEN_KEY = 'lm-website-link-seen';
+import { SEEN_KEY } from '../core/website-sale.js';
+import { SENT_KEY, sentMap } from './website-shipment.js';
+import { readJson, writeJson } from '../lib/stored-json.js';
 const UNLINKED_KEY = 'lm-website-unlinked';
 const DEVICE_KEY = 'lm-website-link-device';
 const PUBLISH_DEBOUNCE_MS = 4000;
@@ -135,7 +126,6 @@ let _lastRun = null;            // { at, added, linked, updated }
 let _refusedMarks = 0;          // orders the last publish couldn't mark done yet
 let _lastFeedAt = '';
 let _lastImportAt = '';
-let _sent = null;               // orderId → shipment hash this device sent
 let _appTodoSig = null;         // what websiteLink/app.todo says (as last written or read)
 let _appTodoRefused = false;    // the rules refused it: stop until the app reloads
 let _asking = new Set();        // link requests being sent right now
@@ -147,22 +137,6 @@ let _applying = new Set();      // differences being copied right now
 
 // ── Small helpers ──────────────────────────────────────────────────────────
 
-function readJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    const value = raw ? JSON.parse(raw) : null;
-    return value && typeof value === 'object' ? value : fallback;
-  } catch (_) { return fallback; }
-}
-
-function writeJson(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* storage blocked: fine */ }
-}
-
-function sentMap() {
-  if (!_sent) _sent = readJson(SENT_KEY, {});
-  return _sent;
-}
 
 function online() {
   return typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -227,11 +201,6 @@ function bookLoaded(bookId) {
   return !!states[bookId] && !states[bookId]._loadFailed;
 }
 
-/** The website link has been seen working on this device (it then stays on). */
-function websiteLinkActive() {
-  try { return !!localStorage.getItem(SEEN_KEY); } catch (_) { return false; }
-}
-
 function noteLinkSeen() {
   try { if (!localStorage.getItem(SEEN_KEY)) localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch (_) { /* fine */ }
 }
@@ -278,17 +247,10 @@ function websiteRowsByOrder() {
   return out;
 }
 
-/** The rows of one website order, across every book. */
-function rowsOfOrder(orderId) {
-  const out = [];
-  Object.values(states).forEach(s => (s && s.hist || []).forEach(h => { if (h && h.webOrderId === orderId) out.push(h); }));
-  return out;
-}
-
 // ── Start, watch ───────────────────────────────────────────────────────────
 
 /** Publisher only, once every book has loaded. Safe to call more than once. */
-function startWebsiteLink() {
+export function startWebsiteLink() {
   if (_started || !linkAllowed()) return;
   _started = true;
   wireCard();
@@ -394,7 +356,7 @@ function scheduleImport(delay = 300) {
 
 // ── Import ─────────────────────────────────────────────────────────────────
 
-async function runWebsiteImport() {
+export async function runWebsiteImport() {
   if (!_started) return;
   if (_running) { _again = true; return; }
   if (!online() || !Object.keys(BOOKS).every(id => states[id])) { renderWebsiteLinkCard(); return; }
@@ -625,7 +587,7 @@ function applyRowPatch(s, book, h, patch) {
  * Queue a stock-feed publish for one book ('all' for every book). Debounced:
  * a burst of saves sends one transaction.
  */
-function scheduleWebsiteFeedPublish(bookId) {
+export function scheduleWebsiteFeedPublish(bookId) {
   if (bookId === 'all') _publishAll = true;
   else if (bookId) _publishBooks.add(String(bookId));
   if (!_started) return;
@@ -651,7 +613,7 @@ function shipmentCandidates() {
   return out;
 }
 
-function publishWebsiteLinkNow(opts = {}) {
+export function publishWebsiteLinkNow(opts = {}) {
   const run = () => doPublish(opts).catch(e => { console.error('[website link] publish failed', e); return null; });
   _publishChain = _publishChain ? _publishChain.then(run) : run();
   return _publishChain;
@@ -878,7 +840,7 @@ async function leaveOldRecords(bookId, button) {
 }
 
 /** What the To-do list should show for website orders and the storage check. */
-function websiteLinkTodo() {
+export function websiteLinkTodo() {
   const needYou = _review.filter(p => !_later.has(p.orderId)).length;
   const books = (_storage && _storage.books) || [];
   return {
@@ -1276,7 +1238,7 @@ function statusLine() {
   return { tone: 'positive', glyph: '✓', word: 'Up to date', text: 'Every website order is in your books.' };
 }
 
-function renderWebsiteLinkCard() {
+export function renderWebsiteLinkCard() {
   const card = $('web-link-card');
   if (!card) return;
   if (!_started) { card.hidden = true; return; }
@@ -1360,7 +1322,7 @@ function addShopBook(key) {
  * `bookId`: ask the website to link the two. Called by the form's save only
  * after the book is in the catalogue; a cancelled form never gets here.
  */
-function noteBookAddedFromWebsite(key, bookId) {
+export function noteBookAddedFromWebsite(key, bookId) {
   if (!key || !bookId || !shopHere()) return;
   const asks = linkAsks();
   asks[key] = { inventoryBookId: String(bookId), at: new Date().toISOString(), state: 'sending' };
@@ -1695,7 +1657,7 @@ function detailDiffsHtml() {
  * (lib/app-search.js): its books (catalog.books and catalog.linked) and the
  * website orders held here — waiting ones and the sales they became.
  */
-function websiteSearchSources() {
+export function websiteSearchSources() {
   if (!shopHere()) return { shopBooks: [], orders: [] };
   const cat = _link.catalog || {};
   const shopBooks = [
@@ -1723,7 +1685,7 @@ function websiteSearchSources() {
  * link has had its first look — no count is shown then, never a made-up 0.
  * Reads the orders still waiting here and the sales the others became.
  */
-function websiteNotSentCount() {
+export function websiteNotSentCount() {
   if (!_started || !_ordersSeen) return null;
   const rows = [];
   Object.keys(states).forEach((bookId) => {
@@ -1734,39 +1696,9 @@ function websiteNotSentCount() {
 }
 
 /** The waiting websiteOrders document for one order, or null. */
-function websiteOrderDoc(orderId) {
+export function websiteOrderDoc(orderId) {
   return _docs.get(String(orderId || '')) || null;
 }
 
 // ── For the order screens ──────────────────────────────────────────────────
 
-/**
- * Where a website order's parcel stands, for the order's shipping line:
- * `{ tone, text, next }` or null for an ordinary order.
- */
-function websiteShipmentNote(row) {
-  if (!row || !row.webOrderId) return null;
-  const found = rowsOfOrder(row.webOrderId);
-  const rows = found.length ? found : [row];
-  const expenses = (TAX_CENTER && TAX_CENTER.businessExpenses) || [];
-  const shipment = appShipmentFor(rows, linkedPostageFor(row.num, expenses), null);
-  // The website's answer is kept on the order's first row only.
-  const replyRow = rows.find(r => r && r.webShipment);
-  const view = replyRow && !row.webShipment ? { ...row, webShipment: replyRow.webShipment } : row;
-  return describeWebShipment(view, shipment, { sentHash: sentMap()[row.webOrderId] || '' });
-}
-
-export {
-  noteBookAddedFromWebsite,
-  publishWebsiteLinkNow,
-  renderWebsiteLinkCard,
-  runWebsiteImport,
-  scheduleWebsiteFeedPublish,
-  startWebsiteLink,
-  websiteLinkActive,
-  websiteLinkTodo,
-  websiteNotSentCount,
-  websiteOrderDoc,
-  websiteSearchSources,
-  websiteShipmentNote,
-};

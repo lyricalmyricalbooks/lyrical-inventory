@@ -5,7 +5,7 @@ let key;
 let calls;
 const showToast = vi.fn();
 vi.mock('../src/lib/toast.js', () => ({ showToast: (...a) => showToast(...a) }));
-vi.mock('../src/features/stripe-payments.js', () => ({ getReconStripeKey: () => key }));
+vi.mock('../src/core/stripe-memory.js', () => ({ getReconStripeKey: () => key }));
 const { createStripePaymentLinkForAmount, createStripePaymentLinkForBook, generateBookStripeLink } = await import('../src/features/stripe-links.js');
 
 const asked = (part) => Object.fromEntries(new URLSearchParams(calls.find(([url]) => url.includes(part))[1]));

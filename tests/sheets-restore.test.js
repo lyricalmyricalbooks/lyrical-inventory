@@ -23,6 +23,8 @@ function restore(rows, state = { stores: [], invoices: [] }) {
     renderAll: () => {}, updateDash: () => {}, closeM: () => {},
     today: () => '2026-10-10',
   };
+  deps.screens = { ...deps };
+  deps.screens = deps;
   const src = [
     extractDecl('SHEET_RESTORE_TYPES'),
     extractDecl('parseAndValidateDate'),

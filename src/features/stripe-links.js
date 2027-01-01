@@ -1,10 +1,10 @@
 // Making Stripe payment links: one for a book at its list price, one for any
 // amount, and the "Make the link" button in the book form.
-import { getReconStripeKey } from './stripe-payments.js';
 import { isZeroDecimalCurrency } from '../lib/invoice-payments.js';
 import { getBookCurrencyCode } from '../lib/money.js';
 import { createStripePriceAndLink } from '../lib/stripe-payment-link.js';
 import { showToast } from '../lib/toast.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
 
 // ─────────────────────────────────────────────────────────────────────────
 // BOOK PAYMENT LINK WITH SKU METADATA

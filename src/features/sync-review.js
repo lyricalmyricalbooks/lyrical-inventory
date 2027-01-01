@@ -13,10 +13,10 @@ import {
   locateConflictTarget, recordConflicts, renderConflictListHtml,
 } from '../lib/sync-conflicts.js';
 import { showToast } from '../lib/toast.js';
-import { invalidateAppliedIds } from './website-orders.js';
 import { renderCurrent } from '../core/navigation.js';
 import { isPublisherSession } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
+import { invalidateAppliedIds } from '../core/applied-orders.js';
 
 /** @param {string} id */
 const $ = (id) => document.getElementById(id);

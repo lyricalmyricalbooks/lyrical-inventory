@@ -2,8 +2,6 @@
 import { saveState } from '../core/book-saves.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
-import { renderExpenses } from './book-expenses.js';
-import { updateDash } from './dashboard.js';
 import { exposeToPage, on, registerActions } from '../lib/actions.js';
 import { expensesInSettleUp } from '../lib/artist-settlement.js';
 import { today } from '../lib/calendar-day.js';
@@ -12,6 +10,7 @@ import { escapeHtml, safeHttpUrl } from '../lib/html.js';
 import { authorExpensesOwed } from '../lib/money-totals.js';
 import { fmt, fmtD } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 export function markExpenseReceived(id) {
   const s = getState(), book = getBook(), cur = book.currency;
@@ -20,7 +19,7 @@ export function markExpenseReceived(id) {
   e.received = true;
   e.receivedDate = today();
   saveState(activeBook);
-  renderPendingExpenses(); renderExpenses(); updateDash();
+  renderPendingExpenses(); screens.renderExpenses(); screens.updateDash();
   showToast(`✓ Expense marked as received — ${fmt(e.amount, cur)}`);
 }
 

@@ -3,11 +3,11 @@ import { saveState } from '../core/book-saves.js';
 import { updateAllOverview } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { $ } from '../lib/dom.js';
 import { deriveStockBreakdown, transferAuthorStock } from '../lib/inventory.js';
 import { closeM, openM } from '../lib/modal.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let _stDirection = 'to_author';
 
@@ -122,7 +122,7 @@ export async function submitStockTransfer() {
 
   await saveState(activeBook);
   closeM('stock-transfer');
-  updateDash();
+  screens.updateDash();
   updateAllOverview();
   showToast(`✓ Transferred ${qty} ${qty === 1 ? 'copy' : 'copies'} ${_stDirection === 'to_author' ? 'to author' : 'back to publisher'}`);
 }

@@ -1,7 +1,6 @@
 // Where the to-do list shows: its own tab, the landing page's rail with what has just happened, the "needs you" line on every
 // page and the counts in the menu. What is on the list comes from attention.js; what its buttons do is in todo-actions.js.
 import { states } from '../core/store.js';
-import { refreshAppSwitch } from './app-switch.js';
 import { attentionBooks, automationTodoInput, booksReady, visibleAttentionResult } from './attention.js';
 import { todoBoardHtml } from './bento.js';
 import { initNeedsYou, renderNeedsYou } from './needs-you.js';
@@ -26,6 +25,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { visibleTabName } from '../core/navigation.js';
+import { screens } from '../core/screens.js';
 
 /** How many past events the rail's activity panel shows. */
 const RAIL_ACTIVITY_LIMIT = 12;
@@ -68,7 +68,7 @@ export function toggleSidebarAlerts() {
     localStorage.setItem(SIDEBAR_ALERTS_HIDDEN_KEY, String(_sidebarAlertsHidden));
   } catch (_) { /* the in-memory preference still works for this session */ }
   renderSidebarAlertPreference();
-  refreshAppSwitch();
+  screens.refreshAppSwitch();
   showToast(_sidebarAlertsHidden ? 'Navigation alerts hidden' : 'Navigation alerts are visible again', 'ok', 2600);
 }
 

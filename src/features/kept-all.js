@@ -2,15 +2,13 @@
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
-import { renderArtistTransfers } from './author-money.js';
-import { updateDash } from './dashboard.js';
-import { renderHist } from './history-page.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { cadEquivalentForSale, fmt, getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 // Locate the payout recorded when a direct-to-artist sale was settled as
 // "artist keeps all" (publisher cut forgiven). Returns the index in
@@ -48,7 +46,7 @@ export async function recordKeptAllAsReceived(bookId, h, { asked = false } = {})
   h.notes = (h.notes ? h.notes + ' · ' : '') + 'Full transfer received';
   h.edited = true;
 
-  if (bookId === activeBook) { renderHist(); updateDash(); renderArtistTransfers(); }
+  if (bookId === activeBook) { screens.renderHist(); screens.updateDash(); screens.renderArtistTransfers(); }
   await saveState(bookId);
 
   if (hasBackend('sheets', sheetsUrl) && !h.consignmentLink) {

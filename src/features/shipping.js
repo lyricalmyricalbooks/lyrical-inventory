@@ -60,7 +60,7 @@ import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {
@@ -268,7 +268,7 @@ async function backfillShipping() {
   }
 
   await Promise.all(Array.from(touchedBooks).map(bookId => saveState(bookId)));
-  renderHist();
+  screens.renderHist();
 
   if (updated > 0) {
     addLog(log, `✓ Backfilled shipping info on ${updated} order(s).`, 'ok');
@@ -383,7 +383,7 @@ function printShippingLabel() {
     h.shippedDate = today();
   }
   saveState(activeBook);
-  renderHist();
+  screens.renderHist();
 
   win.document.write(doc);
   win.document.close();

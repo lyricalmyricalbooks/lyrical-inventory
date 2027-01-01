@@ -19,7 +19,6 @@ import { roundCents } from '../lib/money.js';
 import { moneyLinkHtml, bankSnapshot } from './money-links.js';
 import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
 import { _setExpenseAmount } from './tax-records.js';
-import { openEditExpense } from './tax-entries.js';
 import { receipts } from './receipts-door.js';
 import { voidHistEntry, unvoidHistEntry } from './sales-ledger.js';
 import { expensesRepaidBySettlement } from '../lib/receipt-storage.js';
@@ -31,6 +30,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { saveState } from '../core/book-saves.js';
+import { screens } from '../core/screens.js';
 
 /** Groups the filter row offers, and the kinds in each. */
 const FILTERS = [
@@ -517,7 +517,7 @@ async function applyAmount(id) {
   const f = findingById(id);
   const row = f && f.rows?.[0]?.scope === 'business' ? businessRow(f.rows[0].id) : null;
   if (!row || f.suggested == null) { rerender(); return; }
-  if (row.origAmount != null) { openEditExpense('businessExpense', '', row.id); return; }
+  if (row.origAmount != null) { screens.openEditExpense('businessExpense', '', row.id); return; }
   const before = { ...row };
   _setExpenseAmount(row, roundCents(f.suggested));
   await commit({
@@ -765,7 +765,7 @@ function initLedgerChecks() {
     'lc.date': (el) => applyDate(el.dataset.id),
     'lc.currency': (el) => applyCurrency(el.dataset.id),
     'lc.rates': (el) => lookUpRates(el),
-    'lc.edit': (el) => openEditExpense(el.dataset.scope === 'book' ? 'bookExpense' : 'businessExpense', el.dataset.book || '', el.dataset.id),
+    'lc.edit': (el) => screens.openEditExpense(el.dataset.scope === 'book' ? 'bookExpense' : 'businessExpense', el.dataset.book || '', el.dataset.id),
   });
 }
 

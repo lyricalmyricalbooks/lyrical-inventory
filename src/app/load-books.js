@@ -23,7 +23,7 @@ import { scheduleMoneyOutSheetSyncAll } from '../features/sheets-bridge.js';
 import { setSyncState } from '../features/sync-status.js';
 import { refreshAttentionSurfaces } from '../features/todo-screens.js';
 import { startWebsiteLink } from '../features/website-link.js';
-import { invalidateAppliedIds } from '../features/website-orders.js';
+import { invalidateAppliedIds } from '../core/applied-orders.js';
 
 const _unreadableSubsTold = new Set(); // books whose unreadable submissions were already mentioned
 

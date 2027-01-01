@@ -1,6 +1,5 @@
 /** The expense form, and dropping a receipt file on it. */
 import { BOOKS, states, activeBook, getState, getBook } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { resetCategoryAutofill } from './tax-entries.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { escapeHtml } from '../lib/html.js';
@@ -13,7 +12,7 @@ import { confirmDialog, openM } from '../lib/modal.js';
 import { isLocalReceipt, isOurCloudReceipt, localRefPath, receiptRefsOf, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { typedGst } from '../lib/receipt-gst.js';
 import { storageSet } from '../lib/safe-storage.js';
-import { _expenseFxRate, _expenseFxRateCur, _hydrateReceiptThumbs, _receiptThumbKey, renderExpenses } from './book-expenses.js';
+import { _expenseFxRate, _expenseFxRateCur, _hydrateReceiptThumbs, _receiptThumbKey } from './book-expenses.js';
 import { now, on } from '../lib/actions.js';
 import { warmReceiptScan } from './receipt-ai.js';
 import { uploadReceiptToCloud, saveReceiptBestEffort } from './receipt-files.js';
@@ -27,6 +26,7 @@ import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
 import { isPermissionDenied } from '../lib/permission-denied.js';
+import { screens } from '../core/screens.js';
 
 // ── RECEIPT CAPTURE ─────────────────────────────────────────────────────
 // The dropzone, the email/Gmail receipt import, the AI scan and batch expense
@@ -318,8 +318,8 @@ async function _submitExpenseNow() {
   storageSet('lastExpenseCategory', cat);
   storageSet('lastExpenseCurrency', cur);
 
-  renderExpenses();
-  updateDash();
+  screens.renderExpenses();
+  screens.updateDash();
   $('exp-desc').value = ''; $('exp-amount').value = ''; $('exp-ref').value = ''; $('exp-date').value = today(); $('exp-gst').value = '';
   resetCategoryAutofill('exp-cat', 'exp-cat-hint');
   expFileClear();
@@ -416,7 +416,7 @@ async function addReceiptsToExpense(id) {
       await window._fbSubmitActivity(bid, 'expenses', payload);
       showToast(`✓ ${added.length} receipt${added.length === 1 ? '' : 's'} sent to the publisher to add${over}`, 'ok');
       notifyPublisherSubmission('Expense receipts', payload, `${payload.desc} — ${added.length} receipt${added.length === 1 ? '' : 's'}`);
-      renderExpenses();
+      screens.renderExpenses();
     } catch (e) {
       console.error('Receipt request failed', e);
       showToast(isPermissionDenied(e)
@@ -432,7 +432,7 @@ async function addReceiptsToExpense(id) {
   writeReceiptRefs(exp, [...receiptRefsOf(exp), ...added]);
   if (cloud && added.some(isOurCloudReceipt) && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
   await saveState(bid);
-  if (bid === activeBook) renderExpenses();
+  if (bid === activeBook) screens.renderExpenses();
   if (_openReceiptsExpenseId === id) _renderExpenseReceiptsModal();
   showToast(`✓ ${added.length} receipt${added.length === 1 ? '' : 's'} attached${over}`, 'ok');
 }
@@ -489,7 +489,7 @@ async function removeReceiptFromExpense(index) {
   if (!ok) return;
   if (!removeExpenseReceipt(exp, ref)) return;
   await saveState(bid);
-  renderExpenses();
+  screens.renderExpenses();
   _renderExpenseReceiptsModal();
   showToast('Receipt removed from this expense', 'ok');
 }

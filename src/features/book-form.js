@@ -1,12 +1,9 @@
 // The Add book and Edit book form: its three steps, the running figures beside it, and saving it. Changing a book's currency is
 // book-currency.js; adding up what it cost to print is production-cost.js; the list of books is book-catalogue.js.
 import { BOOKS, BOOK_LIST, activeBook, defaultState, refreshBookList, states } from '../core/store.js';
-import { renderCatalogList } from './book-catalogue.js';
 import { applyCurrencyResult, offerSheetsResyncAfterRestate, openCurrencyChangeDialog } from './book-currency.js';
-import { confirmBreakEvenTierMoves, confirmProductionCostsCleared, persistProductionCosts } from './book-payments.js';
-import { renderProfitSettings } from './profit-settings.js';
+import { confirmBreakEvenTierMoves, confirmProductionCostsCleared } from './book-payments.js';
 import { queueSheetsRename } from './sheets-bridge.js';
-import { noteBookAddedFromWebsite } from './website-link.js';
 import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } from '../lib/breakeven.js';
 import { hexToRgba } from '../lib/color.js';
 import { attemptCloseModal, closeM, fieldError, openM, refreshUnsavedMarkers, validateFields } from '../lib/modal.js';
@@ -22,9 +19,11 @@ import { recomputeAfters } from '../core/recompute.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { updateModalAccentPreview } from '../lib/accent-preview.js';
-import { syncCatalog } from './catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
 import { applyBookAccentTokens } from './book-accent.js';
 import { buildBookSwitcher } from './book-menu.js';
+import { persistProductionCosts } from '../core/book-payment-settings.js';
+import { screens } from '../core/screens.js';
 
 /** The book the form is editing, or null while adding one. @type {string | null} */
 let editingBookId = null;
@@ -517,10 +516,10 @@ async function saveBookFromModal() {
   // Saved, so there is nothing to lose: close without the unsaved-changes question.
   closeM('add-book');
   resetBookForm();
-  if (fromWebsiteKey) noteBookAddedFromWebsite(fromWebsiteKey, id);
+  if (fromWebsiteKey) screens.noteBookAddedFromWebsite(fromWebsiteKey, id);
   buildBookSwitcher();
-  renderCatalogList();
-  renderProfitSettings();
+  screens.renderCatalogList();
+  screens.renderProfitSettings();
   // Refresh the dropdown header (label/dot/accent) if the active book was edited.
   if (activeBook && activeBook !== 'all' && BOOKS[activeBook]) {
     const ab = BOOKS[activeBook];

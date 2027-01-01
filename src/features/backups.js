@@ -8,7 +8,6 @@ import {
   MAILING_LIST, _custEmailKey, _customerSuppress, _persistCustomerSuppression, _persistMailingList, _setCustomerSuppress,
   _setMailingList
 } from './customers.js';
-import { getInvoiceSettings, saveInvoiceSettingsObj } from './invoices.js';
 import { whenReceiptsLoad } from './receipts-door.js';
 import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
@@ -23,6 +22,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { withButtonLoading } from '../lib/busy-button.js';
+import { getInvoiceSettings, saveInvoiceSettingsObj } from '../core/invoice-records.js';
 
 let systemBackups = [];
 const SYSTEM_BACKUP_KEY = 'systemBackups';

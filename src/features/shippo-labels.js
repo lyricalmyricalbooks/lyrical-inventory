@@ -3,7 +3,6 @@
 // for an order without asking.
 import { states } from '../core/store.js';
 import { allOrderHistory } from './batch-shipping.js';
-import { renderExpenses } from './book-expenses.js';
 import { readShippoCustomsValue, resolveShippoIncoterm } from './customs.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
 import { getShippingReconciliationOrders } from './shipping-orders.js';
@@ -36,7 +35,7 @@ import { $ } from '../lib/dom.js';
 import { normalizeCountryCode } from '../lib/countries.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 // Shippo weighs a customs line as quantity x net_weight and rejects the whole
 // shipment with "Combined weight of all Customs Items on the Customs
@@ -625,7 +624,7 @@ async function recordShippoTransactionResult({ data, provider, serviceName, amou
       touched.add(bookId);
     }
     await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo return saveState failed', bookId, e))));
-    renderHist();
+    screens.renderHist();
   } else if (matchingOrders.length) {
     const touched = new Set();
     for (const { bookId, entry } of matchingOrders) {
@@ -638,7 +637,7 @@ async function recordShippoTransactionResult({ data, provider, serviceName, amou
       touched.add(bookId);
     }
     await Promise.all([...touched].map(bookId => saveState(bookId).catch(e => console.warn('Shippo saveState failed', bookId, e))));
-    renderHist();
+    screens.renderHist();
     if (String(currency || '').toUpperCase() === 'CAD') {
       checkNewPostageLosses({ justBought: { num: selectedOrderNumber, postage: Number(amount) || 0 } });
     }
@@ -721,7 +720,7 @@ async function recordShippoTransactionResult({ data, provider, serviceName, amou
     renderTaxCenter();
     renderShippingAnalysisHub();
   }
-  renderExpenses();
+  screens.renderExpenses();
 
   return { labelUrl, trackingNumber, transactionId };
 }

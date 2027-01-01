@@ -14,10 +14,8 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
-import { invoicesAwaitingReminder, sweepPaymentReminders } from './payment-reminders.js';
 import { activeBook, BOOK_LIST, BOOKS, getBook, getState, states } from '../core/store.js';
-import { applyConSection, renderLedger, setConTabCount } from './bookshop-ledger.js';
-import { ledgerById, openConsignPayment, settleLedgerSalePaid } from './bookshop-sales.js';
+import { applyConSection } from './bookshop-ledger.js';
 import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';
 import { localDay, localDayPlus, today } from '../lib/calendar-day.js';
 import { consignmentSyncPayload, stampLedgerInvoiceLink } from '../lib/consignment.js';
@@ -76,28 +74,21 @@ import { followableUrl } from '../lib/receipt-links.js';
 import { createStripePriceAndLink } from '../lib/stripe-payment-link.js';
 import { syncToSheets } from './sheets-bridge.js';
 import { buildWebsiteInvoice, followWebsiteInvoice, isExtraLine, isWebsiteInvoice, websiteInvoiceId } from '../lib/website-invoice.js';
-import { sendSingleEmailViaBackend } from './customers.js';
-import { storageSet } from '../lib/safe-storage.js';
 import { $ } from '../lib/dom.js';
-import { isAuthor } from '../core/session.js';
 import { isTestBook } from '../lib/test-book.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
-import { renderHist } from './history-page.js';
+import {
+  getInvoiceSettings, invoiceHome, invoiceOwnerBook, invoicesVisibleHere, locateInvoice, saveInvoiceSettingsObj,
+} from '../core/invoice-records.js';
+import { sendSingleEmailViaBackend } from './send-email.js';
+import { ledgerById } from '../core/store-ledger.js';
+import { applyInvoicePaid, deactivateStripePaymentLink, isDynamicStripeLink } from './invoice-paid.js';
+import { screens } from '../core/screens.js';
 
-// ═══════════════════════════════════════════════════════════════════════
-//  INVOICES (publisher-only, lives inside Consignment tab)
-// ═══════════════════════════════════════════════════════════════════════
-const INVOICE_SETTINGS_KEY = 'lm-invoice-settings';
-function getInvoiceSettings() {
-  try { return JSON.parse(localStorage.getItem(INVOICE_SETTINGS_KEY) || '{}'); }
-  catch (e) { return {}; }
-}
-function saveInvoiceSettingsObj(o) { return storageSet(INVOICE_SETTINGS_KEY, JSON.stringify(o || {})); }
-
-function openInvoiceTemplateSettings() {
+export function openInvoiceTemplateSettings() {
   const s = getInvoiceSettings();
   $('ivs-name').value = s.name || 'Lyricalmyrical Books';
   $('ivs-email').value = s.email || '';
@@ -119,7 +110,7 @@ function openInvoiceTemplateSettings() {
   if ($('ivs-remind-msg')) $('ivs-remind-msg').value = rem.message;
   openM('invoice-settings');
 }
-async function saveInvoiceSettings() {
+export async function saveInvoiceSettings() {
   const prev = reminderSettings(getInvoiceSettings());
   const wantsAuto = $('ivs-remind-auto') ? !!$('ivs-remind-auto').checked : false;
   const next = reminderSettings({
@@ -132,7 +123,7 @@ async function saveInvoiceSettings() {
   // how many customers hear from you as a result BEFORE saving it, because the
   // answer on a shop with a year of unpaid invoices on file is not "none".
   if (next.auto && !prev.auto) {
-    const pending = invoicesAwaitingReminder(next.days).length;
+    const pending = screens.invoicesAwaitingReminder(next.days).length;
     const ok = await confirmDialog(
       describeReminderArming({ count: pending, days: next.days }),
       { okLabel: pending ? `Yes, chase ${pending}` : 'Turn on', title: 'Automatic reminders' },
@@ -169,14 +160,14 @@ async function saveInvoiceSettings() {
   // Don't make the publisher wait an hour to see the thing they just switched
   // on do something. Nothing is sent outside the weekday daytime window either
   // way — the sweep decides that, not this call.
-  if (next.auto && !prev.auto) sweepPaymentReminders();
+  if (next.auto && !prev.auto) screens.sweepPaymentReminders();
 }
 
 // ── "FROM" CARD + PAY-BOX SWITCH on the New invoice form ─────────────────
 // The business details printed under the name at the top of every invoice,
 // shown where the invoice is written so a missing address is noticed before
 // the invoice goes out rather than after.
-function invoiceFromLines(settings) {
+export function invoiceFromLines(settings) {
   const s = settings || {};
   const vat = s.vat ? `VAT/Tax ID: ${s.vat}` : '';
   return [s.addr, s.email, s.phone, s.web, vat]
@@ -232,7 +223,7 @@ function onInvoiceShowPayChange() {
 // held two byte-identical copies of it and the payment judge needed a third.
 // Getting it wrong is a factor of a hundred, not a rounding error.
 
-async function createStripePaymentLinkForInvoice(invoice) {
+export async function createStripePaymentLinkForInvoice(invoice) {
   const settings = getInvoiceSettings();
   const key = (settings.stripeKey || '').trim();
   if (!key) throw new Error('Stripe key not set — open Invoice Settings to add one');
@@ -287,44 +278,7 @@ async function createStripePaymentLinkForInvoice(invoice) {
   };
 }
 
-async function deactivateStripePaymentLink(paymentLinkId) {
-  const key = (getInvoiceSettings().stripeKey || '').trim();
-  if (!key || !paymentLinkId) return;
-  try {
-    const params = new URLSearchParams();
-    params.set('active', 'false');
-    await fetch(`https://api.stripe.com/v1/payment_links/${encodeURIComponent(paymentLinkId)}`, {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-    });
-  } catch (e) { /* best effort */ }
-}
-
-function invoicesVisibleHere() {
-  // Publisher only, single-book view only (invoice numbering is per-book)
-  return !!window.IS_PUBLISHER && !isAuthor() && activeBook && activeBook !== 'all';
-}
-
-// ── Invoices span books ──────────────────────────────────────────────────
-// One invoice can bill several titles, but it is stored in a single book's
-// state. These two resolve an invoice by id wherever it actually lives, so
-// viewing, editing, paying or deleting it works identically from any title it
-// covers — and so the save lands on the book that holds it, not on whichever
-// book happens to be open. See ./lib/invoices.js for the matching rules.
-function locateInvoice(id) {
-  return findInvoiceAcrossBooks(states, id, activeBook);
-}
-
-// The state object holding `id`, plus the book id to persist. Falls back to the
-// active book so callers can stay a single code path when the id is unknown.
-function invoiceHome(id) {
-  const hit = locateInvoice(id);
-  if (!hit) return { inv: null, bookId: activeBook, s: getState() };
-  return { inv: hit.inv, bookId: hit.ownerBookId, s: states[hit.ownerBookId] || getState() };
-}
-
-function renderInvoices() {
+export function renderInvoices() {
   const section = $('invoices-section');
   if (!section) return;
   if (!invoicesVisibleHere()) { section.style.display = 'none'; applyConSection(); return; }
@@ -343,7 +297,7 @@ function renderInvoices() {
   const waits = r => (isWebsiteInvoice(r.inv) && (r.inv.status || 'draft') === 'draft' ? 1 : 0);
   rows.sort((a, b) => { if (waits(a) !== waits(b)) return waits(b) - waits(a); const dA = a.inv.date || ''; const dB = b.inv.date || ''; return dA > dB ? -1 : (dA < dB ? 1 : ((b.inv.createdAt || 0) - (a.inv.createdAt || 0))); });
   const invs = rows.map(r => r.inv);
-  setConTabCount('invoices', invs.length);
+  screens.setConTabCount('invoices', invs.length);
 
   // Mark overdue automatically (visual only, not persisted)
   const todayStr = today();
@@ -474,7 +428,7 @@ function renderInvoices() {
 // ── invoice editor state ────────────────────────────────────────────────
 let invoiceCtx = null; // { editingId, items: [{description,qty,unitPrice}] }
 
-function openCreateInvoice(storeId, editingId, { copyFrom = null } = {}) {
+export function openCreateInvoice(storeId, editingId, { copyFrom = null } = {}) {
   // Edit the invoice where it lives. Opening a shared invoice from a title that
   // doesn't own it must still edit the one stored copy — including its store
   // list and currency, which belong to the owning book, not the one on screen.
@@ -605,7 +559,7 @@ function fillInvoiceEditorFromCopy(srcInv, sel) {
   }
 }
 
-function duplicateInvoiceFromView() {
+export function duplicateInvoiceFromView() {
   if (!currentViewInvoiceId) return;
   const id = currentViewInvoiceId;
   const hit = locateInvoice(id);
@@ -632,7 +586,7 @@ function syncInvoiceDueChips() {
   });
 }
 
-function applyInvoiceDueTerm(days) {
+export function applyInvoiceDueTerm(days) {
   const issue = $('inv-date').value || today();
   if (!$('inv-date').value) $('inv-date').value = issue;
   $('inv-due').value = dueDateFromTerms(issue, days);
@@ -647,13 +601,13 @@ function applyInvoiceDueTerm(days) {
   syncInvoiceDueChips();
 }
 
-function onInvoiceIssueDateChange() {
+export function onInvoiceIssueDateChange() {
   const days = invoiceCtx ? invoiceCtx.dueTermDays : null;
   if (days != null && days >= 0 && $('inv-date').value) $('inv-due').value = dueDateFromTerms($('inv-date').value, days);
   syncInvoiceDueChips();
 }
 
-function onInvoiceDueDateChange() {
+export function onInvoiceDueDateChange() {
   syncInvoiceDueChips();
 }
 
@@ -681,7 +635,7 @@ function invoicePrefixForBooks(bookIds) {
   return (book.id || 'BOOK').slice(0, 6).toUpperCase();
 }
 
-function nextInvoiceNumber(bookIds) {
+export function nextInvoiceNumber(bookIds) {
   const ownerId = bookIds?.length === 1 ? bookIds[0] : activeBook;
   const owner = BOOKS[ownerId] || getBook();
   const s = states[ownerId] || getState();
@@ -743,7 +697,7 @@ function fillInvoicePersonForm(person) {
   }
 }
 
-function setInvoiceBillToMode(mode, { silent = false } = {}) {
+export function setInvoiceBillToMode(mode, { silent = false } = {}) {
   const next = invoiceBillToMode({ billTo: mode });
   const hidden = $('inv-billto-mode');
   if (hidden) hidden.value = next;
@@ -796,7 +750,7 @@ function setInvoiceBillToMode(mode, { silent = false } = {}) {
   }
 }
 
-function onInvoiceStoreChange() {
+export function onInvoiceStoreChange() {
   // No automatic refill — user might be editing. Just keep selection.
   // ── #9: Autocomplete billing details preview ────────────────────────────
   const storeId = Number($('inv-store').value);
@@ -833,20 +787,20 @@ function onInvoiceStoreChange() {
   }
 }
 
-function getInvoiceCurrency() {
+export function getInvoiceCurrency() {
   const sel = $('inv-currency');
   if (sel && sel.value) return sel.value;
   return getBookCurrencyCode(getBook());
 }
 
-function onInvoiceCurrencyChange() {
+export function onInvoiceCurrencyChange() {
   const code = getInvoiceCurrency();
   $('inv-discount-sym').textContent = getSym(code);
   renderInvoiceItems();
   recalcInvoiceTotals();
 }
 
-function addInvoiceItem(description = '', qty = 1, unitPrice = 0) {
+export function addInvoiceItem(description = '', qty = 1, unitPrice = 0) {
   // A new line bills the book issuing the invoice until the publisher says
   // otherwise, which is the common case and keeps the picker from starting blank.
   invoiceCtx.items.push({ description, qty, unitPrice, discountPct: 0, bookId: invoiceCtx.ownerBookId || activeBook });
@@ -854,13 +808,13 @@ function addInvoiceItem(description = '', qty = 1, unitPrice = 0) {
   recalcInvoiceTotals();
 }
 
-function removeInvoiceItem(idx) {
+export function removeInvoiceItem(idx) {
   invoiceCtx.items.splice(idx, 1);
   renderInvoiceItems();
   recalcInvoiceTotals();
 }
 
-function updateInvoiceItem(idx, field, value) {
+export function updateInvoiceItem(idx, field, value) {
   const it = invoiceCtx.items[idx]; if (!it) return;
   if (field === 'description') it.description = value;
   else if (field === 'bookId') {
@@ -906,7 +860,7 @@ function invoiceBookOptions() {
   return BOOK_LIST.filter(b => b && b.id && !isTestBook(b) && !isTestBookId(b.id));
 }
 
-function renderInvoiceItems() {
+export function renderInvoiceItems() {
   const body = $('inv-items-body'), code = getInvoiceCurrency(), cur = getSym(code);
   renderInvoiceAddBookChips();
   if (!invoiceCtx.items.length) {
@@ -956,7 +910,7 @@ function renderInvoiceAddBookChips() {
     `<button type="button" class="preset-chip-btn inv-chip" ${on.click('addInvoiceBookLine', String(b.id))}>+ ${escapeHtml(b.title)}</button>`).join('');
 }
 
-function addInvoiceBookLine(bookId) {
+export function addInvoiceBookLine(bookId) {
   if (!invoiceCtx) return;
   const book = BOOKS[bookId];
   const it = { description: (book && book.title) || '', qty: 1, unitPrice: 0, discountPct: 0, bookId };
@@ -973,7 +927,7 @@ function addInvoiceBookLine(bookId) {
   focusLastInvoiceLine(it.unitPrice > 0 ? 'qty' : 'unitPrice');
 }
 
-function focusLastInvoiceLine(field) {
+export function focusLastInvoiceLine(field) {
   const rows = document.querySelectorAll('#inv-items-body .inv-item-row');
   const el = rows.length && rows[rows.length - 1].querySelector(`[data-f="${field}"]`);
   if (el) { try { el.focus(); el.scrollIntoView({ block: 'nearest' }); } catch { /* focus is a nicety */ } }
@@ -981,7 +935,7 @@ function focusLastInvoiceLine(field) {
 
 // Enter in a line's last box starts the next line, so a run of titles can be
 // typed without reaching for the mouse.
-function onInvoiceLineKey(ev, idx) {
+export function onInvoiceLineKey(ev, idx) {
   if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return;
   ev.preventDefault();
   if (idx === invoiceCtx.items.length - 1) { addInvoiceItem(); focusLastInvoiceLine('description'); return; }
@@ -1044,7 +998,7 @@ function syncInvoiceDiscountControls() {
   });
 }
 
-function onDiscountTypeChange(type) {
+export function onDiscountTypeChange(type) {
   const next = type === 'flat' || type === 'percent' ? type : (getInvoiceDiscountType() === 'flat' ? 'percent' : 'flat');
   $('inv-discount-type').value = next;
   const input = $('inv-discount-input');
@@ -1058,7 +1012,7 @@ function onDiscountTypeChange(type) {
   recalcInvoiceTotals();
 }
 
-function onDiscountInput() {
+export function onDiscountInput() {
   const input = $('inv-discount-input');
   const parsed = parseDiscountEntry(input.value, getInvoiceDiscountType());
   // "15%" or "€10" typed into the box flips the toggle to match.
@@ -1067,7 +1021,7 @@ function onDiscountInput() {
   recalcInvoiceTotals();
 }
 
-function applyDiscountPreset(pct) {
+export function applyDiscountPreset(pct) {
   setInvoiceDiscountUI('percent', pct);
   recalcInvoiceTotals();
 }
@@ -1099,7 +1053,7 @@ function renderInvoiceDiscountReadout(totals, cur) {
   el.innerHTML = `Takes off <strong>${escapeHtml(fmt(totals.discount, cur))}</strong> — about ${escapeHtml(String(parseFloat(pct.toFixed(1))))}% of ${escapeHtml(fmt(totals.subtotal, cur))}.`;
 }
 
-function recalcInvoiceTotals() {
+export function recalcInvoiceTotals() {
   const cur = getSym(getInvoiceCurrency());
   const type = getInvoiceDiscountType();
   const entry = parseDiscountEntry($('inv-discount-input') ? $('inv-discount-input').value : '', type);
@@ -1119,7 +1073,7 @@ function recalcInvoiceTotals() {
   return totals;
 }
 
-function prefillFromPendingSales(forceStoreId) {
+export function prefillFromPendingSales(forceStoreId) {
   // Pull from the book that owns the invoice being edited — for a shared invoice
   // opened from another title, its store and ledger both live in the owner.
   const ownerBookId = (invoiceCtx && invoiceCtx.ownerBookId) || activeBook;
@@ -1157,7 +1111,7 @@ function prefillFromPendingSales(forceStoreId) {
 // Bump the book's own counter only for a number issued under that book's
 // prefix. A neutral, multi-title number belongs to the shared sequence, and
 // folding it in here would burn numbers out of this book's run.
-function bumpInvoiceSeq(s, book, num) {
+export function bumpInvoiceSeq(s, book, num) {
   const mt = /-(\d+)$/.exec(num);
   if (mt && invoiceNumberPrefix(num) === ((book.id || 'BOOK').slice(0, 6).toUpperCase())) {
     s.invoiceSeq = Math.max(s.invoiceSeq || 0, parseInt(mt[1], 10));
@@ -1165,7 +1119,7 @@ function bumpInvoiceSeq(s, book, num) {
 }
 
 // Stamp ledger ↔ invoice back-links (covers create AND edit re-pointing).
-function linkInvoiceSales(s, book, payload, oldLedgerIds = []) {
+export function linkInvoiceSales(s, book, payload, oldLedgerIds = []) {
   // Clear links for ledger ids that were dropped from this invoice on edit…
   const newLedgerIds = (payload.items || []).map(it => it._ledgerId).filter(Boolean);
   for (const oldId of oldLedgerIds) {
@@ -1191,7 +1145,7 @@ function linkInvoiceSales(s, book, payload, oldLedgerIds = []) {
 // (newly linked, re-numbered, or just unlinked) so the Google Sheet's Invoice
 // column tracks the change. The mirror is canonicalised in the ledger, so one
 // upsert per affected ledger Sale keeps the sheet honest.
-function syncInvoiceLinksToSheet(book, ledger, ids) {
+export function syncInvoiceLinksToSheet(book, ledger, ids) {
   if (!sheetsUrl) return;
   for (const id of ids) {
     const le = ledger.get(id);
@@ -1201,7 +1155,7 @@ function syncInvoiceLinksToSheet(book, ledger, ids) {
 
 // Take an invoice off the books: its sales are free to bill again and its Stripe
 // link stops taking money. The caller saves and repaints.
-function dropInvoice(s, book, inv) {
+export function dropInvoice(s, book, inv) {
   const ledger = ledgerById(s);
   const freed = [];
   for (const it of (inv.items || [])) {
@@ -1216,13 +1170,13 @@ function dropInvoice(s, book, inv) {
   syncInvoiceLinksToSheet(book, ledger, freed);
 }
 
-function wantsStripeLink(inv) {
+export function wantsStripeLink(inv) {
   const settings = getInvoiceSettings();
   return inv.status === 'sent' && settings.stripeAuto !== false && !!settings.stripeKey && !inv.stripe && !inv.hidePayLink;
 }
 
 // Create the exact-amount link and put it on the stored invoice.
-async function attachStripeLink(invoiceId) {
+export async function attachStripeLink(invoiceId) {
   const before = locateInvoice(invoiceId);
   if (!before) return null;
   const stripe = await createStripePaymentLinkForInvoice(before.inv);
@@ -1238,7 +1192,7 @@ async function attachStripeLink(invoiceId) {
   return hit.inv;
 }
 
-function saveInvoice(status) {
+export function saveInvoice(status) {
   // Write to the book that HOLDS this invoice, not whichever title is open. A
   // multi-title invoice is reachable from every book it bills, so editing one
   // from a book that doesn't own it must still update the single stored copy
@@ -1372,8 +1326,8 @@ function saveInvoice(status) {
   saveState(ownerBookId);
   closeM('invoice-edit');
   renderInvoices();
-  renderLedger();
-  renderHist();
+  screens.renderLedger();
+  screens.renderHist();
   showToast(payload.status === 'draft' ? '✓ Draft saved' : '✓ Invoice saved');
 
   // Stripe Payment Link: auto-create on finalize (or regenerate after edit).
@@ -1397,7 +1351,7 @@ function saveInvoice(status) {
 }
 
 /** A fresh Stripe link for what this invoice is worth now; the one before it is switched off. Throws when Stripe says no. */
-async function renewInvoiceStripeLink(inv, bookId) {
+export async function renewInvoiceStripeLink(inv, bookId) {
   const oldId = inv.stripe?.paymentLinkId;
   const stripe = await createStripePaymentLinkForInvoice(inv);
   if (oldId) deactivateStripePaymentLink(oldId);
@@ -1408,7 +1362,7 @@ async function renewInvoiceStripeLink(inv, bookId) {
   return stripe.url;
 }
 
-async function regenerateStripeLinkFromView() {
+export async function regenerateStripeLinkFromView() {
   if (!currentViewInvoiceId) return;
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
   if (!inv) return;
@@ -1435,7 +1389,7 @@ async function regenerateStripeLinkFromView() {
 }
 
 /** `asked`: the owner has already said yes to this one, on the assistant's own button. */
-async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false } = {}) {
+export async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false } = {}) {
   if (!id) return;
   // Delete from the book that holds it — filtering the active book's list would
   // leave a shared invoice in place while appearing to remove it.
@@ -1446,13 +1400,13 @@ async function deleteInvoice(id = invoiceCtx?.editingId, { asked = false } = {})
   await saveState(bookId);
   if (invoiceCtx?.editingId === id) closeM('invoice-edit');
   renderInvoices();
-  renderLedger();
-  renderHist();
+  screens.renderLedger();
+  screens.renderHist();
   showToast('✓ Invoice deleted');
 }
 
 // ── invoice view (printable) ────────────────────────────────────────────
-let currentViewInvoiceId = null;
+export let currentViewInvoiceId = null;
 
 // What each title on this invoice is worth — the publisher's own breakdown of a
 // bill the shop pays as one amount. Shown above the invoice preview and left off
@@ -1482,7 +1436,7 @@ function renderInvoiceSplitPanel(inv, ownerBookId) {
     </div>`;
 }
 
-function viewInvoice(id) {
+export function viewInvoice(id) {
   ensureInvoiceFormActions();
   // Resolve across books: a multi-title invoice is opened from whichever title
   // the publisher is looking at, but only one book actually stores it.
@@ -1555,15 +1509,7 @@ function viewInvoice(id) {
   }, 30);
 }
 
-// The book an invoice belongs to, which is not always the one on screen: a
-// multi-title invoice is viewable from every title it bills, but its payment
-// links and branding come from the book that issued it.
-function invoiceOwnerBook(inv) {
-  const hit = inv && inv.id ? locateInvoice(inv.id) : null;
-  return (hit && BOOKS[hit.ownerBookId]) || BOOKS[activeBook] || getBook();
-}
-
-function effectivePaymentLink(inv) {
+export function effectivePaymentLink(inv) {
   const book = invoiceOwnerBook(inv);
   const acceptedMethods = getAcceptedPaymentMethodsForBook(book.id);
 
@@ -1596,8 +1542,6 @@ function effectivePaymentLink(inv) {
   return url;
 }
 
-function isDynamicStripeLink(inv) { return !!(inv && inv.stripe && inv.stripe.url); }
-
 /**
  * The payment link the customer actually sees on this invoice — on the paper,
  * its QR, the email and any reminder — or '' when the publisher switched the
@@ -1605,7 +1549,7 @@ function isDynamicStripeLink(inv) { return !!(inv && inv.stripe && inv.stripe.ur
  * (Copy pay link still works), so switching the box back on needs nothing
  * re-typed.
  */
-function invoiceShownPayLink(inv) {
+export function invoiceShownPayLink(inv) {
   if (!inv || inv.hidePayLink) return '';
   return effectivePaymentLink(inv);
 }
@@ -1614,7 +1558,7 @@ function invoiceShownPayLink(inv) {
 // also what gets downloaded, printed and emailed to the customer, and how many
 // times you have chased them is not something to hand them a note about — so it
 // is opt-in, and only the on-screen preview opts in.
-function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
+export function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
   const settings = getInvoiceSettings();
   // The issuing book, so a shared invoice prints the same document whichever
   // title it was opened from rather than picking up the viewer's accent.
@@ -1770,65 +1714,15 @@ function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
   </div>`;
 }
 
-function editInvoiceFromView() {
+export function editInvoiceFromView() {
   if (!currentViewInvoiceId) return;
   closeM('invoice-view');
   setTimeout(() => openCreateInvoice(null, currentViewInvoiceId), 60);
 }
 
-/** How the invoice was settled, when the caller has nothing better to say. */
-function invoicePaidMethod(inv, book) {
-  return isDynamicStripeLink(inv) ? 'Stripe Checkout'
-    : (inv.paymentLink && /buy\.stripe\.com/i.test(inv.paymentLink)) ? 'Stripe'
-      : (inv.paymentLink && /paypal/i.test(inv.paymentLink)) ? 'PayPal'
-        : ((book || {}).stripeLink ? 'Stripe' : 'Other');
-}
-
-/**
- * Mark one invoice paid — the whole write-chain, and nothing else.
- *
- * Headless on purpose: no confirm dialog, no `currentViewInvoiceId`, no
- * re-render, so it can be called for an invoice nobody is looking at. The modal
- * keeps its confirmation and its refresh and delegates the writes here; the
- * background Stripe sweep calls the same function.
- *
- * That matters more than it looks. There were already two independent writers of
- * `inv.status = 'paid'` — this path and maybeAutoPayInvoiceForLedger — and a
- * third by copy-paste is exactly how the invoice and the store's owed balance
- * quietly stop agreeing with each other. One writer, several callers.
- *
- * `chargeId` stamps the Stripe charge that settled it. That stamp is the durable
- * idempotency marker: the browser's own memory of handled charges is per-device
- * localStorage, so on a second device it would happily settle the same invoice
- * again. The invoice travels with the stamp.
- *
- * Renders are left to the caller so a sweep settling three invoices repaints
- * once rather than three times. Returns true when it changed something.
- */
-function applyInvoicePaid(inv, bookId, s, { method = '', chargeId = '', paidAt = Date.now() } = {}) {
-  if (!inv || !s) return false;
-  inv.status = 'paid';
-  inv.paidAt = paidAt;
-  inv.paidMethod = method || invoicePaidMethod(inv, BOOKS[bookId]);
-  if (chargeId) inv.stripeChargeId = chargeId;
-  // best-effort: deactivate the Stripe Payment Link so it can't be paid twice
-  if (inv.stripe?.paymentLinkId) deactivateStripePaymentLink(inv.stripe.paymentLinkId);
-  // settle any linked pending ledger entries via the canonical helper, so the
-  // ledger row, store owed, and hist mirror paidState all flip together.
-  const ledger = ledgerById(s);
-  for (const it of (inv.items || [])) {
-    if (it._ledgerId) {
-      const e = ledger.get(it._ledgerId);
-      if (e) settleLedgerSalePaid(s, e);
-    }
-  }
-  saveState(bookId);
-  return true;
-}
-
 // What paying this invoice would settle: the book that holds it, the linked
 // sales still owed, and the figure they were recorded at.
-function invoicePaymentTarget(id) {
+export function invoicePaymentTarget(id) {
   const { inv, bookId, s } = invoiceHome(id);
   if (!inv) return null;
   const book = BOOKS[bookId] || getBook(), bookCode = getBookCurrencyCode(book);
@@ -1854,7 +1748,7 @@ function invoicePaymentTarget(id) {
 // Settle an invoice with what actually arrived: share it across the linked sales
 // BEFORE settling (settling is what takes them off the pending list), settle
 // through the one writer, then tell the sheet. The caller repaints.
-function recordInvoicePayment(t, rec, { method = '' } = {}) {
+export function recordInvoicePayment(t, rec, { method = '' } = {}) {
   const { bookCode } = t;
   // Only stamp a payment that tells you something the row doesn't already.
   const parts = splitConsignmentPayment(rec, t.rows);
@@ -1870,17 +1764,17 @@ function recordInvoicePayment(t, rec, { method = '' } = {}) {
 
 // Asks what actually arrived (amount, currency, date, rate) — the same form
 // a single sale uses — then settles the invoice and its linked sales.
-async function markInvoicePaidFromView() {
+export async function markInvoicePaidFromView() {
   if (!currentViewInvoiceId) return;
   // Settle against the book that holds the invoice: its linked consignment
   // sales live in that book's ledger, so paying from another title has to reach
   // the same rows it would have from the title the invoice was written on.
   const { inv, bookId } = invoiceHome(currentViewInvoiceId);
   if (!inv || inv.status === 'paid') return;
-  openConsignPayment({ kind: 'invoice', id: inv.id, bookId });
+  screens.openConsignPayment({ kind: 'invoice', id: inv.id, bookId });
 }
 
-function printInvoice() {
+export function printInvoice() {
   if (!currentViewInvoiceId) return;
   const inv = invoiceHome(currentViewInvoiceId).inv;
   if (!inv) return;
@@ -1921,7 +1815,7 @@ function printInvoice() {
 
 // Last-resort print path: open the standalone invoice doc in a new tab and print
 // it. Used when the hidden-iframe route is unavailable (e.g. sandboxed frames).
-function printInvoiceViaPopup(html) {
+export function printInvoiceViaPopup(html) {
   const w = window.open('', '_blank');
   if (!w) {
     // Popup blocked too — fall back to printing the page (the @media print CSS
@@ -1936,7 +1830,7 @@ function printInvoiceViaPopup(html) {
   else w.addEventListener('load', () => setTimeout(go, 250), { once: true });
 }
 
-function copyInvoicePayLink() {
+export function copyInvoicePayLink() {
   if (!currentViewInvoiceId) return;
   const inv = invoiceHome(currentViewInvoiceId).inv;
   if (!inv) return;
@@ -1948,7 +1842,7 @@ function copyInvoicePayLink() {
   );
 }
 
-function invoiceEmailPlainText(inv) {
+export function invoiceEmailPlainText(inv) {
   const settings = getInvoiceSettings();
   const cur = inv.currency || getBook().currency;
   const payUrl = invoiceShownPayLink(inv);
@@ -1970,7 +1864,7 @@ function invoiceEmailPlainText(inv) {
 // like the invoice itself, copy a rich, inline-styled email (greeting + invoice
 // card + pay button) to the clipboard, then open Gmail with just recipient and
 // subject filled so the user can paste the formatted invoice into the message.
-function buildInvoiceEmailHTML(inv) {
+export function buildInvoiceEmailHTML(inv) {
   const settings = getInvoiceSettings();
   const cur = inv.currency || getBook().currency;
   const payUrl = invoiceShownPayLink(inv);
@@ -2043,7 +1937,7 @@ function buildInvoiceEmailHTML(inv) {
 </div>`;
 }
 
-async function copyInvoiceEmailToClipboard(inv) {
+export async function copyInvoiceEmailToClipboard(inv) {
   const html = buildInvoiceEmailHTML(inv);
   const text = invoiceEmailPlainText(inv);
   if (navigator.clipboard && window.ClipboardItem) {
@@ -2059,7 +1953,7 @@ async function copyInvoiceEmailToClipboard(inv) {
   throw new Error('Clipboard unavailable');
 }
 
-async function emailInvoice(id) {
+export async function emailInvoice(id) {
   const invoiceId = typeof id === 'string' ? id : currentViewInvoiceId;
   if (!invoiceId) return;
   const inv = invoiceHome(invoiceId).inv;
@@ -2094,7 +1988,7 @@ async function emailInvoice(id) {
  * Email the invoice from the app itself, its PDF attached: the assistant's own button, which has already checked that it
  * can go and that the owner said yes. Throws when it did not go.
  */
-async function sendInvoiceNow(id) {
+export async function sendInvoiceNow(id) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv) throw new Error('That invoice is not there any more.');
   const settings = getInvoiceSettings();
@@ -2122,7 +2016,7 @@ async function sendInvoiceNow(id) {
 }
 
 /** "Send invoice" on a website order's draft: says who it goes to, then emails it with its PDF. */
-async function sendInvoiceFromView() {
+export async function sendInvoiceFromView() {
   const id = currentViewInvoiceId;
   const { inv } = invoiceHome(id);
   if (!inv) return;
@@ -2150,7 +2044,7 @@ async function sendInvoiceFromView() {
 // saves the book and repaints.
 
 /** Draft the invoice for an order, held by `bookId`. Returns the book, or '' when there was nothing to add. */
-function addWebsiteInvoice(web, bookId) {
+export function addWebsiteInvoice(web, bookId) {
   const s = states[bookId];
   if (!s || findInvoiceAcrossBooks(states, websiteInvoiceId(web.orderId), bookId)) return '';
   const inv = buildWebsiteInvoice(web, { allInvoices: allInvoicesEverywhere() });
@@ -2162,7 +2056,7 @@ function addWebsiteInvoice(web, bookId) {
 }
 
 /** Settle or withdraw an order's invoice when the website says so. Returns the book it lives in, or ''. */
-function updateWebsiteInvoice(web) {
+export function updateWebsiteInvoice(web) {
   const hit = findInvoiceAcrossBooks(states, websiteInvoiceId(web.orderId), activeBook);
   const next = hit ? followWebsiteInvoice(hit.inv, web) : '';
   if (!next) return '';
@@ -2184,7 +2078,7 @@ function updateWebsiteInvoice(web) {
 // {display:none}`), which has no #m-invoice-view to match in this standalone doc
 // and so blanked the entire page in the PDF. Cross-origin sheets (Google Fonts)
 // throw on .cssRules access and are skipped — their fonts come via the <link>.
-function collectInvoicePaperCss() {
+export function collectInvoicePaperCss() {
   const out = [];
   for (const sheet of Array.from(document.styleSheets || [])) {
     let rules;
@@ -2216,7 +2110,7 @@ function qrLinkAttr(inv) {
   return url ? ` data-pdf-link="${escapeHtml(url)}"` : '';
 }
 
-function invoicePaperBodyWithQR(inv) {
+export function invoicePaperBodyWithQR(inv) {
   let bodyInner = renderInvoicePaperHTML(inv);
   const liveQr = document.querySelector('#invoice-print-area .inv-qr canvas');
   if (liveQr) {
@@ -2264,7 +2158,7 @@ function invoicePaperBodyWithHeadlessQR(inv) {
 // Builds a fully self-contained invoice document with the Stripe pay link embedded
 // (clickable button + scannable QR + plain-text URL) that survives PDF export and
 // email-client styling — so the link is never dropped when the invoice is sent.
-function buildStandaloneInvoiceHTML(inv) {
+export function buildStandaloneInvoiceHTML(inv) {
   const bodyInner = invoicePaperBodyWithQR(inv);
 
   // Only the font stylesheets/preconnects are carried over from the page; the
@@ -2317,7 +2211,7 @@ function buildStandaloneInvoiceHTML(inv) {
   return `<!doctype html><html><head>${head}</head>${body}</html>`;
 }
 
-function downloadInvoiceHTML(opts) {
+export function downloadInvoiceHTML(opts) {
   const invoiceId = opts?.id || currentViewInvoiceId;
   if (!invoiceId) return;
   const inv = invoiceHome(invoiceId).inv;
@@ -2333,7 +2227,7 @@ function downloadInvoiceHTML(opts) {
 
 // jsPDF + html2canvas are ~0.5 MB combined, so they're only fetched the first
 // time the user actually exports a PDF (not on every page load).
-async function ensurePdfLibs() {
+export async function ensurePdfLibs() {
   if (!(window.jspdf && window.jspdf.jsPDF)) {
     await loadExternalScript(JSPDF_SCRIPT_URL);
   }
@@ -2478,7 +2372,7 @@ async function buildInvoiceJsPdf(bodyInner) {
  * or null on any failure — best-effort, since a reminder should still reach
  * the customer with its payment link even if the PDF render fails.
  */
-async function buildInvoicePdfAttachment(inv) {
+export async function buildInvoicePdfAttachment(inv) {
   try {
     const pdf = await buildInvoiceJsPdf(invoicePaperBodyWithHeadlessQR(inv));
     const dataUri = pdf.output('datauristring');
@@ -2493,7 +2387,7 @@ async function buildInvoicePdfAttachment(inv) {
 
 // One-click, true PDF download — no browser print dialog. Falls back to the
 // print/Save-as-PDF flow if the libraries can't be loaded.
-async function downloadInvoicePDF() {
+export async function downloadInvoicePDF() {
   if (!currentViewInvoiceId) return;
   const inv = invoiceHome(currentViewInvoiceId).inv;
   if (!inv) return;
@@ -2514,78 +2408,4 @@ async function downloadInvoicePDF() {
   }
 }
 
-export {
-  ensurePdfJs,
-  addInvoiceBookLine,
-  addInvoiceItem,
-  applyDiscountPreset,
-  applyInvoiceDueTerm,
-  applyInvoicePaid,
-  attachStripeLink,
-  bumpInvoiceSeq,
-  dropInvoice,
-  invoicePaymentTarget,
-  linkInvoiceSales,
-  recordInvoicePayment,
-  syncInvoiceLinksToSheet,
-  wantsStripeLink,
-  buildInvoiceEmailHTML,
-  buildInvoicePdfAttachment,
-  buildStandaloneInvoiceHTML,
-  collectInvoicePaperCss,
-  copyInvoiceEmailToClipboard,
-  copyInvoicePayLink,
-  createStripePaymentLinkForInvoice,
-  currentViewInvoiceId,
-  deactivateStripePaymentLink,
-  deleteInvoice,
-  downloadInvoiceHTML,
-  downloadInvoicePDF,
-  duplicateInvoiceFromView,
-  editInvoiceFromView,
-  effectivePaymentLink,
-  invoiceShownPayLink,
-  invoiceFromLines,
-  emailInvoice,
-  sendInvoiceNow,
-  sendInvoiceFromView,
-  addWebsiteInvoice,
-  updateWebsiteInvoice,
-  ensurePdfLibs,
-  focusLastInvoiceLine,
-  getInvoiceCurrency,
-  getInvoiceSettings,
-  invoiceEmailPlainText,
-  invoiceHome,
-  invoiceOwnerBook,
-  invoicePaperBodyWithQR,
-  invoicesVisibleHere,
-  isDynamicStripeLink,
-  markInvoicePaidFromView,
-  nextInvoiceNumber,
-  onDiscountInput,
-  onDiscountTypeChange,
-  onInvoiceCurrencyChange,
-  onInvoiceDueDateChange,
-  onInvoiceIssueDateChange,
-  onInvoiceLineKey,
-  onInvoiceStoreChange,
-  openCreateInvoice,
-  openInvoiceTemplateSettings,
-  prefillFromPendingSales,
-  printInvoice,
-  printInvoiceViaPopup,
-  recalcInvoiceTotals,
-  regenerateStripeLinkFromView,
-  renewInvoiceStripeLink,
-  removeInvoiceItem,
-  renderInvoiceItems,
-  renderInvoicePaperHTML,
-  renderInvoices,
-  saveInvoice,
-  saveInvoiceSettings,
-  saveInvoiceSettingsObj,
-  setInvoiceBillToMode,
-  updateInvoiceItem,
-  viewInvoice,
-};
+export { ensurePdfJs };

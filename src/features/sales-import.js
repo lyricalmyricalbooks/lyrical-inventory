@@ -3,8 +3,6 @@ import { saveState } from '../core/book-saves.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
-import { updateDash } from './dashboard.js';
-import { renderHist } from './history-page.js';
 import { addSaleToState, unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
 import { orderRowPayload, syncBatchToSheets } from './sheets-bridge.js';
 import { calls, exposeToPage } from '../lib/actions.js';
@@ -19,6 +17,7 @@ import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
 import { storageRead, storageSet } from '../lib/safe-storage.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let _importRows = [];
 
@@ -279,8 +278,8 @@ export function confirmImport() {
     const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
     syncBatchToSheets(added.map(h => orderRowPayload(book, nativeCur, h)), `${book.title} · imported orders`);
   }
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   closeM('import');
   _importRows = [];
   _importRefundNums = [];
@@ -329,15 +328,15 @@ export async function undoImport(importId) {
   });
   recomputeAfters(s, book);
   saveState(activeBook);
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   showToast(`Import undone: ${undoable.length} order${undoable.length === 1 ? '' : 's'} voided${refundedRows.length ? `, ${refundedRows.length} refunded sale${refundedRows.length === 1 ? '' : 's'} restored` : ''}${locked.length ? `. ${locked.length} in an author settlement or matched to a website order ${locked.length === 1 ? 'was' : 'were'} kept` : ''}.`, locked.length ? 'warn' : 'ok', 5000);
 }
 
 // Hidden for this visit only; comes back the next time the app opens.
 let _importNoticeClosed = '';
 
-export function closeImportNotice(importId) { _importNoticeClosed = importId; renderHist(); }
+export function closeImportNotice(importId) { _importNoticeClosed = importId; screens.renderHist(); }
 
 const IMPORT_NOTICE_DAYS = 14;
 

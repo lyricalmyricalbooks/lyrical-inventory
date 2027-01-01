@@ -2,7 +2,6 @@
 import { _fxRateCache, fetchLiveRate } from '../core/exchange-rates.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, getBook, getState } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { syncPhoneSegs } from './phone-forms.js';
 import { recordOrder, recordOrderPendingTransfer } from './sales-ledger.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
@@ -16,6 +15,7 @@ import { fieldError } from '../lib/modal.js';
 import { PAYMENT_TYPE_DIRECT_TO_ARTIST, buildPaymentMeta, fmt, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { isPermissionDenied } from '../lib/permission-denied.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let _manualFxRate = null;
 
@@ -202,7 +202,7 @@ async function submitManualAuthorRoute(entryPayload, directToArtist, book, num, 
     }
 
     // Update UI so the "Amount Owed" banner updates immediately
-    updateDash();
+    screens.updateDash();
 
   } catch (e) {
     console.error("Submission error:", e);

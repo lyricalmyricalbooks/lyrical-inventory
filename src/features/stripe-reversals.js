@@ -2,10 +2,7 @@
 // raised once each, and the publisher's one-tap reversal with its Undo. The
 // background check (stripe-watch.js) finds them; nothing is reversed by itself.
 import { BOOKS, states, withActiveBook } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { unvoidHistEntry, voidHistEntry } from './sales-ledger.js';
-import { _stripeMinorToMajor } from './stripe-fees.js';
-import { getReconStripeKey } from './stripe-payments.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { localDay } from '../lib/calendar-day.js';
 import { fmtD } from '../lib/money.js';
@@ -15,7 +12,9 @@ import { describeDisputes, describeRefunds, disputesToRaise, refundsToRaise } fr
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
+import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
+import { screens } from '../core/screens.js';
 
 /**
  * Every Stripe object of one kind (refunds, disputes) made since `since`,
@@ -234,8 +233,8 @@ function reverseSalesWithUndo(items, reason) {
   touched.forEach(bookId => saveState(bookId));
   if (!reversed) { showToast('Those sales were already reversed', 'warn'); return; }
   _lastReversal = done;
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   pushAppAlert({
     id: 'sale-reversal-undo',
@@ -265,8 +264,8 @@ function undoLastReversalFromAlert(event) {
   });
   touched.forEach(bookId => saveState(bookId));
   if (!restored) { showToast('Nothing to undo', 'warn'); return; }
-  renderHist();
-  updateDash();
+  screens.renderHist();
+  screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   showToast(`✓ Undone — ${restored} sale${restored === 1 ? '' : 's'} restored`);
 }

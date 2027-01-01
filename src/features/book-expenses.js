@@ -7,7 +7,6 @@ import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, no
 import { storageRead } from '../lib/safe-storage.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
-import { updateDash } from './dashboard.js';
 import { syncToSheets, notifyPublisherSubmission } from './sheets-bridge.js';
 import { expenseTotalsCopy, expenseLedgerTotals, totalsByCurrency } from '../lib/expense-totals.js';
 import { followableUrl } from '../lib/receipt-links.js';
@@ -32,6 +31,7 @@ import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { saveState } from '../core/book-saves.js';
 import { isAuthor } from '../core/session.js';
+import { screens } from '../core/screens.js';
 
 const RECEIPT_CACHE_DB = 'lm-receipt-cache-db';
 
@@ -189,7 +189,7 @@ async function removeBookExpense(bookId, id, { sheetsId } = {}) {
   if (!s) return;
   s.expenses = (s.expenses || []).filter(e => e.id !== id);
   if (bookId === activeBook) renderExpenses();
-  updateDash();
+  screens.updateDash();
   await saveState(bookId);
   if (sheetsId) await syncToSheets({ action: 'delete', type: 'expense', book: BOOKS[bookId]?.title, sheetsId });
 }

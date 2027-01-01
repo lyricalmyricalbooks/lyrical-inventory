@@ -60,9 +60,9 @@ import {
 } from '../features/book-form.js';
 import { buildBookSwitcher, closeBookDropdown, toggleBookDropdown } from '../features/book-menu.js';
 import {
-  getAcceptedPaymentMethodsForBook, getEffectiveBookPaymentLink, loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods,
-  renderBookPaymentConfig, renderPaymentConfig, _renderPaymentLinkFields, _renderProductionCostFields, savePaymentConfig, savePaymentLinks,
-  saveProductionCosts, saveWebsitePaymentMethods, toggleBookUseGlobal, updateGlobalPaymentMethod,
+  getAcceptedPaymentMethodsForBook, getEffectiveBookPaymentLink, renderBookPaymentConfig, renderPaymentConfig, _renderPaymentLinkFields,
+  _renderProductionCostFields, savePaymentConfig, savePaymentLinks, saveProductionCosts, saveWebsitePaymentMethods, toggleBookUseGlobal,
+  updateGlobalPaymentMethod,
 } from '../features/book-payments.js';
 import {
   clearConLedgerFilter, exportConsignmentLedgerCSV, invoiceBadgeHTML, renderLedger, setConLedgerStore, setConSection, showStoreLedger,
@@ -70,15 +70,14 @@ import {
 } from '../features/bookshop-ledger.js';
 import {
   confirmConsignPayment, confirmReturn, confirmSale, markHistoryConsignmentPaid, markPaid, maybeAutoPayInvoiceForLedger,
-  onConsignPaymentCurrencyChange, onConsignSaleCurrencyChange, openRet, openSale, settleLedgerSalePaid, updateConsignPaymentPreview,
-  updateConsignSalePreview,
+  onConsignPaymentCurrencyChange, onConsignSaleCurrencyChange, openRet, openSale, updateConsignPaymentPreview, updateConsignSalePreview,
 } from '../features/bookshop-sales.js';
 import {
   addStore, bulkApplyQty, bulkCheckChanged, bulkQtyChanged, bulkRowEls, clearAddStoreForm, confirmBulkSend, confirmEditStore, confirmSend,
-  getConsignmentStoresAcrossBooks, handleSelectExistingStore, openBulkSend, openEditStore, openSend, populateAddStoreDirectory,
-  removeStore, renderStores, setStoresPhoneFilter, storeById, toggleStoreRow, updateBulkSendSummary, updateSendPreview,
+  getConsignmentStoresAcrossBooks, handleSelectExistingStore, openBulkSend, openEditStore, openSend, populateAddStoreDirectory, removeStore,
+  renderStores, setStoresPhoneFilter, toggleStoreRow, updateBulkSendSummary, updateSendPreview,
 } from '../features/bookshops.js';
-import { syncCatalog } from '../features/catalogue-refresh.js';
+import { syncCatalog } from '../core/catalogue-refresh.js';
 import {
   clearChChannelFilter, renderChannelAnalytics, selectAllChCurrency, setChBookSearch, setChBookSort, setChChannelFilter,
 } from '../features/channel-chart.js';
@@ -99,9 +98,9 @@ import {
   mailingSubsArray, _mailingUpsert, onCampaignSegmentChange, onForceMockChange, openCampaignWizard, _openGmailBcc, _persistCampaigns,
   _persistCustomerSuppression, _persistMailingList, removeFromMailingList, renderCampaigns, _renderCustFilterBar, renderCustomers,
   renderCustomersAudience, renderMailingList, retryCampaignEmail, saveCampaignDraft, _saveCustomerStripeCache, sendCampaignLaunch,
-  sendNextCampaignEmail, sendSingleEmailViaBackend, sendTestEmailCampaign, setCustomerBookFilter, setCustomerChannelFilter,
-  setCustomerOrdersFilter, setCustomerSpendFilter, suggestEmailTypo, switchCustomersSubTab, toggleCustFold, toggleCustomerSuppress,
-  toggleMailingAutoAdd, _uniqueMailable, updateCampaignModeStatus, updateCampaignPreview, updateCampaignSendFinishedSummary,
+  sendNextCampaignEmail, sendTestEmailCampaign, setCustomerBookFilter, setCustomerChannelFilter, setCustomerOrdersFilter,
+  setCustomerSpendFilter, suggestEmailTypo, switchCustomersSubTab, toggleCustFold, toggleCustomerSuppress, toggleMailingAutoAdd,
+  _uniqueMailable, updateCampaignModeStatus, updateCampaignPreview, updateCampaignSendFinishedSummary,
 } from '../features/customers.js';
 import {
   copyArtistSettlement, deleteArtistPayout, editArtistPayout, fillArtistPayoutFull, getArtistHeldHtml, getOwedCardDetails,
@@ -119,14 +118,14 @@ import { closeHeaderMenus, closeSideAccount, toggleHeaderMenu, toggleSideAccount
 import { renderConsignHistRow, renderHist, showAllHist, showMoreHist } from '../features/history-page.js';
 import {
   addInvoiceBookLine, addInvoiceItem, applyDiscountPreset, applyInvoiceDueTerm, buildInvoiceEmailHTML, buildStandaloneInvoiceHTML,
-  collectInvoicePaperCss, copyInvoiceEmailToClipboard, copyInvoicePayLink, createStripePaymentLinkForInvoice, deactivateStripePaymentLink,
-  deleteInvoice, downloadInvoiceHTML, downloadInvoicePDF, duplicateInvoiceFromView, editInvoiceFromView, effectivePaymentLink,
-  emailInvoice, ensurePdfJs, ensurePdfLibs, focusLastInvoiceLine, getInvoiceCurrency, getInvoiceSettings, invoiceEmailPlainText,
-  invoicePaperBodyWithQR, invoiceShownPayLink, invoicesVisibleHere, isDynamicStripeLink, markInvoicePaidFromView, nextInvoiceNumber,
-  onDiscountInput, onDiscountTypeChange, onInvoiceCurrencyChange, onInvoiceDueDateChange, onInvoiceIssueDateChange, onInvoiceLineKey,
-  onInvoiceStoreChange, openCreateInvoice, openInvoiceTemplateSettings, prefillFromPendingSales, printInvoice, printInvoiceViaPopup,
-  recalcInvoiceTotals, regenerateStripeLinkFromView, removeInvoiceItem, renderInvoiceItems, renderInvoicePaperHTML, renderInvoices,
-  saveInvoice, saveInvoiceSettings, saveInvoiceSettingsObj, sendInvoiceFromView, setInvoiceBillToMode, updateInvoiceItem, viewInvoice,
+  collectInvoicePaperCss, copyInvoiceEmailToClipboard, copyInvoicePayLink, createStripePaymentLinkForInvoice, deleteInvoice,
+  downloadInvoiceHTML, downloadInvoicePDF, duplicateInvoiceFromView, editInvoiceFromView, effectivePaymentLink, emailInvoice, ensurePdfJs,
+  ensurePdfLibs, focusLastInvoiceLine, getInvoiceCurrency, invoiceEmailPlainText, invoicePaperBodyWithQR, invoiceShownPayLink,
+  markInvoicePaidFromView, nextInvoiceNumber, onDiscountInput, onDiscountTypeChange, onInvoiceCurrencyChange, onInvoiceDueDateChange,
+  onInvoiceIssueDateChange, onInvoiceLineKey, onInvoiceStoreChange, openCreateInvoice, openInvoiceTemplateSettings, prefillFromPendingSales,
+  printInvoice, printInvoiceViaPopup, recalcInvoiceTotals, regenerateStripeLinkFromView, removeInvoiceItem, renderInvoiceItems,
+  renderInvoicePaperHTML, renderInvoices, saveInvoice, saveInvoiceSettings, sendInvoiceFromView, setInvoiceBillToMode, updateInvoiceItem,
+  viewInvoice,
 } from '../features/invoices.js';
 import { findKeptAllPayout } from '../features/kept-all.js';
 import {
@@ -192,7 +191,7 @@ import {
 } from '../features/sheets-connection.js';
 import { shippingScreen } from '../features/shipping-door.js';
 import {
-  getFallbackShippingPhone, getShippingReconciliationOrders, renderShippingReconciliationWorklist, shippingPurchaseRowPayload,
+  getFallbackShippingPhone, getShippingReconciliationOrders, renderShippingReconciliationWorklist,
 } from '../features/shipping-orders.js';
 import {
   onStockTransferQtyChange, openStockTransferModal, setStockTransferDirection, stepStockTransfer, submitStockTransfer,
@@ -201,8 +200,8 @@ import {
 import { openStripeWorklistFromAlert, toggleStripePaidNotify, toggleStripeSaleAuto } from '../features/stripe-auto-sales.js';
 import {
   aggregateStripeTransactions, clearStoredStripeKey, downloadStripeFeesAuditCSV, fetchStripeFeesByYear, fetchStripeTransactions,
-  insertStripeFeesIntoLedger, reconcileStripeAgainstSales, renderStripeFeesCards, stripeFeesEditKey, stripeFeesShowCompare,
-  _stripeFmtMoney, _stripeFriendlyType, _stripeMinorToMajor, sweepStripeFees,
+  insertStripeFeesIntoLedger, reconcileStripeAgainstSales, renderStripeFeesCards, stripeFeesEditKey, stripeFeesShowCompare, _stripeFmtMoney,
+  _stripeFriendlyType, sweepStripeFees,
 } from '../features/stripe-fees.js';
 import { createStripePaymentLinkForAmount, createStripePaymentLinkForBook, generateBookStripeLink } from '../features/stripe-links.js';
 import { reverseRefundedSalesFromAlert, reverseStoreOrdersFromAlert, undoLastReversalFromAlert } from '../features/stripe-reversals.js';
@@ -221,8 +220,7 @@ import { renderTaxCenter, taxCentre } from '../features/taxcentre-door.js';
 import { restoreDismissedTodoSignals, undoMarkOrderSent } from '../features/todo-actions.js';
 import { renderOverviewRail, renderTodoTab, setActivityFilter, toggleSidebarAlerts } from '../features/todo-screens.js';
 import {
-  applyAll, applyOne, cancelOrder, fetchOrders, getAllAppliedIds, getScanMemory, reapplyOne, renderOrders, restoreOrder, saveScanMemory,
-  unapplyOne,
+  applyAll, applyOne, cancelOrder, fetchOrders, getScanMemory, reapplyOne, renderOrders, restoreOrder, saveScanMemory, unapplyOne,
 } from '../features/website-orders.js';
 import { boot, showApp } from '../app/boot.js';
 import { toggleIntegrationSection } from '../app/integrations.js';
@@ -231,6 +229,14 @@ import { toggleFirestoreMode } from '../app/move-to-firestore.js';
 import { switchBook, switchTab } from '../app/pages.js';
 import { renderAll, renderCurrent, scheduleRender } from '../app/repaint.js';
 import { initStartup, logout, setupGate } from '../app/sign-in.js';
+import { getAllAppliedIds } from '../core/applied-orders.js';
+import { loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods } from '../core/book-payment-settings.js';
+import { getInvoiceSettings, invoicesVisibleHere, saveInvoiceSettingsObj } from '../core/invoice-records.js';
+import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
+import { sendSingleEmailViaBackend } from '../features/send-email.js';
+import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
+import { settleLedgerSalePaid, storeById } from '../core/store-ledger.js';
+import { deactivateStripePaymentLink, isDynamicStripeLink } from '../features/invoice-paid.js';
 
 /** Put every name within the page's reach. */
 export function startPageNames() {

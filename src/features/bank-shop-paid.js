@@ -8,16 +8,14 @@ import { hasBackend } from '../lib/cloud-api.js';
 import { consignmentSyncPayload, histMirrorForLedger } from '../lib/consignment.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { fromCents, toCents } from '../lib/cents.js';
-import { renderLedger } from './bookshop-ledger.js';
-import { getReconStripeKey } from './stripe-payments.js';
-import { maybeAutoPayInvoiceForLedger, settleLedgerSalePaid } from './bookshop-sales.js';
-import { renderStores } from './bookshops.js';
-import { settlePayoutRequests, updateDash } from './dashboard.js';
+import { maybeAutoPayInvoiceForLedger } from './bookshop-sales.js';
+import { settlePayoutRequests } from './dashboard.js';
 import { invoicePaymentTarget } from './invoices.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
-import { renderHist } from './history-page.js';
+import { settleLedgerSalePaid } from '../core/store-ledger.js';
+import { screens } from '../core/screens.js';
 
 function saleOf(id) {
   const [, bookId = '', ...rest] = String(id).split(':');
@@ -37,7 +35,7 @@ async function keep(found) {
 }
 
 function redraw() {
-  for (const draw of [renderStores, renderLedger, renderHist, updateDash]) {
+  for (const draw of [screens.renderStores, screens.renderLedger, screens.renderHist, screens.updateDash]) {
     try { draw(); } catch (error) { console.warn('[bank-check] redraw', error); }
   }
 }
@@ -130,4 +128,4 @@ async function oweShopSales(rows) {
   return back.length + taken;
 }
 
-export { payShopSales, oweShopSales, getReconStripeKey as stripeKey };
+export { payShopSales, oweShopSales };

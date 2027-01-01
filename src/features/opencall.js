@@ -17,14 +17,7 @@
 // throwing at click time.
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
-import {
-  _isCustomerSuppressed,
-  mailingListHas,
-  openCampaignWizard,
-  sendSingleEmailViaBackend,
-  suggestEmailTypo,
-  switchCustomersSubTab,
-} from './customers.js';
+import { _isCustomerSuppressed, mailingListHas, openCampaignWizard, suggestEmailTypo, switchCustomersSubTab } from './customers.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
 import { escapeHtml, hasHtmlTag } from '../lib/html.js';
 import { fmtDateTime, fmtLongDate } from '../lib/dates.js';
@@ -50,6 +43,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { sendSingleEmailViaBackend } from './send-email.js';
 
 let ocImportOpen = false;
 let ocSortBy = 'dateDesc';

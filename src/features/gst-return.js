@@ -4,7 +4,7 @@
 // having to be. It changes no sale; the only thing it writes on an expense is
 // the tax the owner types. The sums are in src/lib/gst-return.js.
 import { BOOKS, states } from '../core/store.js';
-import { openEditExpense, showGstFields } from './tax-entries.js';
+import { showGstFields } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
@@ -21,6 +21,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 const OFTEN = [['year', 'Once a year'], ['quarter', 'Every three months'], ['month', 'Every month'], ['other', 'Other dates']];
 const HOW = [['in', '5% is in the price'], ['on', '5% was added on top'], ['none', 'No tax was charged'], ['own', 'Other, I’ll type the tax']];
@@ -247,7 +248,7 @@ function wire() {
     'gst.none': (el) => fill(el, 0),
     'gst.undo': () => { if (last && writeGst(last.ref, null)) last = null; redraw(); },
     'gst.more': () => { shownMissing += 20; redraw(); },
-    'gst.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
+    'gst.edit': (el) => { const { scope, book, id } = el.dataset; screens.openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'gst.excel': () => {
       const r = theReturn();
       downloadCsv(toCsv(returnCsvRows(r), { bom: true }), `GST_HST_return_${r.from}_to_${r.period.to}.csv`);

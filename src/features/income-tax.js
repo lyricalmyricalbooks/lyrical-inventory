@@ -4,7 +4,6 @@
 // no sale and no expense. The sums are in src/lib/income-tax.js.
 import { BOOKS, states } from '../core/store.js';
 import { stockWorthAt } from './stock-count.js';
-import { openEditExpense } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD } from '../lib/dates.js';
@@ -21,6 +20,7 @@ import { _fxRateCache } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 const TYPES = [['sole', 'Me, on my own tax return'], ['corp', 'A corporation, on a T2'], ['other', 'Other, such as a partnership']];
 const OWN = [
@@ -173,7 +173,7 @@ function wire() {
       const own = settings().own || {}, y = yearNow();
       if (save({ own: { ...own, [y]: { ...own[y], [el.dataset.own]: n } } })) redraw();
     },
-    'inc.edit': (el) => { const { scope, book, id } = el.dataset; openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
+    'inc.edit': (el) => { const { scope, book, id } = el.dataset; screens.openEditExpense(scope === 'book' ? 'bookExpense' : 'businessExpense', book || null, id); },
     'inc.excel': () => {
       const r = incomeReturn();
       downloadCsv(toCsv(incomeCsvRows(r), { bom: true }), `Income_tax_${r.year}.csv`);

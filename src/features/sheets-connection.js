@@ -5,7 +5,6 @@ import {
 } from '../core/sheet-address.js';
 import { activeBook } from '../core/store.js';
 import { isTestBookId } from '../core/test-books.js';
-import { activeSettingsSubTab, renderSettingsHome } from './settings-home.js';
 import { _processQueue, _sheetsQueue, scheduleMoneyOutSheetSyncAll } from './sheets-bridge.js';
 import { exposeToPage } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
@@ -17,6 +16,7 @@ import { storageRead, storageRemove, storageSet } from '../lib/safe-storage.js';
 import { normalizeAppsScriptUrl, planSheetsConnectionSync } from '../lib/sheets-url.js';
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
+import { screens } from '../core/screens.js';
 
 export let _cloudStatusCache = {
   loaded: false,
@@ -64,9 +64,7 @@ export async function refreshCloudStatus() {
   }
   updateSheetsBadge();
   sheetsTab.call('updateSheetsTabUI');
-  if (activeSettingsSubTab === 'home' && $('tab-sheets')?.classList.contains('active')) {
-    renderSettingsHome();
-  }
+  screens.refreshSettingsHome();
   return getCloudStatus();
 }
 

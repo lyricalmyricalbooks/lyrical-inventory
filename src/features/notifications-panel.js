@@ -3,7 +3,7 @@
 // the publisher missed, or dismissed, can be read again.
 import { BOOKS } from '../core/store.js';
 import { visibleAttentionResult, whenBooksLoaded } from './attention.js';
-import { renderReviewInbox, reviewInboxIsOpen, reviewQueueSnapshot } from './review-inbox.js';
+import { reviewInboxIsOpen, reviewQueueSnapshot } from './review-inbox.js';
 import { shippingScreen } from './shipping-door.js';
 import { openInvoiceFromAlert } from './stripe-watch.js';
 import { webScanRelativeTime } from './website-orders.js';
@@ -21,6 +21,7 @@ import { fixControlHtml, openTodoItemButton } from '../lib/todo-html.js';
 import { switchBook, switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
+import { screens } from '../core/screens.js';
 
 /** How many to-do items the landing page shows before deferring to the To-do tab. */
 export const RAIL_NOTIFICATION_LIMIT = 5;
@@ -218,6 +219,6 @@ export function startNotifications() {
   window.onNotificationLogged = () => {
     refreshNotifications();
     // New finds can arrive while the inbox is open; keep its list honest.
-    if (reviewInboxIsOpen()) renderReviewInbox();
+    if (reviewInboxIsOpen()) screens.renderReviewInbox();
   };
 }

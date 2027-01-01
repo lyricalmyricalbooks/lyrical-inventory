@@ -325,7 +325,7 @@ describe('being paid', () => {
       invoices: [{ id: 'i1', num: 'INV-1', storeName: 'Type Books', total: 80, currency: 'CA$', currencyCode: 'CAD', status: 'sent', date: '2026-11-01', dueDate: '2026-12-01', items: [], stripe: { paymentLinkId: 'plink_old', url: 'https://buy.stripe.com/old' } }],
     });
     app.main.TAX_CENTER.settings.stripeKey = 'rk_test_x';
-    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/features/invoices.js');
+    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/core/invoice-records.js');
     saveInvoiceSettingsObj({ ...getInvoiceSettings(), stripeKey: 'rk_test_x' });
     stripe = [];
     window.fetch = globalThis.fetch = async (url, req) => { stripe.push([String(url), String(req?.body || '')]); return { ok: true, status: 200, json: async () => ({ id: 'x1', url: 'https://buy.stripe.com/new' }), text: async () => '' }; };
@@ -506,7 +506,7 @@ describe('taxes and tidying', () => {
     await doIt('tidyStep', { do: 'show_put_away', where: 'receipts' });
     expect(await refusal('tidyStep', { do: 'show_put_away', where: 'receipts' })).toContain('Nothing was put away');
     tax().settings.stripeKey = '';
-    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/features/invoices.js');
+    const { getInvoiceSettings, saveInvoiceSettingsObj } = await import('../src/core/invoice-records.js');
     saveInvoiceSettingsObj({ ...getInvoiceSettings(), stripeKey: '' });
     expect(await refusal('tidyStep', { do: 'file_stripe_fees' })).toContain('not connected');
   });

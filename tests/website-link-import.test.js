@@ -22,6 +22,7 @@ const link = {
 
 let app;
 let feature;
+let shipment;
 const state = () => app.main.states[BOOK];
 
 function webOrder(orderId, over = {}) {
@@ -101,6 +102,7 @@ beforeAll(async () => {
     },
   });
   feature = await import('../src/features/website-link.js');
+  shipment = await import('../src/features/website-shipment.js');
 }, 30000);
 
 beforeEach(async () => {
@@ -338,13 +340,13 @@ describe('postage bought here for a website order', () => {
     await app.main.saveState(BOOK);
     await feature.publishWebsiteLinkNow();
     const hash = link.docs['WEB-ANS'].app.shipment.hash;
-    expect(feature.websiteShipmentNote(row).text).toBe('Label sent to the website — waiting for its answer');
+    expect(shipment.websiteShipmentNote(row).text).toBe('Label sent to the website — waiting for its answer');
 
     link.docs['WEB-ANS'].shipmentReply = { hash, result: 'refused', reason: 'The order has an open return', at: '2026-10-12T10:00:00.000Z' };
     link.docs['WEB-ANS'].pending = true;
     deliver();
     await waitFor(() => expect(state().hist.find(h => h.webOrderId === 'WEB-ANS').webShipment?.result).toBe('refused'));
-    const note = feature.websiteShipmentNote(state().hist.find(h => h.webOrderId === 'WEB-ANS'));
+    const note = shipment.websiteShipmentNote(state().hist.find(h => h.webOrderId === 'WEB-ANS'));
     expect(note).toMatchObject({ tone: 'critical', text: 'Website couldn’t dispatch: The order has an open return' });
     await waitFor(() => expect(link.docs['WEB-ANS'].pending).toBe(false));
   });
@@ -449,7 +451,7 @@ describe('review fixes, through the real app', () => {
     const sibling = { webOrderId: 'WEB-2B', num: row.num, fulfilledOnWebsite: true, trackingNumber: 'TRK', qty: 1 };
     row.trackingNumber = 'TRK';
     row.webShipment = { hash: 'TRK||', result: 'dispatched', reason: '', at: 'x' };
-    expect(feature.websiteShipmentNote(sibling).text).toBe('Website dispatched it — customer emailed');
+    expect(shipment.websiteShipmentNote(sibling).text).toBe('Website dispatched it — customer emailed');
   });
 });
 

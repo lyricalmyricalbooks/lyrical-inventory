@@ -133,6 +133,8 @@ export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   const body = names.map(n => extractDecl(n)).join('\n\n');
   // Every template says what its buttons call with these.
   deps = { on, now, calls, callList, ...deps };
+  // What another screen does is asked for through `screens` (src/core/screens.js); a test gives it by its plain name.
+  deps.screens ??= deps;
   const depNames = Object.keys(deps);
   // eslint-disable-next-line no-new-func
   const factory = new Function(...depNames, `${body}\n${moduleState}\nreturn (${returns});`);

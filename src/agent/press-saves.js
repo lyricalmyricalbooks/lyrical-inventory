@@ -4,7 +4,7 @@ import { dropBookRecord } from '../features/book-catalogue.js';
 import { BOOKS, states } from '../core/store.js';
 import { campaignsNow, deleteCampaign, getSegmentRecipients, sendCampaignNow } from '../features/customers.js';
 import { undoRecordedArtistSettlement } from '../features/dashboard.js';
-import { deleteInvoice, getInvoiceSettings, saveInvoiceSettingsObj, sendInvoiceNow } from '../features/invoices.js';
+import { deleteInvoice, sendInvoiceNow } from '../features/invoices.js';
 import { chaseInvoiceNow, invoicesAwaitingReminder } from '../features/payment-reminders.js';
 import {
   buyQuotedLabels, markLabelRefundArrived, ordersToShip, quoteOrderLabels, quotedLabelProblem, requestLabelRefund,
@@ -20,6 +20,7 @@ import { STEP_DOES } from './steps/index-saves.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { isSubmissionApproved } from '../features/author-approvals.js';
+import { getInvoiceSettings, saveInvoiceSettingsObj } from '../core/invoice-records.js';
 
 /** Who a newsletter to this group reaches: one line for each address. */
 const people = (segment) => [...new Map(getSegmentRecipients(segment).filter((p) => EMAIL.test(String(p?.email || '').trim())).map((p) => [p.email.trim().toLowerCase(), p])).values()];

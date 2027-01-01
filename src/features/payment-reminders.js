@@ -2,12 +2,7 @@
 // the review list, the test email, and the by-hand buttons on an invoice.
 import { BOOKS, states } from '../core/store.js';
 import { personHtml } from './bento.js';
-import { openConsignPayment } from './bookshop-sales.js';
-import { sendSingleEmailViaBackend } from './customers.js';
-import {
-  buildInvoicePdfAttachment, currentViewInvoiceId, getInvoiceSettings, invoiceHome, invoiceOwnerBook, invoiceShownPayLink,
-  renderInvoices, viewInvoice,
-} from './invoices.js';
+import { buildInvoicePdfAttachment, currentViewInvoiceId, invoiceShownPayLink } from './invoices.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
 import { hasBackend } from '../lib/cloud-api.js';
@@ -28,6 +23,9 @@ import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
+import { getInvoiceSettings, invoiceHome, invoiceOwnerBook } from '../core/invoice-records.js';
+import { sendSingleEmailViaBackend } from './send-email.js';
+import { screens } from '../core/screens.js';
 
 // ── CHASING A LATE INVOICE ──────────────────────────────────────────────────
 //
@@ -209,7 +207,7 @@ async function sweepPaymentReminders() {
         action: ['switchTab', 'consignment'],
       });
     }
-    renderInvoices();
+    screens.renderInvoices();
   }
   return { sent, failed };
 }
@@ -329,7 +327,7 @@ function renderReminderReview() {
 function reminderReviewMarkPaid(id) {
   const { inv, bookId } = invoiceHome(id);
   if (!inv || inv.status === 'paid') return;
-  openConsignPayment({ kind: 'invoice', id: inv.id, bookId, after: () => renderReminderReview() });
+  screens.openConsignPayment({ kind: 'invoice', id: inv.id, bookId, after: () => renderReminderReview() });
 }
 
 /** Hold off on one from the list, on a date they gave you. */
@@ -480,7 +478,7 @@ async function chaseInvoiceNow(id, { asked = false, message = '' } = {}) {
 
   showToast('Sending reminder…');
   const res = await sendInvoiceReminder(inv, bookId, { kind: 'manual', message });
-  renderInvoices();
+  screens.renderInvoices();
   if (res.ok) showToast(`✓ Reminder sent to ${to}`);
   else showToast(`Reminder failed: ${res.error}`, 'err', 5000);
   return res;
@@ -493,7 +491,7 @@ async function remindInvoiceFromView() {
   await chaseInvoiceNow(id);
   // Repaint the invoice only if it is still the one on screen — the send is
   // slow enough for the publisher to have moved on to another bill.
-  if (currentViewInvoiceId === id) viewInvoice(id);
+  if (currentViewInvoiceId === id) screens.viewInvoice(id);
 }
 
 /**
@@ -526,7 +524,7 @@ async function remindInvoiceFromList(id) {
  */
 function holdInvoiceReminders(inv, bookId, day) {
   inv.remindAfter = day;
-  renderInvoices();
+  screens.renderInvoices();
   return saveState(bookId);
 }
 async function snoozeInvoiceFromView() {
@@ -545,7 +543,7 @@ async function snoozeInvoiceFromView() {
   const value = String(picked).trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) { showToast('That is not a date I can read', 'warn'); return; }
   holdInvoiceReminders(inv, bookId, value);
-  viewInvoice(currentViewInvoiceId);
+  screens.viewInvoice(currentViewInvoiceId);
   showToast(value ? `✓ Holding off on ${inv.num} until ${fmtD(value)}` : `✓ ${inv.num} is back in the chasing list`);
 }
 

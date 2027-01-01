@@ -2,9 +2,6 @@
 import { saveState } from '../core/book-saves.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { activeBook, getBook, getState, states } from '../core/store.js';
-import { renderExpenses } from './book-expenses.js';
-import { updateDash } from './dashboard.js';
-import { renderHist } from './history-page.js';
 import { recordGratuity } from './sales-ledger.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { exposeToPage } from '../lib/actions.js';
@@ -14,6 +11,7 @@ import { $ } from '../lib/dom.js';
 import { guardScreen } from '../lib/guarded-screen.js';
 import { fmt, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 function toggleGratuityExpense() {
   const cb = $('g-expense-cb');
@@ -79,9 +77,9 @@ export async function submitGratuity(ev) {
     // Saved already: a screen failing to draw must never stop the gift being
     // saved (and a retry would then take the stock off twice).
     guardScreen('after-gratuity', () => {
-      renderHist();
-      if (done.expense) renderExpenses();
-      updateDash();
+      screens.renderHist();
+      if (done.expense) screens.renderExpenses();
+      screens.updateDash();
     });
     addLog('log-gratuity', `${done.row.num}: ${qty} gifted → ${s.stock} remaining`, 'ok');
     if (s.stock <= book.threshold) addLog('log-gratuity', '⚠ Below threshold!', 'warn');
@@ -153,8 +151,8 @@ async function backfillGratuityExpenses() {
   if (added > 0 || patched > 0) {
     // sort expenses to keep newest first
     s.expenses.sort((a, b) => b.id - a.id);
-    renderExpenses();
-    updateDash();
+    screens.renderExpenses();
+    screens.updateDash();
     saveState(activeBook);
     renderTaxCenter();
     showToast(`✓ Backfilled ${added} and fixed ${patched} past gratuity expenses`);

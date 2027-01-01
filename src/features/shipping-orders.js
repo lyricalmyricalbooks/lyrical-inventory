@@ -1,23 +1,23 @@
 // The few questions about shipping that other screens ask while they draw: which orders exist, which labels are waiting, what
 // an order's postage line says. Kept apart from ./shipping.js so those screens don't pull the whole Shipping tab in.
 import { states } from '../core/store.js';
-import { orders } from './website-orders.js';
 import {
   normalizeShippingOrderNumber, linkedShippingSummary, isUnresolvedShippoPostage, needsAmountAttention,
 } from '../lib/shipping-reconciliation.js';
 import { escapeHtml } from '../lib/html.js';
-import { fmtD, fmt, cadEquivalentForSale } from '../lib/money.js';
+import { fmtD, fmt } from '../lib/money.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
-import { websiteShipmentNote } from './website-link.js';
 import { isPostageExpense } from '../lib/postage-matching.js';
 import { today } from '../lib/calendar-day.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { saveState } from '../core/book-saves.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
-import { renderHist } from './history-page.js';
+import { orders } from '../core/scanned-orders.js';
+import { websiteShipmentNote } from './website-shipment.js';
+import { screens } from '../core/screens.js';
 
-function getShippingReconciliationOrders() {
+export function getShippingReconciliationOrders() {
   const byNumber = new Map();
   Object.values(states).forEach(state => (state?.hist || []).forEach(history => {
     const number = normalizeShippingOrderNumber(history.num);
@@ -46,14 +46,14 @@ function deliveryPhrase(order) {
 // Every kind of postage that can be linked to an order — Shippo, Canada Post,
 // counter receipts / carrier emails ('postage:'), and Chit Chats — matches
 // what the shipping worklist and monthly report count.
-function linkablePostageExpenses() {
+export function linkablePostageExpenses() {
   return (TAX_CENTER.businessExpenses || []).filter(expense => /^(shippo:|canadapost:|postage[:-]|chitchats:)/.test(String(expense?.ref || '')));
 }
 
 // A table passes the list it built once for all its rows: filtering every
 // business expense again for each website sale made a long Order History
 // cost (rows × expenses) regex tests per render.
-function renderOrderShippingSummary(order, expenses = linkablePostageExpenses()) {
+export function renderOrderShippingSummary(order, expenses = linkablePostageExpenses()) {
   const summary = linkedShippingSummary(order, expenses, 1);
   const customerPaidVal = summary.customerPaid ?? Number(order.shippingPaid || order.shipping_total || 0);
   const parts = [];
@@ -82,7 +82,7 @@ function renderOrderShippingSummary(order, expenses = linkablePostageExpenses())
   return parts.length ? `<span class="subtext-mute">${parts.join(' · ')}</span>` : '';
 }
 
-function setOrderShipped(bookId, h, on) {
+export function setOrderShipped(bookId, h, on) {
   if (on) {
     h.shipped = true;
     h.shippedDate = today();
@@ -91,37 +91,15 @@ function setOrderShipped(bookId, h, on) {
     delete h.shippedDate;
   }
   const saved = saveState(bookId);
-  renderHist();
+  screens.renderHist();
   return saved;
-}
-
-function shippingPurchaseRowPayload(book, nativeCur, h) {
-  const amount = Number(h.shippingPaid || 0) || 0;
-  return {
-    type: 'shipping',
-    book: book.title,
-    date: h.date,
-    num: h.num,
-    chan: 'Website shipping',
-    qty: '',
-    price: '',
-    total: amount,
-    stockAfter: h.after,
-    notes: `Customer shipping paid${h.num ? ` on ${h.num}` : ''}`,
-    sheetsId: (h.sheetsId || `ship-${String(h.num || '').replace(/^#/, '').replace(/[^A-Za-z0-9-]/g, '')}`) + '-shipping',
-    currency: nativeCur,
-    paymentCurrency: nativeCur,
-    paymentAmount: amount,
-    convertedTotal: cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative: amount }),
-    status: 'OK'
-  };
 }
 
 /**
  * The Tax Centre's line about labels waiting for review. The review itself
  * happens in the Review inbox; this only says how many are waiting there.
  */
-function renderShippingReconciliationWorklist() {
+export function renderShippingReconciliationWorklist() {
   const summary = $('shipping-review-summary');
   if (!summary || isAuthor()) return;
   const entries = labelReviewEntries();
@@ -142,7 +120,7 @@ function renderShippingReconciliationWorklist() {
  * inbox. Uses the same two tests as the Tax Centre worklist (needs an order,
  * needs an amount), so the inbox and the worklist always list the same labels.
  */
-function labelReviewEntries() {
+export function labelReviewEntries() {
   const entries = [];
   (TAX_CENTER.businessExpenses || []).forEach(expense => {
     const needsAmount = needsAmountAttention(expense);
@@ -159,7 +137,7 @@ function labelReviewEntries() {
 }
 
 /** The orders a label can be linked to, as `{ number, name }`. */
-function postageOrderChoices() {
+export function postageOrderChoices() {
   return getShippingReconciliationOrders()
     .map(order => ({
       number: normalizeShippingOrderNumber(order.num || order.orderNum),
@@ -169,7 +147,7 @@ function postageOrderChoices() {
 }
 
 /** Of these order numbers, the ones with a shipping label matched to them. */
-function ordersWithLabels(nums = []) {
+export function ordersWithLabels(nums = []) {
   const wanted = new Set(nums.filter(Boolean));
   if (!wanted.size) return [];
   const expenses = postageExpenses();
@@ -187,34 +165,19 @@ function isLinkablePostageExpense(expense) {
   return /^(shippo:|canadapost:|postage[:-]|chitchats:)/.test(ref) || isPostageExpense(expense || {});
 }
 
-function postageExpenses() {
+export function postageExpenses() {
   return (TAX_CENTER.businessExpenses || []).filter(isLinkablePostageExpense);
 }
 
-function getFallbackShippingPhone(preferredPhone) {
+export function getFallbackShippingPhone(preferredPhone) {
   return (preferredPhone || '').toString().trim();
 }
 
 // Shipping-ledger rows identify an order by its id, or by its order number
 // for older sales saved before ids existed. Returns null when the book or
 // order is not loaded.
-function findShippingLedgerOrder(bookId, orderIdentifier) {
+export function findShippingLedgerOrder(bookId, orderIdentifier) {
   const hist = states[bookId]?.hist;
   if (!hist) return null;
   return hist.find(x => x.id === orderIdentifier || x.num === orderIdentifier) || null;
 }
-
-export {
-  getShippingReconciliationOrders,
-  linkablePostageExpenses,
-  renderOrderShippingSummary,
-  setOrderShipped,
-  shippingPurchaseRowPayload,
-  renderShippingReconciliationWorklist,
-  labelReviewEntries,
-  postageOrderChoices,
-  ordersWithLabels,
-  postageExpenses,
-  getFallbackShippingPhone,
-  findShippingLedgerOrder,
-};

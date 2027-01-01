@@ -2,6 +2,7 @@
 // Chasing a late invoice, run in the real app: the automatic reminder, the
 // heads-up the day before, the review list, the test email and the buttons.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getInvoiceSettings } from '../src/core/invoice-records.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { appAlertEntries, clearAppAlerts } from '../src/lib/app-alert.js';
 import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
@@ -183,7 +184,7 @@ describe('switching it on', () => {
     await put(bill('a'), bill('b'));
     expect(await press(false)).toContain('2');
     expect($('ivs-remind-auto').checked).toBe(false);
-    expect(invoices.getInvoiceSettings().remindAuto).toBe(false);
+    expect(getInvoiceSettings().remindAuto).toBe(false);
     expect(mail).toHaveLength(0);
   });
 
@@ -191,7 +192,7 @@ describe('switching it on', () => {
     await put(bill('a'));
     await press(true);
     await vi.waitFor(() => expect(inv('a').reminders[0].status).toBe('sent'));
-    expect(invoices.getInvoiceSettings().remindAuto).toBe(true);
+    expect(getInvoiceSettings().remindAuto).toBe(true);
   });
 });
 
@@ -290,7 +291,7 @@ describe('the test email', () => {
     expect(inv('a').reminders).toBeUndefined();
     expect(app.cloud.saves).toHaveLength(0);
     expect(localStorage.getItem('lm-invoice-reminder-day')).toBeNull();
-    expect(invoices.getInvoiceSettings().remindMsg).toBe('A small nudge.');
+    expect(getInvoiceSettings().remindMsg).toBe('A small nudge.');
   });
 
   it('prefers the bill closest to being chased', async () => {

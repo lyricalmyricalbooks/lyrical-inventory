@@ -37,8 +37,8 @@ index.html              App shell (single page, offline PWA)
 src/main.js             Starts the app, nothing else; nothing imports it
 src/app/                Joins it up: pages, sign-in, names buttons may call
 src/core/               Books, saving, offline queue
-src/features/           One file per screen or workflow (pos, receipts, invoices, taxcentre, shipping, website-link...)
-src/lib/                Shared helpers, mostly pure and tested (cents.js for money, csv, carriers/, consignment...)
+src/features/           One file per screen or job (pos, invoices, shipping...)
+src/lib/                Shared helpers, mostly pure (cents.js for money, csv, carriers/...)
 src/firebase.js         Firestore + Auth
 src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
                         pages/ one sheet per page; see src/styles/CLAUDE.md
@@ -76,7 +76,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **Local helper server:** `backend/server.js` (`npm run dev:backend`) is a local helper for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
 > - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
 > - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. Other code is refused (`scripts/page-policy.mjs`).
-> - **Layout:** feature code lives in `src/features/`, shared helpers in `src/lib/`.
+> - **Layout:** `lib` < `core` < `features` < `app`, and no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
 
 > [!WARNING]
 > **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.

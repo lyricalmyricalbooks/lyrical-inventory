@@ -1,5 +1,4 @@
 // Asking a carrier for a label's money back, and noting when it arrives.
-import { renderExpenses } from './book-expenses.js';
 import { voidCanadaPostLabelAction } from './canadapost-labels.js';
 import { requestChitChatsRefundHandler } from './chitchats.js';
 import { renderShippingAnalysisHub } from './shipping-costs.js';
@@ -18,7 +17,7 @@ import { today } from '../lib/calendar-day.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 /** A carrier that never answered may still have done it, so that is never called a no. */
 const notRefunded = (error, err) => ({ ok: false, error, unsure: Boolean(err) && noAnswer(err) });
@@ -35,7 +34,7 @@ async function recordLabelRefundRequest(expense, { status = 'REQUESTED', refundI
   const found = findOrderAcrossBooks(expense.shippingOrderNumber);
   if (found && unshipOrderForRefund(found.entry, tracking || expense.trackingNumber || expense.trackingPin || '')) {
     await saveState(found.bookId).catch(() => {});
-    renderHist();
+    screens.renderHist();
   }
 
   if (isSettledRefund({ status }) && refundId) {
@@ -44,7 +43,7 @@ async function recordLabelRefundRequest(expense, { status = 'REQUESTED', refundI
   }
   await saveTaxCenter().catch(e => console.warn('Refund save failed', e));
   renderTaxCenter();
-  renderExpenses();
+  screens.renderExpenses();
   renderShippingAnalysisHub();
 }
 
@@ -138,7 +137,7 @@ async function markLabelRefundArrived(expenseKey, { asked = false } = {}) {
   expenses.unshift(credit);
   await saveTaxCenter().catch(() => {});
   renderTaxCenter();
-  renderExpenses();
+  screens.renderExpenses();
   renderShippingAnalysisHub();
   showToast('✓ Refund recorded');
   return true;

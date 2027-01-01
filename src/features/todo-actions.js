@@ -12,7 +12,6 @@ import { openReviewInbox } from './review-inbox.js';
 import { readPendingRefundReversals, reverseSalesWithUndo, writePendingRefundReversals } from './stripe-reversals.js';
 import { openInvoiceFromAlert } from './stripe-watch.js';
 import { taxCentre } from './taxcentre-door.js';
-import { refreshAttentionSurfaces } from './todo-screens.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { _prefersReducedMotion, closeM, confirmDialog } from '../lib/modal.js';
 import { readStoredList } from '../lib/stored-list.js';
@@ -22,7 +21,7 @@ import { switchBook, switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
-import { renderHist } from './history-page.js';
+import { screens } from '../core/screens.js';
 
 const scrollBehavior = () => (_prefersReducedMotion() ? 'auto' : 'smooth');
 
@@ -36,7 +35,7 @@ function dismissTodoSignal(id) {
   } catch (e) {
     console.error('Could not dismiss that', e);
   }
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
   showToast('Dismissed — restore it anytime from the bottom of the list', 'ok', 3200);
 }
 
@@ -46,7 +45,7 @@ export function restoreDismissedTodoSignals() {
   } catch (e) {
     console.error('Could not restore dismissed items', e);
   }
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
   showToast('✓ Dismissed items are back', 'ok', 3000);
 }
 
@@ -110,12 +109,12 @@ function openBookTab(bookId, tab, section) {
 function markOrderSentFromTodo(bookId, num) {
   const row = (states[bookId]?.hist || []).find(h => h && h.num === num && h.chan === 'Website' && !h.voided);
   if (!row) { showToast('That order is no longer in your ledger', 'warn'); return; }
-  if (row.shipped) { showToast(`${num} is already marked as sent`); refreshAttentionSurfaces(); return; }
+  if (row.shipped) { showToast(`${num} is already marked as sent`); screens.refreshAttentionSurfaces(); return; }
   row.shipped = true;
   row.shippedDate = today();
   saveState(bookId);
-  refreshAttentionSurfaces();
-  renderHist();
+  screens.refreshAttentionSurfaces();
+  screens.renderHist();
   pushAppAlert({
     id: 'order-marked-sent',
     icon: '📦',
@@ -135,8 +134,8 @@ export function undoMarkOrderSent(bookId, num) {
   delete row.shipped;
   delete row.shippedDate;
   saveState(bookId);
-  refreshAttentionSurfaces();
-  renderHist();
+  screens.refreshAttentionSurfaces();
+  screens.renderHist();
   showToast(`${num} is back on the waiting list`);
 }
 
@@ -152,7 +151,7 @@ function confirmPrintedQrArrived(num) {
     cleared += waiting.length;
     saveState(bookId);
   }
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
   showToast(cleared ? '✓ Marked as paid' : 'Already marked as paid', 'ok');
 }
 
@@ -171,7 +170,7 @@ async function reverseRefundedSales() {
   dismissAppAlert('stripe-refunds');
   dismissAppAlert('store-reversals');
   reverseSalesWithUndo(all, 'Refunded');
-  refreshAttentionSurfaces();
+  screens.refreshAttentionSurfaces();
 }
 
 // Named actions from the automations. A fixed list, so nothing a publisher types can ever choose what runs.

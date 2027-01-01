@@ -26,17 +26,20 @@ import { notesWithInvoiceDiscount, typedAmount } from '../lib/consignment.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { authorStockToReturn, deductSaleFromStockBreakdown, noteAuthorTaken, stockToReturn, takeSaleStock } from '../lib/inventory.js';
 import { channelStats, hasOwnChannel } from '../lib/channel-mix.js';
-import { cadEquivalentForSale, correctedPayment, getBookCurrencyCode, heldTransferIndexForSale, normalizeCurrencyCode, roundCents } from '../lib/money.js';
-import { updateDash } from './dashboard.js';
+import {
+  cadEquivalentForSale, correctedPayment, getBookCurrencyCode, heldTransferIndexForSale, normalizeCurrencyCode, roundCents, salePayment,
+} from '../lib/money.js';
 import { makeEventId, syncToSheets } from './sheets-bridge.js';
-import { invalidateAppliedIds } from './website-orders.js';
 import { today } from '../lib/calendar-day.js';
 import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { isAuthor } from '../core/session.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { saveState } from '../core/book-saves.js';
-import { renderHist } from './history-page.js';
-import { syncHistRowToSheets } from './edit-entry.js';
+import { invalidateAppliedIds } from '../core/applied-orders.js';
+import { sheetsUrl } from '../core/sheet-address.js';
+import { hasBackend } from '../lib/cloud-api.js';
+import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
+import { screens } from '../core/screens.js';
 
 function recordOrder(num, chan, qty, price, notes, payment = null, { date, enteredBy: enteredByOverride, extra } = {}) {
   const enteredBy = enteredByOverride || (isAuthor() ? 'Artist' : 'Publisher');
@@ -44,7 +47,7 @@ function recordOrder(num, chan, qty, price, notes, payment = null, { date, enter
   // The sale is saved by now. A repaint that fails must not turn into an
   // error on the form, which invites saving the same sale a second time.
   // Rethrown on its own so the error log still gets it.
-  try { renderHist(); updateDash(); } catch (err) { setTimeout(() => { throw err; }, 0); }
+  try { screens.renderHist(); screens.updateDash(); } catch (err) { setTimeout(() => { throw err; }, 0); }
 }
 
 /**
@@ -142,7 +145,7 @@ function recordOrderPendingTransfer(num, chan, qty, price, notes, payment = null
   // Add to artistTransfers queue (share sheetsId so receipt updates the same sheet row)
   s.artistTransfers.push({ id: Date.now(), num, chan, qty, price, total: roundCents(qty * price), notes: updatedNotes, date: when, payment, sheetsId, cur: bookCurrencyCode(book) });
   recomputeAfters(s, book);
-  renderHist(); updateDash(); saveState(activeBook);
+  screens.renderHist(); screens.updateDash(); saveState(activeBook);
   const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
   const totalNative = roundCents(qty * price);
   const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment });
@@ -392,3 +395,42 @@ export {
   recordOrderPendingTransfer,
   syncHistoryVoidDeletion,
 };
+
+/**
+ * Upsert one sale's Google Sheet row (and, with `shipping`, the row for the
+ * shipping its customer paid), keyed by the row's own sheetsId. Shared by the
+ * edit dialog, un-voiding, and website orders the website changed later.
+ * `order: false` sends only the shipping row. Consignment mirrors are skipped:
+ * their ledger row is the record that reaches the sheet.
+ */
+export function syncHistRowToSheets(h, book, { order = true, shipping = true } = {}) {
+  if (!h || !book || !hasBackend('sheets', sheetsUrl) || h.consignmentLink) return;
+  const nativeCur = normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD');
+  if (order) {
+    const totalNative = h.qty * h.price;
+    const cadEquiv = cadEquivalentForSale({ nativeCurrency: nativeCur, totalNative, payment: salePayment(h) });
+    syncToSheets({
+      type: 'order',
+      book: book.title,
+      date: h.date,
+      num: h.num,
+      chan: h.chan,
+      qty: h.qty,
+      price: h.price,
+      total: totalNative,
+      stockAfter: h.after,
+      notes: h.notes || '',
+      sheetsId: h.sheetsId || '',
+      currency: nativeCur,
+      paymentCurrency: normalizeCurrencyCode(h.payment?.currency || nativeCur, 'CAD'),
+      paymentAmount: salePayment(h)?.amount ?? totalNative,
+      paymentRate: h.payment?.rate ?? '',
+      convertedTotal: cadEquiv,
+      enteredBy: h.enteredBy || '',
+      status: 'OK'
+    });
+  }
+  if (shipping && (Number(h.shippingPaid || 0) || 0) > 0) {
+    syncToSheets(shippingPurchaseRowPayload(book, nativeCur, h));
+  }
+}

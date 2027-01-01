@@ -20,12 +20,11 @@
 import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { codeToSymbol } from './pos.js';
-import { fetchStripePaymentsForReconcile, getReconStripeKey } from './stripe-payments.js';
-import { getAllAppliedIds, orders } from './website-orders.js';
+import { fetchStripePaymentsForReconcile } from './stripe-payments.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { withCampaignFooter, campaignFooterHtml } from '../lib/campaign-footer.js';
 import { confirmDialog } from '../lib/modal.js';
-import { escapeHtml, hasHtmlTag } from '../lib/html.js';
+import { escapeHtml } from '../lib/html.js';
 import { foldText } from '../lib/app-search.js';
 import { legacyCopy } from '../lib/clipboard.js';
 import { toCsv } from '../lib/csv.js';
@@ -33,15 +32,18 @@ import { downloadCsv } from '../lib/download.js';
 import { fmtD, getBookCurrencyCode, normalizeCurrencyCode, salePayment } from '../lib/money.js';
 import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segment.js';
 import { calls, on } from '../lib/actions.js';
-import { storageRead } from '../lib/safe-storage.js';
 import { unionById } from '../lib/unread-settings.js';
-import { callCloud, isCloudRoute, makeIdempotencyKey } from '../lib/cloud-api.js';
+import { isCloudRoute } from '../lib/cloud-api.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { openCallScreen } from '../core/lazy-screens.js';
-import { renderCustomersStat } from './customers-stat.js';
+import { getAllAppliedIds } from '../core/applied-orders.js';
+import { orders } from '../core/scanned-orders.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
+import { sendSingleEmailViaBackend } from './send-email.js';
+import { screens } from '../core/screens.js';
 
 // ── CUSTOMERS / MAILING LIST ────────────────────────────────────────────────
 // Aggregates every buyer we can identify into one de-duplicated contact list
@@ -53,7 +55,7 @@ const CUSTOMER_STRIPE_KEY = 'lm-customer-stripe';
 const CUSTOMER_SUPPRESS_KEY = 'lm-customer-suppress';
 let _customerFilter = '';
 let _customerBookFilter = '';      // bookId to segment by; '' = all books
-let _customerSuppress = new Set(); // lowercased emails opted out of mailing
+export let _customerSuppress = new Set(); // lowercased emails opted out of mailing
 let _customerStripeDepth = 5;      // Stripe pull depth, in pages of 100
 let _customerStripeMaybeMore = false;
 
@@ -64,7 +66,7 @@ let _customerStripeMaybeMore = false;
 // on screen to refresh, and no reason to fetch the screen just to skip it.
 function refreshOpenCall() { openCallScreen.module()?.renderOpenCall(); }
 
-function _isCustomerSuppressed(email) { return _customerSuppress.has(_custEmailKey(email)); }
+export function _isCustomerSuppressed(email) { return _customerSuppress.has(_custEmailKey(email)); }
 
 // Whether the cloud copy of each list has actually been read this session.
 // On a bad connection at start-up the screen falls back to this device's copy
@@ -79,7 +81,7 @@ async function _readCloudList(key) {
   return data;
 }
 
-async function loadCustomerSuppression() {
+export async function loadCustomerSuppression() {
   try {
     const stored = await _readCloudList('customerSuppress');
     if (stored && Array.isArray(stored.emails)) { _customerSuppress = new Set(stored.emails.map(_custEmailKey)); return; }
@@ -89,7 +91,7 @@ async function loadCustomerSuppression() {
     if (Array.isArray(local)) _customerSuppress = new Set(local.map(_custEmailKey));
   } catch (_) { }
 }
-async function _persistCustomerSuppression() {
+export async function _persistCustomerSuppression() {
   if (!_cloudRead.customerSuppress) {
     try {
       const cloud = await _readCloudList('customerSuppress');
@@ -107,14 +109,14 @@ async function _persistCustomerSuppression() {
   await window._fbSaveSettings('customerSuppress', { emails });
   try { localStorage.setItem(CUSTOMER_SUPPRESS_KEY, JSON.stringify(emails)); } catch (_) { }
 }
-async function toggleCustomerSuppress(encEmail) {
+export async function toggleCustomerSuppress(encEmail) {
   const key = _custEmailKey(decodeURIComponent(encEmail));
   if (!key) return;
   if (_customerSuppress.has(key)) _customerSuppress.delete(key); else _customerSuppress.add(key);
   renderCustomers(); refreshOpenCall();
   await _persistCustomerSuppression();
 }
-function setCustomerBookFilter(v) { _customerBookFilter = v || ''; renderCustomers(); }
+export function setCustomerBookFilter(v) { _customerBookFilter = v || ''; renderCustomers(); }
 
 // ── Curated mailing list ─────────────────────────────────────────────────────
 // A persistent, editable subscriber list (Firestore-backed) layered on top of
@@ -122,9 +124,9 @@ function setCustomerBookFilter(v) { _customerBookFilter = v || ''; renderCustome
 // or flip on auto-add so new buyers join by themselves. Copy / Export / Email
 // here always act on this curated list, minus anyone who has unsubscribed.
 const MAILING_LIST_KEY = 'lm-mailing-list';
-let MAILING_LIST = { subs: {}, autoAdd: false, removed: {} };
+export let MAILING_LIST = { subs: {}, autoAdd: false, removed: {} };
 
-function mailingSubsArray() {
+export function mailingSubsArray() {
   // ⚡ Bolt Optimization: Use string comparison instead of localeCompare for sorting ISO "YYYY-MM-DD" dates
   return Object.values(MAILING_LIST.subs || {}).sort((a, b) => {
     const dA = a.added || '';
@@ -132,9 +134,9 @@ function mailingSubsArray() {
     return dA > dB ? -1 : (dA < dB ? 1 : 0);
   });
 }
-function mailingListHas(email) { return !!MAILING_LIST.subs[_custEmailKey(email)]; }
+export function mailingListHas(email) { return !!MAILING_LIST.subs[_custEmailKey(email)]; }
 
-async function loadMailingList() {
+export async function loadMailingList() {
   let data = null;
   try { data = await _readCloudList('mailingList'); } catch (_) { _cloudRead.mailingList = false; }
   if (!data) { try { data = JSON.parse(localStorage.getItem(MAILING_LIST_KEY) || 'null'); } catch (_) { } }
@@ -146,14 +148,14 @@ function _mailingListShape(data) {
 // This device's list folded into the cloud copy: this device decides for every
 // address it knows about (on the list, or removed), and the cloud copy fills in
 // the addresses only it has, so nothing added elsewhere is lost.
-function _mergeMailingLists(cloud, local) {
+export function _mergeMailingLists(cloud, local) {
   const subs = { ...cloud.subs, ...local.subs };
   const removed = { ...cloud.removed, ...local.removed };
   Object.keys(local.removed).forEach(k => { delete subs[k]; });
   Object.keys(local.subs).forEach(k => { delete removed[k]; });
   return { subs, autoAdd: local.autoAdd, removed };
 }
-async function _persistMailingList() {
+export async function _persistMailingList() {
   if (!_cloudRead.mailingList) {
     try {
       const cloud = await _readCloudList('mailingList');
@@ -169,7 +171,7 @@ async function _persistMailingList() {
 }
 
 // Upsert one subscriber. Returns true only when a brand-new entry is created.
-function _mailingUpsert(email, name, source) {
+export function _mailingUpsert(email, name, source) {
   const key = _custEmailKey(email);
   if (!key) return false;
   const existing = MAILING_LIST.subs[key];
@@ -182,7 +184,7 @@ function _mailingUpsert(email, name, source) {
   return true;
 }
 
-async function addManualSubscriber() {
+export async function addManualSubscriber() {
   const nameEl = $('ml-add-name'), emailEl = $('ml-add-email');
   const email = (emailEl?.value || '').trim();
   const name = (nameEl?.value || '').trim();
@@ -196,7 +198,7 @@ async function addManualSubscriber() {
   showToast(isNew ? '✓ Added to your newsletter list' : 'Already on the list — name updated');
 }
 
-async function addBuyerToMailingList(encEmail) {
+export async function addBuyerToMailingList(encEmail) {
   const email = decodeURIComponent(encEmail);
   if (_isCustomerSuppressed(email)) { showToast('That buyer has unsubscribed', 'warn'); return; }
   const rec = buildCustomerList().find(r => _custEmailKey(r.email) === _custEmailKey(email));
@@ -207,14 +209,14 @@ async function addBuyerToMailingList(encEmail) {
 }
 
 /** Add these people ({ email, name }), each once and never one who unsubscribed. Answers how many are new. */
-async function addSubscribers(people, source = 'Manual') {
+export async function addSubscribers(people, source = 'Manual') {
   const added = people.filter(p => !_isCustomerSuppressed(p.email) && _mailingUpsert(p.email, p.name, source)).length;
   await _persistMailingList();
   renderMailingList(); renderCustomers(); refreshOpenCall();
   return added;
 }
 
-async function removeFromMailingList(encEmail) {
+export async function removeFromMailingList(encEmail) {
   const key = _custEmailKey(decodeURIComponent(encEmail));
   if (!MAILING_LIST.subs[key]) return;
   delete MAILING_LIST.subs[key];
@@ -226,7 +228,7 @@ async function removeFromMailingList(encEmail) {
 }
 
 // Merge every non-suppressed discovered buyer into the list. Returns count added.
-function _mailingMergeBuyers(list, { respectRemoved = false } = {}) {
+export function _mailingMergeBuyers(list, { respectRemoved = false } = {}) {
   let added = 0;
   (list || buildCustomerList()).forEach(r => {
     if (_isCustomerSuppressed(r.email)) return;
@@ -236,7 +238,7 @@ function _mailingMergeBuyers(list, { respectRemoved = false } = {}) {
   return added;
 }
 
-async function addAllBuyersToMailingList() {
+export async function addAllBuyersToMailingList() {
   const added = _mailingMergeBuyers();
   if (added) await _persistMailingList();
   renderMailingList(); renderCustomers(); refreshOpenCall();
@@ -246,7 +248,7 @@ async function addAllBuyersToMailingList() {
 // The mailing-list card's button. It used to read a list field that doesn't
 // exist, so it always said "Mailing list is empty"; it now runs the same
 // export as the mailing-list toolbar (mailable subscribers only).
-async function toggleMailingAutoAdd(cb) {
+export async function toggleMailingAutoAdd(cb) {
   MAILING_LIST.autoAdd = !!(cb && cb.checked);
   let added = 0;
   if (MAILING_LIST.autoAdd) added = _mailingMergeBuyers(null, { respectRemoved: true });
@@ -258,12 +260,12 @@ async function toggleMailingAutoAdd(cb) {
 }
 
 // When auto-add is on, fold any newly discovered buyers in (persist only if changed).
-function _mailingAutoSync(list) {
+export function _mailingAutoSync(list) {
   if (!MAILING_LIST.autoAdd) return;
   if (_mailingMergeBuyers(list, { respectRemoved: true }) > 0) _persistMailingList();
 }
 
-function renderMailingList() {
+export function renderMailingList() {
   const body = $('ml-body');
   if (!body) return;
   const cb = $('ml-autoadd');
@@ -302,7 +304,7 @@ function renderMailingList() {
       </td></tr>`;
 }
 
-function focusMailingListAdd() {
+export function focusMailingListAdd() {
   const el = $('ml-add-email') || $('ml-add-name');
   if (el) {
     el.focus();
@@ -313,7 +315,7 @@ function focusMailingListAdd() {
 }
 
 // Email / copy helpers shared by the derived segment and the curated list.
-function _uniqueMailable(records) {
+export function _uniqueMailable(records) {
   // ⚡ Bolt Optimization: Loop Fusion
   // Combined .filter() and .map() into a single pass to eliminate intermediate array allocations
   const emails = new Set();
@@ -326,7 +328,7 @@ function _uniqueMailable(records) {
 }
 // Open Gmail's web compose with the addresses pre-filled as BCC. Chunks past a
 // safe URL length so a big list opens what it can and copies the rest.
-function _openGmailBcc(emails, label) {
+export function _openGmailBcc(emails, label) {
   if (!emails.length) { showToast(`No mailable addresses${label ? ' (' + label + ')' : ''}`, 'warn'); return; }
   const BUDGET = 1600;
   const chunks = []; let cur = [];
@@ -343,14 +345,14 @@ function _openGmailBcc(emails, label) {
     showToast(`Opened Gmail · ${emails.length} recipient${emails.length === 1 ? '' : 's'} in BCC`);
   }
 }
-function emailCustomerSegment() { _openGmailBcc(_uniqueMailable(_custApplyFilter(buildCustomerList())), 'current segment'); }
-function emailMailingList() { _openGmailBcc(_uniqueMailable(mailingSubsArray()), 'newsletter list'); }
-function copyMailingListEmails() {
+export function emailCustomerSegment() { _openGmailBcc(_uniqueMailable(_custApplyFilter(buildCustomerList())), 'current segment'); }
+export function emailMailingList() { _openGmailBcc(_uniqueMailable(mailingSubsArray()), 'newsletter list'); }
+export function copyMailingListEmails() {
   const emails = _uniqueMailable(mailingSubsArray());
   if (!emails.length) { showToast('No mailable emails on your list', 'warn'); return; }
   _custCopyEmailList(emails);
 }
-function exportMailingListCSV() {
+export function exportMailingListCSV() {
   const subs = mailingSubsArray().filter(s => !_isCustomerSuppressed(s.email));
   if (!subs.length) { showToast('No mailable subscribers to export', 'warn'); return; }
   const rows = [['Name', 'Email', 'Source', 'Added']];
@@ -366,7 +368,7 @@ function exportMailingListCSV() {
 // another tab. Each call gets its own shallow copy of the array, as before.
 let _custStripeRaw = null;
 let _custStripeRows = [];
-function _loadCustomerStripeCache() {
+export function _loadCustomerStripeCache() {
   try {
     const raw = localStorage.getItem(CUSTOMER_STRIPE_KEY) || '[]';
     if (raw !== _custStripeRaw) {
@@ -378,14 +380,14 @@ function _loadCustomerStripeCache() {
   }
   catch (_) { return []; }
 }
-function _saveCustomerStripeCache(rows) {
+export function _saveCustomerStripeCache(rows) {
   try { localStorage.setItem(CUSTOMER_STRIPE_KEY, JSON.stringify(rows || [])); } catch (_) { }
 }
 
 // Stable dedup key for a buyer — lowercased, trimmed email.
-function _custEmailKey(email) { return String(email || '').trim().toLowerCase(); }
+export function _custEmailKey(email) { return String(email || '').trim().toLowerCase(); }
 
-function _custUpsert(map, email, name) {
+export function _custUpsert(map, email, name) {
   const key = _custEmailKey(email);
   if (!key) return null;
   let rec = map.get(key);
@@ -401,13 +403,13 @@ function _custUpsert(map, email, name) {
   if (nm && nm.length > rec.name.length) rec.name = nm; // keep the fullest name seen
   return rec;
 }
-function _custAddSpend(rec, cur, amt) {
+export function _custAddSpend(rec, cur, amt) {
   const c = normalizeCurrencyCode(cur || '', '') || String(cur || '').toUpperCase();
   const n = Number(amt);
   if (!c || !isFinite(n) || n === 0) return;
   rec.spend[c] = (rec.spend[c] || 0) + n;
 }
-function _custTouchDate(rec, date) {
+export function _custTouchDate(rec, date) {
   const d = String(date || '').slice(0, 10);
   if (!d) return;
   if (!rec.first || d < rec.first) rec.first = d;
@@ -427,7 +429,7 @@ function _custCountOrder(rec, key) {
 }
 
 // Build the de-duplicated buyer list from every available source.
-function buildCustomerList() {
+export function buildCustomerList() {
   const map = new Map();
   let noEmail = 0;
 
@@ -502,14 +504,14 @@ function buildCustomerList() {
   return list;
 }
 
-function _custSpendStr(spend) {
+export function _custSpendStr(spend) {
   return Object.keys(spend).sort().map(c => {
     const sym = (typeof codeToSymbol === 'function' ? codeToSymbol(c) : '') || (c + ' ');
     return `${sym}${spend[c].toFixed(2)}`;
   }).join(' · ');
 }
 
-function _custApplyFilter(list) {
+export function _custApplyFilter(list) {
   let out = list;
   if (_customerBookFilter) out = out.filter(r => r.bookIds.has(_customerBookFilter));
   if (_customerChannelFilter) {
@@ -544,11 +546,11 @@ function _custApplyFilter(list) {
 }
 
 // The mailing-safe slice: what's on screen, minus anyone who has opted out.
-function _custMailable(all) {
+export function _custMailable(all) {
   return _custApplyFilter(all).filter(r => !_isCustomerSuppressed(r.email));
 }
 
-function _custSyncBookFilterOptions() {
+export function _custSyncBookFilterOptions() {
   const sel = $('cust-book-filter');
   if (!sel) return;
   const want = '<option value="">All books</option>' +
@@ -562,14 +564,14 @@ let _customerChannelFilter = '';
 let _customerSpendFilter = '';
 let _customerOrdersFilter = '';
 
-function setCustomerChannelFilter(v) { _customerChannelFilter = v || ''; renderCustomers(); }
-function setCustomerSpendFilter(v) { _customerSpendFilter = v || ''; renderCustomers(); }
-function setCustomerOrdersFilter(v) { _customerOrdersFilter = v || ''; renderCustomers(); }
+export function setCustomerChannelFilter(v) { _customerChannelFilter = v || ''; renderCustomers(); }
+export function setCustomerSpendFilter(v) { _customerSpendFilter = v || ''; renderCustomers(); }
+export function setCustomerOrdersFilter(v) { _customerOrdersFilter = v || ''; renderCustomers(); }
 
 // The five filters as one object, so the chip row, the empty state and the
 // "any filter on?" check all read the same shape instead of each repeating the
 // same five-way OR. Read-only snapshot — the module-level lets stay the truth.
-function _custFilterState() {
+export function _custFilterState() {
   return {
     search: _customerFilter,
     bookId: _customerBookFilter,
@@ -582,14 +584,14 @@ function _custFilterState() {
 // Active filters, already phrased for a human. BOOK_LIST is the catalogue the
 // book <select> was populated from, so the chip shows the title the owner
 // picked rather than the id stored behind it.
-function _custActiveFilters() {
+export function _custActiveFilters() {
   return describeCustomerFilters(_custFilterState(), {
     bookTitle: (id) => (BOOK_LIST.find(b => b.id === id) || {}).title || '',
   });
 }
 
 // Drop one filter by the id describeCustomerFilters() stamped on its chip.
-function clearCustomerFilter(id) {
+export function clearCustomerFilter(id) {
   if (id === 'search') {
     _customerFilter = '';
     const box = $('cust-search');
@@ -604,7 +606,7 @@ function clearCustomerFilter(id) {
 
 // Back to everyone. The selects are re-synced from state by the renderer, but
 // the search box is an uncontrolled input, so it has to be cleared by hand.
-function clearCustomerFilters() {
+export function clearCustomerFilters() {
   _customerFilter = '';
   _customerBookFilter = '';
   _customerChannelFilter = '';
@@ -622,7 +624,7 @@ function clearCustomerFilters() {
  * filtered — an always-on bar saying "no filters" is noise that trains people
  * to stop reading it.
  */
-function _renderCustFilterBar(shown, total, activeFilters) {
+export function _renderCustFilterBar(shown, total, activeFilters) {
   const bar = $('cust-active-filters');
   if (!bar) return;
   const active = Array.isArray(activeFilters) ? activeFilters : _custActiveFilters();
@@ -662,7 +664,7 @@ function _renderCustFilterToggle(activeCount) {
 
 // Opens or closes a fold (the filter panel or the export buttons). The fold's
 // contents stay in the DOM when closed, so the filters keep working.
-function toggleCustFold(btn) {
+export function toggleCustFold(btn) {
   const fold = btn && btn.closest('.cust-fold');
   if (!fold) return;
   const open = !fold.classList.contains('is-open');
@@ -673,7 +675,7 @@ function toggleCustFold(btn) {
 // ── Email Typo Correction
 let _lastMailingCorrection = '';
 
-function checkMailingEmailTypo(val) {
+export function checkMailingEmailTypo(val) {
   const suggestEl = $('ml-add-email-correction');
   if (!suggestEl) return;
   const correction = suggestEmailTypo(val);
@@ -688,7 +690,7 @@ function checkMailingEmailTypo(val) {
   }
 }
 
-function suggestEmailTypo(email) {
+export function suggestEmailTypo(email) {
   const m = email.trim().toLowerCase().match(/^([^@]+)@([^@]+)$/);
   if (!m) return null;
   const user = m[1];
@@ -703,7 +705,7 @@ function suggestEmailTypo(email) {
   return null;
 }
 
-function applyMailingEmailCorrection() {
+export function applyMailingEmailCorrection() {
   const emailEl = $('ml-add-email');
   if (emailEl && _lastMailingCorrection) {
     emailEl.value = _lastMailingCorrection;
@@ -721,9 +723,9 @@ const CAMPAIGN_REPLY_TO = 'lyricalmyricalbooks@gmail.com';
 let activeCustomersSubTab = 'audience';
 
 /** The newsletters kept here, drafts and sent. */
-const campaignsNow = () => CAMPAIGNS;
+export const campaignsNow = () => CAMPAIGNS;
 
-async function loadCampaigns() {
+export async function loadCampaigns() {
   let data = null;
   try { data = await _readCloudList('campaigns'); } catch (_) { _cloudRead.campaigns = false; }
   if (!data) { try { data = JSON.parse(localStorage.getItem(CAMPAIGNS_KEY) || '[]'); } catch (_) { } }
@@ -736,7 +738,7 @@ async function loadCampaigns() {
 
 // As the mailing list: until the saved newsletters have been read from the
 // cloud, a save reads them first and keeps the ones only the cloud has.
-async function _persistCampaigns() {
+export async function _persistCampaigns() {
   if (!_cloudRead.campaigns) {
     try {
       const cloud = await _readCloudList('campaigns');
@@ -751,7 +753,7 @@ async function _persistCampaigns() {
   try { localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(CAMPAIGNS)); } catch (_) { }
 }
 
-function switchCustomersSubTab(subTabName) {
+export function switchCustomersSubTab(subTabName) {
   activeCustomersSubTab = subTabName;
   const subTabs = ['audience', 'mailing', 'campaign'];
   subTabs.forEach(tab => {
@@ -777,11 +779,11 @@ function switchCustomersSubTab(subTabName) {
   }
 }
 
-function renderCustomers() {
+export function renderCustomers() {
   switchCustomersSubTab(activeCustomersSubTab);
 }
 
-function renderCustomersAudience() {
+export function renderCustomersAudience() {
   const body = $('cust-body');
   if (!body) return;
   _custSyncBookFilterOptions();
@@ -794,7 +796,7 @@ function renderCustomersAudience() {
   if (ordersSel) ordersSel.value = _customerOrdersFilter;
 
   const all = buildCustomerList();
-  renderCustomersStat(all);
+  screens.renderCustomersStat(all);
   renderCustomerTiles(all, mailingListHas);
   _mailingAutoSync(all);
   const list = _custApplyFilter(all);
@@ -863,7 +865,7 @@ function renderCustomersAudience() {
  *   • Nothing on record → an onboarding moment, so it points at the two ways
  *     buyers actually arrive rather than restating that the table is empty.
  */
-function _custEmptyHtml(total, activeFilters) {
+export function _custEmptyHtml(total, activeFilters) {
   const active = Array.isArray(activeFilters) ? activeFilters : [];
   if (active.length) {
     const clause = escapeHtml(joinFilterLabels(active));
@@ -888,7 +890,7 @@ function _custEmptyHtml(total, activeFilters) {
   </div>`;
 }
 
-function openCampaignWizard(presets = null) {
+export function openCampaignWizard(presets = null) {
   if (presets) {
     $('c-draft-id').value = presets.draftId || '';
     $('c-subject').value = presets.subject || '';
@@ -930,11 +932,11 @@ function openCampaignWizard(presets = null) {
   window.scrollTo({ top: $('campaign-wizard-card').offsetTop - 20, behavior: 'smooth' });
 }
 
-function closeCampaignWizard() {
+export function closeCampaignWizard() {
   $('campaign-wizard-card').style.display = 'none';
 }
 
-function updateCampaignModeStatus() {
+export function updateCampaignModeStatus() {
   const isDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const forceMock = $('c-force-mock')?.checked;
   const dot = $('c-mode-indicator-dot');
@@ -990,11 +992,11 @@ function updateCampaignModeStatus() {
   }
 }
 
-function onForceMockChange() {
+export function onForceMockChange() {
   updateCampaignModeStatus();
 }
 
-function insertTemplateTag(tag) {
+export function insertTemplateTag(tag) {
   const textarea = $('c-body');
   if (!textarea) return;
   const start = textarea.selectionStart;
@@ -1006,7 +1008,7 @@ function insertTemplateTag(tag) {
   updateCampaignPreview();
 }
 
-function updateCampaignPreview() {
+export function updateCampaignPreview() {
   const subject = $('c-subject').value || 'No subject yet';
   const bodyVal = $('c-body').value || '';
   const previewPane = $('c-preview-pane');
@@ -1033,11 +1035,11 @@ function updateCampaignPreview() {
   `;
 }
 
-function onCampaignSegmentChange() {
+export function onCampaignSegmentChange() {
   // Option to trigger recount of matching subscribers
 }
 
-function getSegmentRecipients(segmentName) {
+export function getSegmentRecipients(segmentName) {
   const allDiscovered = buildCustomerList();
   const curated = mailingSubsArray().filter(s => !_isCustomerSuppressed(s.email));
 
@@ -1074,7 +1076,7 @@ function getSegmentRecipients(segmentName) {
 }
 
 /** Keep one newsletter as a draft: a new one, or the one with this id. */
-async function keepCampaignDraft({ id = 'c-' + Date.now(), subject, body, segment, replyTo = CAMPAIGN_REPLY_TO }) {
+export async function keepCampaignDraft({ id = 'c-' + Date.now(), subject, body, segment, replyTo = CAMPAIGN_REPLY_TO }) {
   const camp = { id, subject, body, segment, replyTo, status: 'draft', createdAt: today(), stats: null };
   const idx = CAMPAIGNS.findIndex(c => c.id === id);
   if (idx >= 0) CAMPAIGNS[idx] = camp;
@@ -1083,7 +1085,7 @@ async function keepCampaignDraft({ id = 'c-' + Date.now(), subject, body, segmen
   renderCampaigns();
 }
 
-async function saveCampaignDraft() {
+export async function saveCampaignDraft() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
   const segment = $('c-segment').value;
@@ -1097,7 +1099,7 @@ async function saveCampaignDraft() {
   showToast('✓ Campaign draft saved');
 }
 
-async function editCampaignDraft(id) {
+export async function editCampaignDraft(id) {
   const camp = CAMPAIGNS.find(c => c.id === id);
   if (!camp) return;
 
@@ -1114,7 +1116,7 @@ async function editCampaignDraft(id) {
 }
 
 /** `asked`: the owner has already said yes, on the assistant's own button. */
-async function deleteCampaign(id, { asked = false } = {}) {
+export async function deleteCampaign(id, { asked = false } = {}) {
   const ok = asked || await confirmDialog('Are you sure you want to delete this campaign?', { danger: true });
   if (!ok) return;
 
@@ -1124,129 +1126,7 @@ async function deleteCampaign(id, { asked = false } = {}) {
   showToast('Campaign deleted');
 }
 
-async function sendSingleEmailViaBackend(to, subject, body, replyTo, htmlBody = null, threadId = null, captureThread = false, attachments = null) {
-  const useResend = storageRead('lm-oc-use-resend') === 'true';
-  const resendKey = storageRead('lm-resend-api-key') || '';
-  const resendFrom = storageRead('lm-resend-from') || '';
-
-  // Configured "send as" identity (a verified Gmail alias + display name) for
-  // valid SPF/DKIM on a custom domain. Applied server-side only when the alias
-  // is actually verified, so an empty/stale value is harmless.
-  const fromAlias = storageRead('lm-oc-fromalias') || '';
-  const fromName = storageRead('lm-oc-fromname') || '';
-
-  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  // Replying into — or capturing — a Gmail thread only works through the Apps
-  // Script Gmail webhook; a transactional provider (Resend) can't touch the
-  // owner's Gmail threads. So when threading is involved, never route via Resend.
-  const needsGmailThread = !!threadId || captureThread;
-  const canUseLocalBackend = isLocal && (useResend || !sheetsUrl);
-  const baseUrl = canUseLocalBackend ? 'http://localhost:8787' : '';
-
-  let finalHtmlBody = htmlBody;
-  let finalPlainBody = body;
-
-  // Only a body with a real tag is HTML: a plain note saying "under <$20"
-  // must keep its line breaks and every word after the '<'.
-  if (hasHtmlTag(body) && !htmlBody) {
-    finalHtmlBody = body;
-    // Strip tags repeatedly: one pass can leave a tag behind when tags are
-    // nested inside each other (e.g. "<scr<b>ipt>").
-    let stripped = body, prev;
-    do { prev = stripped; stripped = stripped.replace(/<[^>]*>/g, ''); } while (stripped !== prev);
-    finalPlainBody = stripped.replace(/[<>]/g, '');
-  } else if (!finalHtmlBody) {
-    finalHtmlBody = parseMarkdownToHtml(body);
-  }
-
-  if (useResend && resendKey && resendFrom && !isLocal) {
-    console.warn('Browser-stored Resend keys can only be used with the local backend. Falling back to the connected Google Apps Script sender.');
-  }
-
-  if (useResend && resendKey && resendFrom && isLocal && !needsGmailThread) {
-    const res = await fetch(baseUrl + '/api/campaign/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || ''),
-        'X-Resend-Api-Key': resendKey,
-        'X-Resend-From': resendFrom
-      },
-      body: JSON.stringify({ to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, simulated: false, threadId })
-    });
-    if (!res.ok) {
-      const errText = await res.text();
-      let errMsg = 'Send failed';
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson.error || errMsg;
-      } catch (_) {
-        errMsg = errText || errMsg;
-      }
-      throw new Error(errMsg);
-    }
-    return await res.json();
-  }
-
-  const forceMock = $('c-force-mock')?.checked;
-  if (forceMock || (canUseLocalBackend && !sheetsUrl)) {
-    const res = await fetch(baseUrl + '/api/campaign/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + (storageRead('lm-auth-token') || '')
-      },
-      body: JSON.stringify({ to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, simulated: true, threadId, captureThread })
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return await res.json();
-  } else if (isCloudRoute('mail')) {
-    const data = await callCloud(
-      'mail',
-      'sendcampaignemail',
-      {
-        to,
-        subject,
-        body: finalPlainBody,
-        htmlBody: finalHtmlBody,
-        replyTo,
-        threadId,
-        captureThread,
-        fromAlias,
-        fromName,
-        attachments: attachments && attachments.length ? attachments : undefined,
-      },
-      { idempotencyKey: makeIdempotencyKey('mail') },
-    );
-    if (data?.error) throw new Error(data.error);
-    return data;
-  } else {
-    if (!sheetsUrl) throw new Error('Google Sheets/Webhook not connected. Please connect your sheet first.');
-    const payload = {
-      version: 2,
-      action: 'sendcampaignemail',
-      payload: {
-        to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, threadId, captureThread, fromAlias, fromName,
-        // A file (currently just the invoice PDF on a payment reminder) to
-        // attach — [{filename, mimeType, base64}]. Only the real Apps Script
-        // path knows how to attach it (v43+); the local mock backend above
-        // never sends real mail, so there's nothing worth wiring it into there.
-        attachments: attachments && attachments.length ? attachments : undefined,
-      }
-    };
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('Sheets connection failed');
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    return data;
-  }
-}
-
-async function sendTestEmailCampaign() {
+export async function sendTestEmailCampaign() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
   const replyTo = $('c-replyto').value.trim();
@@ -1278,21 +1158,21 @@ let _campaignSendingRecipients = [];
 let _campaignSuccessCount = 0;
 let _campaignFailCount = 0;
 
-function cancelCampaignSending() {
+export function cancelCampaignSending() {
   _campaignSendingActive = false;
   $('c-send-log-console').insertAdjacentHTML('beforeend', '<div style="color:var(--os-text-bad);">[CANCELLED] Sending process aborted by user.</div>');
   $('c-send-cancel-btn').disabled = true;
 }
 
 /** The same button once everything is sent: put it back to stopping the next send, and leave. */
-function closeCampaignSending() {
+export function closeCampaignSending() {
   const btn = $('c-send-cancel-btn');
   btn.dataset.action = calls('cancelCampaignSending');
   btn.textContent = '✕ Abort Send';
   $('c-send-overlay').classList.remove('active');
 }
 
-async function sendCampaignLaunch() {
+export async function sendCampaignLaunch() {
   const subject = $('c-subject').value.trim();
   const body = $('c-body').value.trim();
   const segment = $('c-segment').value;
@@ -1361,7 +1241,7 @@ async function keepSentCampaign({ subject, body, segment, replyTo, draftId, tota
  * `onStep(sent)` follows along. One address that fails never stops the rest; five in a row do, as then it is the
  * sending that is broken.
  */
-async function sendCampaignNow({ subject, body, segment, replyTo = CAMPAIGN_REPLY_TO, draftId = '', recipients, onStep }) {
+export async function sendCampaignNow({ subject, body, segment, replyTo = CAMPAIGN_REPLY_TO, draftId = '', recipients, onStep }) {
   let success = 0, failed = 0, inARow = 0, problem = '';
   for (const rec of recipients) {
     try {
@@ -1380,7 +1260,7 @@ async function sendCampaignNow({ subject, body, segment, replyTo = CAMPAIGN_REPL
   return { success, failed: recipients.length - success, tried: success + failed, problem };
 }
 
-async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
+export async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
   if (!_campaignSendingActive) {
     finishCampaignSend(subject, body, replyTo, draftId, true);
     return;
@@ -1415,7 +1295,7 @@ async function sendNextCampaignEmail(subject, body, replyTo, draftId) {
   setTimeout(() => sendNextCampaignEmail(subject, body, replyTo, draftId), 150);
 }
 
-async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
+export async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
   _campaignSendingActive = false;
   $('c-send-progress-fill').style.width = '100%';
   $('c-send-progress-text').textContent = wasAborted ? 'Sending Aborted' : 'Campaign Completed!';
@@ -1436,7 +1316,7 @@ async function finishCampaignSend(subject, body, replyTo, draftId, wasAborted) {
   showToast(wasAborted ? 'Campaign send aborted' : '✓ Campaign sent successfully!');
 }
 
-async function retryCampaignEmail(idx) {
+export async function retryCampaignEmail(idx) {
   const rec = _campaignSendingRecipients[idx];
   if (!rec) return;
 
@@ -1483,14 +1363,14 @@ async function retryCampaignEmail(idx) {
   }
 }
 
-function updateCampaignSendFinishedSummary() {
+export function updateCampaignSendFinishedSummary() {
   const summaryEl = $('c-send-finished-summary');
   if (summaryEl) {
     summaryEl.innerHTML = `[FINISHED] Success: ${_campaignSuccessCount} · Failed: ${_campaignFailCount}`;
   }
 }
 
-async function renderCampaigns() {
+export async function renderCampaigns() {
   const draftsList = $('campaign-drafts-list');
   const sentList = $('campaign-sent-list');
   if (!draftsList || !sentList) return;
@@ -1560,14 +1440,14 @@ async function renderCampaigns() {
 // fired that whole pipeline 5 times; waiting for a short pause in typing runs
 // it once instead, with no change to the final filtered result.
 let _custFilterDebounceTimer = null;
-function filterCustomers(v) {
+export function filterCustomers(v) {
   _customerFilter = v || '';
   clearTimeout(_custFilterDebounceTimer);
   _custFilterDebounceTimer = setTimeout(renderCustomers, 180);
 }
 
 /** Answers `{ buyers, payments, more }`, or `{ problem }`. */
-async function customerPullStripe() {
+export async function customerPullStripe() {
   const btn = $('cust-stripe-btn');
   const status = $('cust-stripe-status');
   const key = (typeof getReconStripeKey === 'function') ? getReconStripeKey() : '';
@@ -1615,12 +1495,12 @@ async function customerPullStripe() {
 }
 
 // Reach further back through Stripe history, 5 pages (~500 payments) at a time.
-async function customerPullDeeper() {
+export async function customerPullDeeper() {
   _customerStripeDepth = Math.min(50, _customerStripeDepth + 5);
   return customerPullStripe();
 }
 
-function copyCustomerEmails() {
+export function copyCustomerEmails() {
   const emails = Array.from(new Set(_custMailable(buildCustomerList()).map(r => r.email)));
   if (!emails.length) { showToast('No mailable emails here (unsubscribed are excluded)', 'warn'); return; }
   _custCopyEmailList(emails);
@@ -1636,7 +1516,7 @@ function _custCopyEmailList(emails) {
   } else { legacyCopy(text); done(); }
 }
 
-function exportCustomersCSV() {
+export function exportCustomersCSV() {
   // Export exactly what's filtered on screen, minus anyone who unsubscribed —
   // so a re-import into a newsletter tool can't re-add opted-out buyers.
   const list = _custMailable(buildCustomerList());
@@ -1652,97 +1532,5 @@ function exportCustomersCSV() {
 }
 
 // Backup restore (restoreSystemBackup in main.js) replaces these two wholesale.
-function _setMailingList(value) { MAILING_LIST = value; }
-function _setCustomerSuppress(value) { _customerSuppress = value; }
-
-export {
-  MAILING_LIST,
-  _customerSuppress,
-  _setMailingList,
-  _setCustomerSuppress,
-  _isCustomerSuppressed,
-  loadCustomerSuppression,
-  _persistCustomerSuppression,
-  toggleCustomerSuppress,
-  setCustomerBookFilter,
-  mailingSubsArray,
-  mailingListHas,
-  loadMailingList,
-  _persistMailingList,
-  _mergeMailingLists,
-  _mailingUpsert,
-  addManualSubscriber,
-  addBuyerToMailingList,
-  removeFromMailingList,
-  _mailingMergeBuyers,
-  addAllBuyersToMailingList,
-  toggleMailingAutoAdd,
-  _mailingAutoSync,
-  renderMailingList,
-  focusMailingListAdd,
-  _uniqueMailable,
-  _openGmailBcc,
-  emailCustomerSegment,
-  emailMailingList,
-  copyMailingListEmails,
-  exportMailingListCSV,
-  _loadCustomerStripeCache,
-  _saveCustomerStripeCache,
-  _custEmailKey,
-  _custUpsert,
-  _custAddSpend,
-  _custTouchDate,
-  buildCustomerList,
-  _custSpendStr,
-  _custApplyFilter,
-  _custMailable,
-  _custSyncBookFilterOptions,
-  setCustomerChannelFilter,
-  setCustomerSpendFilter,
-  setCustomerOrdersFilter,
-  _custFilterState,
-  _custActiveFilters,
-  clearCustomerFilter,
-  clearCustomerFilters,
-  _renderCustFilterBar,
-  toggleCustFold,
-  checkMailingEmailTypo,
-  suggestEmailTypo,
-  applyMailingEmailCorrection,
-  loadCampaigns,
-  _persistCampaigns,
-  switchCustomersSubTab,
-  renderCustomers,
-  renderCustomersAudience,
-  _custEmptyHtml,
-  openCampaignWizard,
-  closeCampaignWizard,
-  updateCampaignModeStatus,
-  onForceMockChange,
-  insertTemplateTag,
-  updateCampaignPreview,
-  onCampaignSegmentChange,
-  getSegmentRecipients,
-  saveCampaignDraft,
-  keepCampaignDraft,
-  addSubscribers,
-  editCampaignDraft,
-  deleteCampaign,
-  sendCampaignNow,
-  campaignsNow,
-  sendSingleEmailViaBackend,
-  sendTestEmailCampaign,
-  cancelCampaignSending,
-  closeCampaignSending,
-  sendCampaignLaunch,
-  sendNextCampaignEmail,
-  finishCampaignSend,
-  retryCampaignEmail,
-  updateCampaignSendFinishedSummary,
-  renderCampaigns,
-  filterCustomers,
-  customerPullStripe,
-  customerPullDeeper,
-  copyCustomerEmails,
-  exportCustomersCSV,
-};
+export function _setMailingList(value) { MAILING_LIST = value; }
+export function _setCustomerSuppress(value) { _customerSuppress = value; }

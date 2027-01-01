@@ -56,7 +56,8 @@ import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
 import { filterArtistEarningsByYear, isExpenseAwaitingRate } from '../core/financials.js';
-import { WEBSITE_SALE_LOCKED, openEditHist, openEditLedger } from './edit-entry.js';
+import { openEditHist, openEditLedger } from './edit-entry.js';
+import { WEBSITE_SALE_LOCKED } from '../core/website-sale.js';
 
 // ── TAX CENTER LOGIC
 const TC_CATEGORIES = [

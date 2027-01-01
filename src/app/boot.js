@@ -23,7 +23,6 @@ import {
 import { autoCheckBigCartelLedgerGaps, refreshBigCartelVisibility, startBigCartelOrderWatch } from '../features/bigcartel.js';
 import { renderCatalogList } from '../features/book-catalogue.js';
 import { buildBookSwitcher } from '../features/book-menu.js';
-import { loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods } from '../features/book-payments.js';
 import { loadCampaigns, loadCustomerSuppression, loadMailingList } from '../features/customers.js';
 import { updateHeader } from '../features/header-figures.js';
 import { startPaymentReminderWatch } from '../features/payment-reminders.js';
@@ -34,10 +33,11 @@ import { syncRoleUI, updateRoleToggleButton, updateSubheader } from '../features
 import { showSheetsConnected, updateSheetsBadge } from '../features/sheets-connection.js';
 import { startShippingWatches } from '../features/shipping-door.js';
 import { startStripeFeeWatch } from '../features/stripe-fees.js';
-import { getReconStripeKey } from '../features/stripe-payments.js';
 import { showMarketDaySummaryIfDue, startStripeInvoiceWatch } from '../features/stripe-watch.js';
 import { setSyncState } from '../features/sync-status.js';
 import { loadTaxCentreWhenIdle } from '../features/taxcentre-door.js';
+import { loadPaymentLinks, loadProductionCosts, loadWebsitePaymentMethods } from '../core/book-payment-settings.js';
+import { getReconStripeKey } from '../core/stripe-memory.js';
 
 export function showApp(role, bookId) {
   showAppShell(role, bookId);

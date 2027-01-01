@@ -6,16 +6,13 @@
 // are in consignment-moves.js.
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
 import { moveHtml, personHtml, storeBarHtml } from './bento.js';
-import { renderLedger, setConTabCount } from './bookshop-ledger.js';
-import { fillConsignCurrencySelect } from './bookshop-sales.js';
 import { shipToStore } from './consignment-moves.js';
-import { updateDash } from './dashboard.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
 import { storeSaleCurrency } from '../lib/consignment-fx.js';
 import { escapeHtml } from '../lib/html.js';
 import { clearFieldErrors, closeM, confirmDialog, openM, validateFields } from '../lib/modal.js';
-import { PICKER_CURRENCIES, fmt, getBookCurrencyCode } from '../lib/money.js';
+import { fmt, getBookCurrencyCode, PICKER_CURRENCIES } from '../lib/money.js';
 import { moneyTotalText, storesOwedTotals } from '../lib/money-totals.js';
 import { foldFooterActions } from '../lib/phone-layout.js';
 import { now, on } from '../lib/actions.js';
@@ -24,19 +21,20 @@ import { $ } from '../lib/dom.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
 import { shopBoxes } from '../core/lazy-screens.js';
+import { storeById } from '../core/store-ledger.js';
+import { screens } from '../core/screens.js';
+import { fillConsignCurrencySelect } from '../lib/currency-menu.js';
 
 // The shop whose Edit or Send books pop-up is open.
 let activeId = null;
 
-function storeById(id) { return getState().stores.find(s => s.id === id); }
-
-function getConsignmentStoresAcrossBooks() {
+export function getConsignmentStoresAcrossBooks() {
   return collectUniqueConsignmentStores(states, BOOK_LIST);
 }
 
 const STORE_QUICK_CHIP_LIMIT = 6;
 
-function populateAddStoreDirectory() {
+export function populateAddStoreDirectory() {
   const wrap = $('add-store-preset-wrap');
   if (!wrap) return;
   const allStores = getConsignmentStoresAcrossBooks();
@@ -94,7 +92,7 @@ function populateAddStoreDirectory() {
   if (warn) warn.style.display = 'none';
 }
 
-function handleSelectExistingStore(storeName) {
+export function handleSelectExistingStore(storeName) {
   if (!storeName || !storeName.trim()) {
     clearAddStoreForm();
     return;
@@ -160,7 +158,7 @@ function handleSelectExistingStore(storeName) {
   }
 }
 
-function clearAddStoreForm() {
+export function clearAddStoreForm() {
   ['ns-name', 'ns-contact', 'ns-email', 'ns-phone', 'ns-address', 'ns-city', 'ns-region', 'ns-postal', 'ns-country', 'ns-website', 'ns-terms', 'ns-notes'].forEach(id => {
     if ($(id)) $(id).value = '';
   });
@@ -177,7 +175,7 @@ function clearAddStoreForm() {
   if (modal) clearFieldErrors(modal);
 }
 
-function addStore() {
+export function addStore() {
   if (!validateFields([
     { id: 'ns-name', test: v => v.trim().length > 0, msg: 'Store name is required' },
     { id: 'ns-rate', test: v => { if (v.trim() === '') return true; const n = parseFloat(v); return !isNaN(n) && n >= 0 && n <= 100; }, msg: 'Commission must be between 0 and 100' },
@@ -186,11 +184,11 @@ function addStore() {
   getState().stores.push({ id: Date.now(), name, contact: $('ns-contact').value.trim(), email: $('ns-email').value.trim(), phone: $('ns-phone').value.trim(), address: $('ns-address').value.trim(), city: $('ns-city').value.trim(), region: $('ns-region').value.trim(), postal: $('ns-postal').value.trim(), country: $('ns-country').value.trim(), website: $('ns-website').value.trim(), terms: $('ns-terms').value.trim(), rate: (() => { const r = parseFloat($('ns-rate').value); return Number.isFinite(r) ? r : 40; })(), notes: $('ns-notes').value.trim(), sent: 0, sold: 0, returned: 0, outstanding: 0, amountOwed: 0 });
   closeM('add-store');
   clearAddStoreForm();
-  renderStores(); updateDash(); saveState(activeBook); showToast('✓ Store added');
+  renderStores(); screens.updateDash(); saveState(activeBook); showToast('✓ Store added');
 }
-function renderStores() {
+export function renderStores() {
   const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
-  setConTabCount('stores', s.stores.length);
+  screens.setConTabCount('stores', s.stores.length);
   if (!s.stores.length) {
     el.innerHTML = `<div class="empty-state sys-empty">
       <div class="e-icon" aria-hidden="true">🏪</div>
@@ -296,7 +294,7 @@ function storePhoneRowHtml(st, cur, unbalanced) {
     <span class="store-row-end"><span class="store-row-owed tnum">${st.amountOwed > 0 ? escapeHtml(fmt(st.amountOwed, cur)) : '—'}</span><span class="phone-pill is-${status.tone}">${escapeHtml(status.text)}</span></span>
   </button>`;
 }
-function toggleStoreRow(button) {
+export function toggleStoreRow(button) {
   const card = button.closest('.store-card');
   const open = card.classList.toggle('is-open');
   button.setAttribute('aria-expanded', String(open));
@@ -325,18 +323,18 @@ function renderStoresPhoneHead(stores, cur) {
     <div class="phone-chips" role="group" aria-label="Show stores">${chip('owe', 'Owe you', owing)}${chip('holds', 'Holding books', holding)}${chip('all', 'All', stores.length)}</div>` : '';
   list.dataset.phoneFilter = storesPhoneFilter;
 }
-function setStoresPhoneFilter(key) {
+export function setStoresPhoneFilter(key) {
   storesPhoneFilter = ['owe', 'holds'].includes(key) ? key : 'all';
   const s = getState();
   renderStoresPhoneHead(s.stores, getBook().currency);
 }
-async function removeStore(id) {
+export async function removeStore(id) {
   if (!(await confirmDialog('Remove this store?', { okLabel: 'Remove', danger: true }))) return;
   getState().stores = getState().stores.filter(s => s.id !== id);
-  renderStores(); updateDash(); saveState(activeBook);
+  renderStores(); screens.updateDash(); saveState(activeBook);
 }
-function openEditStore(id) { activeId = id; const st = storeById(id); if (!st) return; $('es-name').value = st.name; $('es-contact').value = st.contact || ''; $('es-email').value = st.email || ''; $('es-phone').value = st.phone || ''; $('es-address').value = st.address || ''; $('es-city').value = st.city || ''; $('es-region').value = st.region || ''; $('es-postal').value = st.postal || ''; $('es-country').value = st.country || ''; $('es-website').value = st.website || ''; $('es-terms').value = st.terms || ''; $('es-rate').value = st.rate; $('es-notes').value = st.notes || ''; { const bookCode = getBookCurrencyCode(getBook()); fillConsignCurrencySelect($('es-currency'), bookCode, storeSaleCurrency(st, bookCode, [bookCode, ...PICKER_CURRENCIES])); } openM('edit-store'); }
-function confirmEditStore() {
+export function openEditStore(id) { activeId = id; const st = storeById(id); if (!st) return; $('es-name').value = st.name; $('es-contact').value = st.contact || ''; $('es-email').value = st.email || ''; $('es-phone').value = st.phone || ''; $('es-address').value = st.address || ''; $('es-city').value = st.city || ''; $('es-region').value = st.region || ''; $('es-postal').value = st.postal || ''; $('es-country').value = st.country || ''; $('es-website').value = st.website || ''; $('es-terms').value = st.terms || ''; $('es-rate').value = st.rate; $('es-notes').value = st.notes || ''; { const bookCode = getBookCurrencyCode(getBook()); fillConsignCurrencySelect($('es-currency'), bookCode, storeSaleCurrency(st, bookCode, [bookCode, ...PICKER_CURRENCIES])); } openM('edit-store'); }
+export function confirmEditStore() {
   const st = storeById(activeId); if (!st) return;
   if (!validateFields([
     { id: 'es-name', test: v => v.trim().length > 0, msg: 'Store name is required' },
@@ -345,19 +343,19 @@ function confirmEditStore() {
   const name = $('es-name').value.trim();
   st.name = name; st.contact = $('es-contact').value.trim(); st.email = $('es-email').value.trim(); st.phone = $('es-phone').value.trim(); st.address = $('es-address').value.trim(); st.city = $('es-city').value.trim(); st.region = $('es-region').value.trim(); st.postal = $('es-postal').value.trim(); st.country = $('es-country').value.trim(); st.website = $('es-website').value.trim(); st.terms = $('es-terms').value.trim(); { const r = parseFloat($('es-rate').value); if (Number.isFinite(r)) st.rate = r; } st.notes = $('es-notes').value.trim();
   { const bookCode = getBookCurrencyCode(getBook()), code = $('es-currency') ? $('es-currency').value : ''; if (code && code !== bookCode) st.currency = code; else delete st.currency; }
-  closeM('edit-store'); renderStores(); updateDash(); saveState(activeBook); showToast('✓ Store updated');
+  closeM('edit-store'); renderStores(); screens.updateDash(); saveState(activeBook); showToast('✓ Store updated');
 }
-function openSend(id) { activeId = id; const st = storeById(id); $('send-sname').textContent = st.name; $('send-rate').value = st.rate; openM('send-books'); updateSendPreview(); }
+export function openSend(id) { activeId = id; const st = storeById(id); $('send-sname').textContent = st.name; $('send-rate').value = st.rate; openM('send-books'); updateSendPreview(); }
 // One line above the buttons saying what the send will move, so a wrong count
 // or the wrong store is caught before it reaches the stock figures.
-function updateSendPreview() {
+export function updateSendPreview() {
   const el = $('send-preview'); if (!el) return;
   const s = getState(), st = storeById(activeId), qty = parseInt($('send-qty').value) || 0;
   if (!st || qty <= 0) { el.textContent = ''; return; }
   if (qty > s.stock) { el.textContent = `Only ${s.stock} in stock`; return; }
   el.innerHTML = moveHtml([{ label: 'With you', from: s.stock, to: s.stock - qty, tone: 'mint' }, { label: 'On their shelf', from: st.outstanding, to: st.outstanding + qty, tone: 'sky' }]);
 }
-function confirmSend() {
+export function confirmSend() {
   const s = getState(), st = storeById(activeId);
   if (!validateFields([
     { id: 'send-qty', test: v => (parseInt(v) || 0) > 0, msg: 'Enter a quantity greater than 0' },
@@ -366,12 +364,12 @@ function confirmSend() {
   ])) return;
   const qty = parseInt($('send-qty').value) || 0, date = $('send-date').value, rate = Number.isFinite(parseFloat($('send-rate').value)) ? parseFloat($('send-rate').value) : st.rate, notes = $('send-notes').value.trim();
   shipToStore(activeBook, st.id, { qty, rate, date, notes });
-  closeM('send-books'); renderStores(); renderLedger(); updateDash();
+  closeM('send-books'); renderStores(); screens.renderLedger(); screens.updateDash();
   showToast(`✓ ${qty} books sent to ${st.name}`);
 }
 
 // ── BULK SEND (ship to several stores in one pass) ──────────────────────
-function openBulkSend() {
+export function openBulkSend() {
   const s = getState();
   if (!s.stores.length) { showToast('Add a store first', 'warn'); return; }
   $('bulk-send-list').innerHTML = s.stores.map(st => `<label class="bulk-send-row">
@@ -387,13 +385,13 @@ function openBulkSend() {
   updateBulkSendSummary();
   openM('bulk-send');
 }
-function bulkRowEls(sid) {
+export function bulkRowEls(sid) {
   return {
     cb: document.querySelector(`#bulk-send-list .bulk-send-check[data-sid="${sid}"]`),
     qty: document.querySelector(`#bulk-send-list .bulk-send-qty[data-sid="${sid}"]`),
   };
 }
-function bulkApplyQty() {
+export function bulkApplyQty() {
   const q = parseInt($('bulk-qty').value) || 0;
   getState().stores.forEach(st => {
     const { cb, qty } = bulkRowEls(st.id);
@@ -402,13 +400,13 @@ function bulkApplyQty() {
   });
   updateBulkSendSummary();
 }
-function bulkQtyChanged(sid) {
+export function bulkQtyChanged(sid) {
   const { cb, qty } = bulkRowEls(sid);
   const q = qty ? parseInt(qty.value) || 0 : 0;
   if (cb) cb.checked = q > 0;
   updateBulkSendSummary();
 }
-function bulkCheckChanged(sid) {
+export function bulkCheckChanged(sid) {
   const { cb, qty } = bulkRowEls(sid);
   if (cb && qty) {
     if (cb.checked && (parseInt(qty.value) || 0) <= 0) qty.value = parseInt($('bulk-qty').value) || 1;
@@ -416,7 +414,7 @@ function bulkCheckChanged(sid) {
   }
   updateBulkSendSummary();
 }
-function updateBulkSendSummary() {
+export function updateBulkSendSummary() {
   let total = 0, count = 0;
   getState().stores.forEach(st => {
     const { cb, qty } = bulkRowEls(st.id);
@@ -429,7 +427,7 @@ function updateBulkSendSummary() {
   const totEl = $('bulk-send-total');
   if (totEl) totEl.style.color = total > stock ? 'var(--os-text-bad)' : '';
 }
-function confirmBulkSend() {
+export function confirmBulkSend() {
   const s = getState();
   const rateRaw = $('bulk-rate').value.trim();
   const overrideRate = rateRaw === '' ? null : parseFloat(rateRaw);
@@ -448,31 +446,6 @@ function confirmBulkSend() {
   picks.forEach((p, i) => {
     shipToStore(activeBook, p.st.id, { qty: p.qty, rate: overrideRate !== null ? overrideRate : p.st.rate, date, notes, id: Date.now() + i, save: false });
   });
-  closeM('bulk-send'); renderStores(); renderLedger(); updateDash(); saveState(activeBook);
+  closeM('bulk-send'); renderStores(); screens.renderLedger(); screens.updateDash(); saveState(activeBook);
   showToast(`✓ Sent ${totalQty} book${totalQty > 1 ? 's' : ''} to ${picks.length} store${picks.length > 1 ? 's' : ''}`);
 }
-
-export {
-  addStore,
-  bulkApplyQty,
-  bulkCheckChanged,
-  bulkQtyChanged,
-  bulkRowEls,
-  clearAddStoreForm,
-  confirmBulkSend,
-  confirmEditStore,
-  confirmSend,
-  getConsignmentStoresAcrossBooks,
-  handleSelectExistingStore,
-  openBulkSend,
-  openEditStore,
-  openSend,
-  populateAddStoreDirectory,
-  removeStore,
-  renderStores,
-  setStoresPhoneFilter,
-  storeById,
-  toggleStoreRow,
-  updateBulkSendSummary,
-  updateSendPreview,
-};

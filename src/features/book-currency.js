@@ -7,7 +7,6 @@
 // stands in the way of that, and doubles as the repair tool for a book where it
 // already happened.
 import { BOOKS, activeBook, getBook, getState, states } from '../core/store.js';
-import { updateDash } from './dashboard.js';
 import { pushAllToSheets } from './sheets-bridge.js';
 import {
   appendCurrencyLog, applyCurrencyChange, bookCurrencyCode, collectNativeAmounts, describePlan, detectCurrencyMismatch,
@@ -24,6 +23,7 @@ import { recomputeAfters } from '../core/recompute.js';
 import { saveState } from '../core/book-saves.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
+import { screens } from '../core/screens.js';
 
 let _ccCtx = null;
 
@@ -253,7 +253,7 @@ export async function restateBook(bookId, result) {
   recomputeAfters(s, book);
   await saveState(bookId);
   await saveCatalogWithDeletions();
-  renderAll(); updateDash(); renderCurrent();
+  renderAll(); screens.updateDash(); renderCurrent();
   return applied;
 }
 

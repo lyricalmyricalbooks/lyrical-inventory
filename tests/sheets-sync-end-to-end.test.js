@@ -16,9 +16,6 @@ const SHEET_URL = 'https://script.google.com/macros/s/TESTDEPLOY/exec';
 
 const app = vi.hoisted(() => ({ BOOKS: {}, states: {}, unsent: new Set() }));
 
-vi.mock('../src/main.js', () => ({
-  checkSheetsVersion: () => {},
-}));
 vi.mock('../src/core/sheet-address.js', () => ({ EXPECTED_SCRIPT_VERSION: 'v60', notifyUrl: '', sheetsUrl: SHEET_URL }));
 vi.mock('../src/core/session.js', () => ({ isAuthor: () => false }));
 vi.mock('../src/core/test-books.js', () => ({ isTestBookId: (id) => String(id).toLowerCase() === 'test' }));

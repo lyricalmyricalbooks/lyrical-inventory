@@ -2,17 +2,13 @@
 // Payments the app can place wait for one Confirm; the rest wait for a book.
 // What a payment is, and writing its sale, is in stripe-payments.js.
 import { BOOKS, BOOK_LIST, activeBook, states } from '../core/store.js';
-import { renderPaymentConfig } from './book-payments.js';
-import { updateDash } from './dashboard.js';
-import { getInvoiceSettings, viewInvoice } from './invoices.js';
 import { moneyLinkHtml } from './money-links.js';
 import { voidHistEntry } from './sales-ledger.js';
 import { recordReadyStripeSales, renderStripePaidNotifyToggle, stripeSaleAutoEnabled } from './stripe-auto-sales.js';
 import { _stripeFmtMoney } from './stripe-fees.js';
 import {
-  _reconAlreadyRecorded, _reconApplyPaymentToBook, _reconChargeOfRow, _reconFillSaleFees, _reconLiveChargeIds,
-  _reconLoggedPayments, _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile,
-  getReconMemory, resolveStripeRate, saveReconMemory,
+  _reconAlreadyRecorded, _reconApplyPaymentToBook, _reconChargeOfRow, _reconFillSaleFees, _reconLiveChargeIds, _reconLoggedPayments,
+  _reconMarkRecorded, _reconRecordedChargeIds, classifyStripePayment, fetchStripePaymentsForReconcile, resolveStripeRate,
 } from './stripe-payments.js';
 import { taxCentre } from './taxcentre-door.js';
 import { escapeHtml } from '../lib/html.js';
@@ -29,6 +25,9 @@ import { renderAll, switchBook, switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
 import { showToast } from '../lib/toast.js';
+import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
+import { getInvoiceSettings } from '../core/invoice-records.js';
+import { screens } from '../core/screens.js';
 
 async function reconcileSync() {
   const btn = document.getElementById('recon-sync-btn');
@@ -507,7 +506,7 @@ function renderReconcile() {
 
   reconRenderKeyRow();
   _reconInitFolds();
-  renderPaymentConfig();
+  screens.renderPaymentConfig();
   renderStripePaidNotifyToggle();
 
   const mem = getReconMemory();
@@ -672,7 +671,7 @@ function reconcileRecordSale(idSafe) {
   saveReconMemory(mem);
   _reconRememberPicks([{ p, bookId }]);
   _reconSession.logged++;
-  if (bookId === activeBook) updateDash();
+  if (bookId === activeBook) screens.updateDash();
   showToast(`✓ Logged ${qty}× ${BOOKS[bookId].title}${saleInputs.num ? ` · ${saleInputs.num}` : ''} → stock ${states[bookId].stock}`);
   renderReconcile();
 }
@@ -684,7 +683,7 @@ function reconcileOpenInvoice(idSafe) {
   if (!c.bookId) { showToast('Invoice not found in this app', 'warn'); return; }
   switchBook(c.bookId);
   switchTab('consignment');
-  setTimeout(() => { try { if (c.inv) viewInvoice(c.inv.id); } catch (_) { } }, 60);
+  setTimeout(() => { try { if (c.inv) screens.viewInvoice(c.inv.id); } catch (_) { } }, 60);
 }
 
 function reconcileDismiss(idSafe) {
@@ -776,7 +775,7 @@ async function _reconRecordPicks(picks) {
   }
   saveReconMemory(mem);
   _reconRememberPicks(done);
-  if (touched.has(activeBook)) updateDash();
+  if (touched.has(activeBook)) screens.updateDash();
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   return { done, noRate };
 }
@@ -864,7 +863,7 @@ async function reconcileUndo(idSafe) {
   _reconConfirmedNow.delete(p.id);
   mem.reopened[p.id] = true;
   saveReconMemory(mem);
-  if (touched.has(activeBook)) { renderAll(); updateDash(); }
+  if (touched.has(activeBook)) { renderAll(); screens.updateDash(); }
   if (typeof window.renderAllOverview === 'function') window.renderAllOverview();
   showToast('Sale undone. The payment is back in the list.');
   renderReconcile();

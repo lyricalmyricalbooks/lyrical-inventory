@@ -3,16 +3,11 @@
 // writing the sale to the right book. The Payments page (payments-list.js) and
 // the background check both use this.
 import { BOOKS, states } from '../core/store.js';
-import { getInvoiceSettings } from './invoices.js';
 import { writeOrderToLedger } from './sales-ledger.js';
-import { _stripeMinorToMajor } from './stripe-fees.js';
-import { websiteLinkActive } from './website-link.js';
-import { getAllAppliedIds, orders } from './website-orders.js';
 import { localDay, today } from '../lib/calendar-day.js';
 import { stripeChargeOfRow } from '../lib/money-trail.js';
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents, salePayment } from '../lib/money.js';
-import { storageRead, storageSet } from '../lib/safe-storage.js';
-import { STRIPE_DISMISSALS_KEY, mergeDismissedMap, withDismissals } from '../lib/stripe-dismissals.js';
+import { storageRead } from '../lib/safe-storage.js';
 import { createStripeRateResolver, stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { backfillSaleFees, feeFromBalanceTransaction, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { STRIPE_CHARGE_PI_KEY, rememberChargeIntents } from '../lib/website-link.js';
@@ -20,60 +15,11 @@ import { fetchHistoricalRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { saveState } from '../core/book-saves.js';
-
-const RECON_MEMORY_KEY = 'lm-stripe-reconcile';
-// Dismissals are shared with the publisher's other devices through the Tax
-// Centre document (lib/stripe-dismissals.js); the rest of this memory is a
-// per-device convenience, since recorded sales are found in the ledger itself.
-function _sharedStripeDismissals() {
-  const list = TAX_CENTER?.[STRIPE_DISMISSALS_KEY];
-  return Array.isArray(list) ? list : [];
-}
-
-function getReconMemory() {
-  let m;
-  try { m = JSON.parse(storageRead(RECON_MEMORY_KEY) || '{}') || {}; } catch (_) { m = {}; }
-  m.recorded = m.recorded || {};   // chargeId -> { bookId, num, at }
-  // chargeId -> true: its sale was undone from the Payments list, so it is
-  // back in the list to record against the right book.
-  m.reopened = m.reopened || {};
-  m.dismissed = mergeDismissedMap(m.dismissed || {}, _sharedStripeDismissals());  // chargeId -> true
-  // What was dismissed when this copy was read, so saving can tell an Undo
-  // (gone since) from a payment this device never knew was set aside.
-  Object.defineProperty(m, '_dismissedAtRead', { value: new Set(Object.keys(m.dismissed)), enumerable: false });
-  return m;
-}
-
-function saveReconMemory(m) {
-  storageSet(RECON_MEMORY_KEY, JSON.stringify(m || {}));
-  // Authors never see the worklist and can't write the Tax Centre.
-  if (!m || isAuthor() || !TAX_CENTER) return;
-  const before = m._dismissedAtRead || new Set();
-  const now = Object.keys(m.dismissed || {}).filter(id => m.dismissed[id]);
-  const changes = [
-    // Every dismissal this device holds, including ones made before sharing existed.
-    ...now.map(id => ({ id, dismissed: true })),
-    ...[...before].filter(id => !m.dismissed?.[id]).map(id => ({ id, dismissed: false })),
-  ];
-  const list = _sharedStripeDismissals();
-  const next = withDismissals(list, changes);
-  if (next === list) return;
-  TAX_CENTER[STRIPE_DISMISSALS_KEY] = next;
-  // Merged with the other devices' copy and kept to send later when offline.
-  saveTaxCenter();
-}
-
-// Resolve a usable Stripe key: prefer the Tax Center key (where the fees tool
-// stores it), then the Invoice Settings key, then whatever is in the field.
-function getReconStripeKey() {
-  const field = document.getElementById('recon-key');
-  const typed = (field?.value || '').trim();
-  if (typed) return typed;
-  return (TAX_CENTER?.settings?.stripeKey
-    || getInvoiceSettings().stripeKey
-    || (field && field.value)
-    || '').trim();
-}
+import { getAllAppliedIds } from '../core/applied-orders.js';
+import { orders } from '../core/scanned-orders.js';
+import { getReconMemory, getReconStripeKey } from '../core/stripe-memory.js';
+import { _stripeMinorToMajor } from '../lib/invoice-payments.js';
+import { websiteLinkActive } from '../core/website-sale.js';
 
 // Persist a freshly-entered key back to the same place the fees tool reads it,
 // so the user only ever pastes it once anywhere in the app.
@@ -90,7 +36,7 @@ async function _reconPersistKey(key) {
 // Pull recent charges and normalize them. We expand the PaymentIntent so we can
 // read link metadata (book_id/sku) and the richer description that payment
 // links attach to the intent rather than the charge.
-async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 } = {}) {
+export async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 } = {}) {
   const key = getReconStripeKey();
   if (!key) throw new Error('No Stripe key — paste a restricted/secret key first.');
   if (!/^(rk|sk)_/.test(key)) throw new Error("That doesn't look like a Stripe key (expected rk_… or sk_…).");
@@ -162,13 +108,13 @@ async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 } = {})
 // payment we previously logged is recognized even on a fresh device / new memory.
 // The charge a history row was recorded from. A card-reader sale split across
 // books adds "-2", "-3"; a sale recorded again after an Undo adds "-r1", "-r2".
-function _reconChargeOfRow(h) {
+export function _reconChargeOfRow(h) {
   return stripeChargeOfRow(h);
 }
 
 // Every charge with a sale in history, voided or not, so a sale that was
 // refunded and voided is never recorded again by the background check.
-function _reconRecordedChargeIds() {
+export function _reconRecordedChargeIds() {
   const ids = new Set();
   Object.values(states).forEach(s => (s.hist || []).forEach(h => {
     const id = _reconChargeOfRow(h);
@@ -178,7 +124,7 @@ function _reconRecordedChargeIds() {
 }
 
 // Charges with a sale that still counts (not voided).
-function _reconLiveChargeIds() {
+export function _reconLiveChargeIds() {
   const ids = new Set();
   Object.values(states).forEach(s => (s.hist || []).forEach(h => {
     const id = _reconChargeOfRow(h);
@@ -193,7 +139,7 @@ function _reconIsReopened(id, mem = getReconMemory()) {
 }
 
 // Already in history, so recording it would count the sale twice.
-function _reconAlreadyRecorded(id, mem = getReconMemory()) {
+export function _reconAlreadyRecorded(id, mem = getReconMemory()) {
   return _reconRecordedChargeIds().has(id) && !_reconIsReopened(id, mem);
 }
 
@@ -218,7 +164,7 @@ function _reconFindInvoice(num) {
 // A caller checking a whole list without recording anything in between may
 // pass `logged` from _reconLoggedPayments(), so each payment doesn't re-walk
 // every book's history (and re-parse every row's date).
-function _reconLikelyAlreadyLogged(p, { near = false, logged = _reconLoggedPayments(), bookIds = null } = {}) {
+export function _reconLikelyAlreadyLogged(p, { near = false, logged = _reconLoggedPayments(), bookIds = null } = {}) {
   const target = Math.round(p.amount * 100);
   const slack = near ? target * 0.1 : 0;
   const only = Array.isArray(bookIds) && bookIds.filter(Boolean).length ? new Set(bookIds) : null;
@@ -237,7 +183,7 @@ function _reconLikelyAlreadyLogged(p, { near = false, logged = _reconLoggedPayme
 // a hand-typed copy of this one. Counting it held every later card sale at the
 // same price for three days, so at a fair the second $20 tap waited behind the
 // first, and the third behind the second.
-function _reconLoggedPayments() {
+export function _reconLoggedPayments() {
   const byCurrency = new Map();
   for (const [bookId, s] of Object.entries(states)) {
     for (const h of (s?.hist || [])) {
@@ -263,7 +209,7 @@ function websiteOrderInBooks(orderId) {
 // a whole list without recording anything in between may pass the memory and
 // recorded-charge set (and logged payments) it built once, so each payment
 // doesn't re-read storage and re-scan every book's history.
-function classifyStripePayment(p, { mem = getReconMemory(), recordedIds = _reconRecordedChargeIds(), logged } = {}) {
+export function classifyStripePayment(p, { mem = getReconMemory(), recordedIds = _reconRecordedChargeIds(), logged } = {}) {
 
   if (mem.dismissed[p.id]) return { kind: 'dismissed' };
   if ((mem.recorded[p.id] || recordedIds.has(p.id)) && !_reconIsReopened(p.id, mem)) {
@@ -318,7 +264,7 @@ function classifyStripePayment(p, { mem = getReconMemory(), recordedIds = _recon
 // deterministic stripe sheetsId. It goes through the same ledger write as a
 // sale typed into the order form, so a Stripe sale and a hand-entered one are
 // the same kind of row apart from where the money came from.
-function _reconApplySaleToBook(bookId, qty, price, payment, chargeId, notes, extra = {}) {
+export function _reconApplySaleToBook(bookId, qty, price, payment, chargeId, notes, extra = {}) {
   const row = { shipEmail: extra.email || '' };
   if (extra.auto) row.autoRecorded = true;
   writeOrderToLedger(bookId, {
@@ -336,7 +282,7 @@ function _reconApplySaleToBook(bookId, qty, price, payment, chargeId, notes, ext
 // Sales recorded from Stripe before fees were kept get their fee filled in
 // from the payments just fetched. The yearly fee filing is untouched: this
 // only says which sale each fee came from.
-async function _reconFillSaleFees(payments) {
+export async function _reconFillSaleFees(payments) {
   if (!window.IS_PUBLISHER || isAuthor()) return;
   try {
     const changed = backfillSaleFees(states, payments);
@@ -346,7 +292,7 @@ async function _reconFillSaleFees(payments) {
 
 let _rateResolver = null;
 /** The exchange rate on the day a payment was made (remembered on this device). */
-function resolveStripeRate(payment, bookCurrency, options) {
+export function resolveStripeRate(payment, bookCurrency, options) {
   _rateResolver ||= createStripeRateResolver({
     fetchRate: fetchHistoricalRate,
     storage: {
@@ -358,7 +304,7 @@ function resolveStripeRate(payment, bookCurrency, options) {
 }
 
 // Shared price/payment derivation so the single + bulk record paths stay in lockstep.
-function _reconApplyPaymentToBook(p, bookId, qty, { chan = '', notes = 'Stripe direct', auto = false, num = '', amount, currency, rate, rateSource = '', rateDate = '' } = {}) {
+export function _reconApplyPaymentToBook(p, bookId, qty, { chan = '', notes = 'Stripe direct', auto = false, num = '', amount, currency, rate, rateSource = '', rateDate = '' } = {}) {
   const bk = BOOKS[bookId];
   if (!bk) throw new Error('Unknown book');
   const bookCur = normalizeCurrencyCode(getBookCurrencyCode(bk), 'CAD');
@@ -404,26 +350,7 @@ function _reconSaleKey(id) {
 }
 
 // A charge just recorded by hand: remembered, and no longer reopened.
-function _reconMarkRecorded(mem, id, bookId, num) {
+export function _reconMarkRecorded(mem, id, bookId, num) {
   mem.recorded[id] = { bookId, num, at: Date.now() };
   delete mem.reopened[id];
 }
-
-export {
-  _reconAlreadyRecorded,
-  _reconApplyPaymentToBook,
-  _reconApplySaleToBook,
-  _reconChargeOfRow,
-  _reconFillSaleFees,
-  _reconLikelyAlreadyLogged,
-  _reconLiveChargeIds,
-  _reconLoggedPayments,
-  _reconMarkRecorded,
-  _reconRecordedChargeIds,
-  classifyStripePayment,
-  fetchStripePaymentsForReconcile,
-  getReconMemory,
-  getReconStripeKey,
-  resolveStripeRate,
-  saveReconMemory,
-};
