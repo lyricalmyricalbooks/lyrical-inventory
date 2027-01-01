@@ -236,7 +236,7 @@ export function applyArtistSettlement(book, state, plan, { date, method = '', no
 // (something new is owed that it doesn't cover), more than everything the
 // author owed, too little offset to pay the priced expenses back in full, or
 // an earlier overpayment in the mix.
-export function planSettlementForPayment(plan, paid, { pricedExpenseIds } = {}) {
+export function planSettlementForPayment(plan, paid, /** @type {{ pricedExpenseIds?: any }} */ { pricedExpenseIds } = {}) {
   if (!plan?.hasWork) return null;
   plan = onlyPricedExpenses(plan, pricedExpenseIds);
   const b = plan.balance;

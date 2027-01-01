@@ -2,21 +2,6 @@
 // step. The shipping costs page is in shipping-costs.js, shipping-prices.js and
 // shipping-ledger.js, and matching counter receipts in postage-match.js.
 // Each carrier, customs, buying, batches and refunds have files of their own too.
-//
-// Lifted out of src/main.js as one unit, the same way Open Call was. The
-// reconciliation rules already lived in lib/shipping-reconciliation.js; this is
-// the API calls, the DOM and the state around them.
-//
-// Deliberately NOT included, because they belong to the Big Cartel integration
-// rather than to shipping: prefillShippingFromBigCartelOrder,
-// hydrateShippingDestinationPhone, syncBigCartelShippingPaid and
-// triggerBigCartelShippingSync. Shipping should not own a storefront's fetch
-// logic. getAllStores stays in main.js for the same reason in reverse — it is a
-// consignment concept that shipping merely reads.
-//
-// The cycle with main.js is safe for the reason set out in
-// tests/features-boundary.test.js: nothing here runs at module-evaluation
-// time. eslint's no-undef, an error in CI, keeps the import list below honest.
 import { askScript } from '../data/sheet-script.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { draw } from '../lib/draw.js';
@@ -421,6 +406,62 @@ function initShippingTab() {
     orderNumEl.dataset.walkthroughBound = 'true';
     orderNumEl.addEventListener('input', renderShippingWalkthroughSteps);
   }
+  exposeShippingActions();
+
+  // Populate pre-fill dropdowns
+  const bcGroup = $('ship-prefill-bc-group');
+  const storesGroup = $('ship-prefill-stores-group');
+  const ordersGroup = $('ship-prefill-orders-group');
+
+  fillOrderPicker(bcGroup, storesGroup, ordersGroup);
+
+  // Populate book preset dropdown
+  const presetSelect = $('ship-preset-book');
+  if (presetSelect) {
+    presetSelect.innerHTML = '<option value="">— Select book preset —</option>';
+    BOOK_LIST.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.title;
+      presetSelect.appendChild(opt);
+    });
+  }
+
+  // Reset quantity and load base specifications from current inputs
+  const qtyInput = $('sp-qty');
+  if (qtyInput) qtyInput.value = '1';
+  setShippoBaseSpecs({
+    length: parseFloat($('sp-length').value) || 25,
+    width: parseFloat($('sp-width').value) || 20,
+    height: parseFloat($('sp-height').value) || 2.5,
+    dim_unit: $('sp-dim-unit').value || 'cm',
+    weight: parseFloat($('sp-weight').value) || 0.5,
+    weight_unit: $('sp-weight-unit').value || 'kg'
+  });
+  renderCustomShippoDestPicker();
+  // Ask Big Cartel for anything new so the "Ready to ship" queue is current.
+  // Skipped quietly offline or when it was checked a moment ago.
+  refreshBigCartelOrdersIfDue()
+    .then(fetched => { if (fetched) renderCustomShippoDestPicker(); })
+    .catch(() => {});
+  bindDestinationVerificationWatchers();
+  renderDestinationVerification();
+  bindAddressSuggestions();
+  bindRateReadinessWatchers();
+  renderShippoRateReadiness();
+  setShippoAutoQuote(autoQuoteEnabled());
+  loadShippoIncotermPreference($('st-country')?.value || '');
+  updateShippoCustomsTotalHint();
+  renderShippingAnalysisHub();
+  recoverChitChatsRecords().catch(() => {});
+  if (!window._ccRecoveryWired) {
+    window._ccRecoveryWired = true;
+    window.addEventListener('online', () => { recoverChitChatsRecords().catch(() => {}); });
+  }
+}
+
+/** What the buttons on the page may call. */
+function exposeShippingActions() {
   if (!registeredActions().includes('ship.reopenQueue')) {
     registerActions({
       'ship.reopenQueue': () => reopenShipQueueCard(),
@@ -453,12 +494,10 @@ function initShippingTab() {
       },
     });
   }
+}
 
-  // Populate pre-fill dropdowns
-  const bcGroup = $('ship-prefill-bc-group');
-  const storesGroup = $('ship-prefill-stores-group');
-  const ordersGroup = $('ship-prefill-orders-group');
-
+/** The orders and stores a parcel can be for. */
+function fillOrderPicker(bcGroup, storesGroup, ordersGroup) {
   if (bcGroup) {
     bcGroup.innerHTML = '';
     const bcOrders = getBigCartelOrders();
@@ -525,50 +564,6 @@ function initShippingTab() {
         ordersGroup.appendChild(opt);
       });
     }
-  }
-
-  // Populate book preset dropdown
-  const presetSelect = $('ship-preset-book');
-  if (presetSelect) {
-    presetSelect.innerHTML = '<option value="">— Select book preset —</option>';
-    BOOK_LIST.forEach(b => {
-      const opt = document.createElement('option');
-      opt.value = b.id;
-      opt.textContent = b.title;
-      presetSelect.appendChild(opt);
-    });
-  }
-
-  // Reset quantity and load base specifications from current inputs
-  const qtyInput = $('sp-qty');
-  if (qtyInput) qtyInput.value = '1';
-  setShippoBaseSpecs({
-    length: parseFloat($('sp-length').value) || 25,
-    width: parseFloat($('sp-width').value) || 20,
-    height: parseFloat($('sp-height').value) || 2.5,
-    dim_unit: $('sp-dim-unit').value || 'cm',
-    weight: parseFloat($('sp-weight').value) || 0.5,
-    weight_unit: $('sp-weight-unit').value || 'kg'
-  });
-  renderCustomShippoDestPicker();
-  // Ask Big Cartel for anything new so the "Ready to ship" queue is current.
-  // Skipped quietly offline or when it was checked a moment ago.
-  refreshBigCartelOrdersIfDue()
-    .then(fetched => { if (fetched) renderCustomShippoDestPicker(); })
-    .catch(() => {});
-  bindDestinationVerificationWatchers();
-  renderDestinationVerification();
-  bindAddressSuggestions();
-  bindRateReadinessWatchers();
-  renderShippoRateReadiness();
-  setShippoAutoQuote(autoQuoteEnabled());
-  loadShippoIncotermPreference($('st-country')?.value || '');
-  updateShippoCustomsTotalHint();
-  renderShippingAnalysisHub();
-  recoverChitChatsRecords().catch(() => {});
-  if (!window._ccRecoveryWired) {
-    window._ccRecoveryWired = true;
-    window.addEventListener('online', () => { recoverChitChatsRecords().catch(() => {}); });
   }
 }
 

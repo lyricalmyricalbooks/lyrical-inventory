@@ -4,16 +4,6 @@
 // span several books, the invoice editor (who it bills, due-date shortcuts,
 // line items, the invoice-wide discount), and the printable / emailed / PDF
 // invoice view.
-//
-// Lifted out of src/main.js as one unit, verbatim. Nothing here runs at
-// module-evaluation time (the top level is constants, empty state and
-// function declarations), which is what makes the main.js <-> feature import
-// cycle safe. The page's buttons keep reaching these functions through
-// exposeLegacyInlineHandlers in main.js, which imports them back.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { activeBook, BOOK_LIST, BOOKS, getBook, getState, states } from '../core/store.js';
 import { applyConSection } from './bookshop-ledger.js';
 import { acceptedBookPaymentLink, getAcceptedPaymentMethodsForBook } from './book-payments.js';
@@ -708,7 +698,7 @@ export function setInvoiceBillToMode(mode, { silent = false } = {}) {
   if (personGroup) personGroup.hidden = !person;
   if (personDetails) personDetails.hidden = !person;
 
-  for (const [id, on] of [['inv-billto-tab-store', !person], ['inv-billto-tab-person', person]]) {
+  for (const [id, on] of /** @type {Array<[string, boolean]>} */ ([['inv-billto-tab-store', !person], ['inv-billto-tab-person', person]])) {
     const btn = $(id);
     if (!btn) continue;
     btn.classList.toggle('active', on);
@@ -977,7 +967,7 @@ function setInvoiceDiscountUI(type, value) {
 
 function syncInvoiceDiscountControls() {
   const t = getInvoiceDiscountType();
-  for (const [id, on] of [['inv-disc-mode-percent', t === 'percent'], ['inv-disc-mode-flat', t === 'flat']]) {
+  for (const [id, on] of /** @type {Array<[string, boolean]>} */ ([['inv-disc-mode-percent', t === 'percent'], ['inv-disc-mode-flat', t === 'flat']])) {
     const btn = $(id);
     if (!btn) continue;
     btn.classList.toggle('active', on);
@@ -1235,6 +1225,7 @@ export function saveInvoice(status) {
   const invoiceCurCode = getInvoiceCurrency();
   const invoiceCurSym = getSym(invoiceCurCode); // e.g. "US$", "€"
 
+  /** @type {import('../types/ledger').Invoice} */
   const payload = {
     id: invoiceCtx.editingId || ('inv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7)),
     num,
@@ -1279,47 +1270,7 @@ export function saveInvoice(status) {
     let oldLedgerIds = [];
     if (invoiceCtx.editingId) {
       const idx = s.invoices.findIndex(i => i.id === invoiceCtx.editingId);
-      if (idx >= 0) {
-        // preserve paid metadata if existing
-        const old = s.invoices[idx];
-        oldLedgerIds = (old.items || []).map(it => it._ledgerId).filter(Boolean);
-        // Fixing a typo on a paid (or cancelled) invoice must not reopen it as
-        // money owed — that would put it back on the chase list.
-        if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;
-        payload.paidAt = old.paidAt || null;
-        payload.paidMethod = old.paidMethod || null;
-        // The website order it bills: without it a payment or cancellation there
-        // could never reach this invoice. The form has no box for the contact.
-        if (old.webOrderId) {
-          payload.webOrderId = old.webOrderId;
-          if (payload.billTo === BILL_TO_PERSON) payload.storeContact = old.storeContact || '';
-        }
-        if (old.emailedAt) payload.emailedAt = old.emailedAt;
-        if (old.payment) payload.payment = old.payment;
-        // What was already said to this customer, and any date they promised to
-        // pay by. Editing an invoice must not wipe the chase history — losing it
-        // would let the same bill be chased a second time as if for the first.
-        if (Array.isArray(old.reminders) && old.reminders.length) payload.reminders = old.reminders;
-        if (old.remindAfter) payload.remindAfter = old.remindAfter;
-        // Stripe settlement stamps: without them a later refund/chargeback can't be matched
-        // to this invoice, and the sweep would re-note a short payment it already recorded.
-        if (old.stripeChargeId) payload.stripeChargeId = old.stripeChargeId;
-        if (Array.isArray(old.stripePartPayments) && old.stripePartPayments.length) payload.stripePartPayments = old.stripePartPayments;
-        // preserve Stripe link only if amount/currency unchanged
-        const amountChanged = (Number(old.total || 0).toFixed(2) !== Number(payload.total || 0).toFixed(2))
-          || (old.currency !== payload.currency);
-        if (old.stripe && !amountChanged) {
-          payload.stripe = old.stripe;
-        } else if (old.stripe) {
-          // amount changed → invalidate old link (will deactivate below)
-          oldStripeLinkId = old.stripe.paymentLinkId;
-          // The edit form was prefilled with the old Stripe URL; don't keep printing the dead link.
-          if (payload.paymentLink && payload.paymentLink === (old.stripe.url || old.paymentLink)) payload.paymentLink = '';
-        }
-        s.invoices[idx] = payload;
-      } else {
-        s.invoices.push(payload);
-      }
+      ({ oldStripeLinkId, oldLedgerIds } = changeSavedInvoice({ s, payload, oldStripeLinkId, oldLedgerIds, idx }));
     } else {
       s.invoices = s.invoices || [];
       s.invoices.push(payload);
@@ -1352,6 +1303,52 @@ export function saveInvoice(status) {
   } else {
     setTimeout(() => viewInvoice(payload.id), 80);
   }
+}
+
+/** Changes an invoice that was saved before. */
+function changeSavedInvoice({ s, payload, oldStripeLinkId, oldLedgerIds, idx }) {
+  if (idx >= 0) {
+    // preserve paid metadata if existing
+    const old = s.invoices[idx];
+    oldLedgerIds = (old.items || []).map(it => it._ledgerId).filter(Boolean);
+    // Fixing a typo on a paid (or cancelled) invoice must not reopen it as
+    // money owed — that would put it back on the chase list.
+    if (old.status === 'paid' || old.status === 'cancelled') payload.status = old.status;
+    payload.paidAt = old.paidAt || null;
+    payload.paidMethod = old.paidMethod || null;
+    // The website order it bills: without it a payment or cancellation there
+    // could never reach this invoice. The form has no box for the contact.
+    if (old.webOrderId) {
+      payload.webOrderId = old.webOrderId;
+      if (payload.billTo === BILL_TO_PERSON) payload.storeContact = old.storeContact || '';
+    }
+    if (old.emailedAt) payload.emailedAt = old.emailedAt;
+    if (old.payment) payload.payment = old.payment;
+    // What was already said to this customer, and any date they promised to
+    // pay by. Editing an invoice must not wipe the chase history — losing it
+    // would let the same bill be chased a second time as if for the first.
+    if (Array.isArray(old.reminders) && old.reminders.length) payload.reminders = old.reminders;
+    if (old.remindAfter) payload.remindAfter = old.remindAfter;
+    // Stripe settlement stamps: without them a later refund/chargeback can't be matched
+    // to this invoice, and the sweep would re-note a short payment it already recorded.
+    if (old.stripeChargeId) payload.stripeChargeId = old.stripeChargeId;
+    if (Array.isArray(old.stripePartPayments) && old.stripePartPayments.length) payload.stripePartPayments = old.stripePartPayments;
+    // preserve Stripe link only if amount/currency unchanged
+    const amountChanged = (Number(old.total || 0).toFixed(2) !== Number(payload.total || 0).toFixed(2))
+      || (old.currency !== payload.currency);
+    if (old.stripe && !amountChanged) {
+      payload.stripe = old.stripe;
+    } else if (old.stripe) {
+      // amount changed → invalidate old link (will deactivate below)
+      oldStripeLinkId = old.stripe.paymentLinkId;
+      // The edit form was prefilled with the old Stripe URL; don't keep printing the dead link.
+      if (payload.paymentLink && payload.paymentLink === (old.stripe.url || old.paymentLink)) payload.paymentLink = '';
+    }
+    s.invoices[idx] = payload;
+  } else {
+    s.invoices.push(payload);
+  }
+  return { oldStripeLinkId, oldLedgerIds };
 }
 
 /** A fresh Stripe link for what this invoice is worth now; the one before it is switched off. Throws when Stripe says no. */
@@ -1568,13 +1565,76 @@ export function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
   const payUrl = invoiceShownPayLink(inv);
   const todayStr = today();
   const overdue = inv.status === 'sent' && inv.dueDate && inv.dueDate < todayStr;
-  const statusLabel = overdue ? 'OVERDUE' : (inv.status || 'draft').toUpperCase();
+  const status = inv.status || 'draft';
+  const statusLabel = overdue ? 'Overdue' : status.charAt(0).toUpperCase() + status.slice(1);
   const statusCls = overdue ? 'overdue' : (inv.status || 'draft');
 
   const accent = book.accent || '#c8913a';
   // A "Disc." column only appears when a line actually has its own discount,
   // so an ordinary invoice prints exactly as it always has.
   const lineDisc = invoiceHasLineDiscounts(inv.items);
+  const { itemsHtml, totalQty, settlesLine, chaseNote, divergedNote, payBlock, bankBlock } = invoicePieces({ inv, showChase, settings, book, cur, payUrl, accent, lineDisc });
+
+  return `<div style="--book-accent:${accent};">
+    <header class="inv-head">
+      <div class="inv-brand">
+        <h1>${escapeHtml(settings.name || 'Lyricalmyrical Books')}</h1>
+        <div class="inv-addr">${escapeHtml(settings.addr || '')}${settings.email ? '\n' + escapeHtml(settings.email) : ''}${settings.phone ? '\n' + escapeHtml(settings.phone) : ''}${settings.web ? '\n' + escapeHtml(settings.web) : ''}${settings.vat ? '\nVAT/Tax ID: ' + escapeHtml(settings.vat) : ''}</div>
+      </div>
+      <div class="inv-id">
+        <div class="inv-word">Invoice</div>
+        <div class="inv-num">${escapeHtml(inv.num)}</div>
+        <div><span class="inv-status ${statusCls}">${statusLabel}</span></div>
+      </div>
+    </header>
+
+    <section class="inv-meta-grid">
+      <div>
+        <label>Billed to</label>
+        <strong>${escapeHtml(inv.storeName || '—')}</strong>
+        <div class="inv-meta-sub">${[inv.storeContact, inv.storeEmail, inv.storePhone, inv.storeAddress, [inv.storeCity, inv.storeRegion, inv.storePostal].filter(Boolean).join(', '), inv.storeCountry].filter(Boolean).map(escapeHtml).join('\n')}</div>
+      </div>
+      <div>
+        <label>Issue date</label>
+        <strong>${fmtPaperD(inv.date)}</strong>
+        ${inv.dueDate ? `<div class="inv-meta-sub">Due ${fmtPaperD(inv.dueDate)}</div>` : ''}
+      </div>
+      <div class="inv-due ${statusCls}">
+        <label>Amount due</label>
+        <strong style="color:${statusCls === 'paid' ? '#1d7a4a' : '#0e0c0a'};font-size:19px;">${fmt(inv.total || 0, cur)}</strong>
+        <div class="inv-meta-sub">${totalQty} item${totalQty === 1 ? '' : 's'}</div>
+        ${settlesLine}
+        ${chaseNote}
+        ${divergedNote}
+      </div>
+    </section>
+
+    <table class="inv-items">
+      <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th>${lineDisc ? '<th class="r">Disc.</th>' : ''}<th class="r">Amount</th></tr></thead>
+      <tbody>${itemsHtml}</tbody>
+    </table>
+
+    <div class="inv-totals">
+      <div class="tr"><span>Subtotal</span><span class="val">${fmt(inv.subtotal || 0, cur)}</span></div>
+      ${(inv.discount || 0) > 0 ? `<div class="tr"><span>Discount${inv.discountType === 'percent' && inv.discountRate ? ` (${inv.discountRate}%)` : ''}</span><span class="val">−${fmt(inv.discount, cur)}</span></div>` : ''}
+      ${(inv.taxRate || 0) > 0 ? `<div class="tr"><span>Tax (${inv.taxRate}%)</span><span class="val">${fmt(inv.tax || 0, cur)}</span></div>` : ''}
+      <div class="grand"><div class="tr" style="padding:0;color:inherit;"><span>Total due</span><span class="val">${fmt(inv.total || 0, cur)}</span></div></div>
+    </div>
+
+    ${payBlock}
+
+    <div class="inv-notes">
+      ${inv.notes ? `<div class="inv-notes-block"><h4>Notes</h4><div>${escapeHtml(inv.notes)}</div></div>` : ''}
+      ${inv.terms ? `<div class="inv-notes-block"><h4>Terms</h4><div>${escapeHtml(inv.terms)}</div></div>` : ''}
+      ${bankBlock}
+    </div>
+
+    <div class="inv-foot">${escapeHtml(settings.footer || 'Thank you for stocking our books.')}</div>
+  </div>`;
+}
+
+/** The lines, the ways to pay and the reminder, ready to go on the page. */
+function invoicePieces({ inv, showChase, settings, book, cur, payUrl, accent, lineDisc }) {
   const itemsHtml = (inv.items || []).map(it => `<tr>
     <td>${escapeHtml(it.description || '—')}</td>
     <td class="r">${(it.qty || 0)}</td>
@@ -1656,63 +1716,7 @@ export function renderInvoicePaperHTML(inv, { showChase = false } = {}) {
       <h4>Bank transfer details</h4>
       <div>${escapeHtml(settings.bank)}</div>
     </div>` : '';
-
-  return `<div style="--book-accent:${accent};">
-    <header class="inv-head">
-      <div class="inv-brand">
-        <h1>${escapeHtml(settings.name || 'Lyricalmyrical Books')}</h1>
-        <div class="inv-addr">${escapeHtml(settings.addr || '')}${settings.email ? '\n' + escapeHtml(settings.email) : ''}${settings.phone ? '\n' + escapeHtml(settings.phone) : ''}${settings.web ? '\n' + escapeHtml(settings.web) : ''}${settings.vat ? '\nVAT/Tax ID: ' + escapeHtml(settings.vat) : ''}</div>
-      </div>
-      <div class="inv-id">
-        <div class="inv-word">Invoice</div>
-        <div class="inv-num">${escapeHtml(inv.num)}</div>
-        <div><span class="inv-status ${statusCls}">${statusLabel}</span></div>
-      </div>
-    </header>
-
-    <section class="inv-meta-grid">
-      <div>
-        <label>Billed to</label>
-        <strong>${escapeHtml(inv.storeName || '—')}</strong>
-        <div class="inv-meta-sub">${[inv.storeContact, inv.storeEmail, inv.storePhone, inv.storeAddress, [inv.storeCity, inv.storeRegion, inv.storePostal].filter(Boolean).join(', '), inv.storeCountry].filter(Boolean).map(escapeHtml).join('\n')}</div>
-      </div>
-      <div>
-        <label>Issue date</label>
-        <strong>${fmtPaperD(inv.date)}</strong>
-        ${inv.dueDate ? `<div class="inv-meta-sub">Due ${fmtPaperD(inv.dueDate)}</div>` : ''}
-      </div>
-      <div>
-        <label>Amount due</label>
-        <strong style="color:${statusCls === 'paid' ? '#1d7a4a' : '#0e0c0a'};font-size:19px;">${fmt(inv.total || 0, cur)}</strong>
-        <div class="inv-meta-sub">${totalQty} item${totalQty === 1 ? '' : 's'}</div>
-        ${settlesLine}
-        ${chaseNote}
-        ${divergedNote}
-      </div>
-    </section>
-
-    <table class="inv-items">
-      <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th>${lineDisc ? '<th class="r">Disc.</th>' : ''}<th class="r">Amount</th></tr></thead>
-      <tbody>${itemsHtml}</tbody>
-    </table>
-
-    <div class="inv-totals">
-      <div class="tr"><span>Subtotal</span><span class="val">${fmt(inv.subtotal || 0, cur)}</span></div>
-      ${(inv.discount || 0) > 0 ? `<div class="tr"><span>Discount${inv.discountType === 'percent' && inv.discountRate ? ` (${inv.discountRate}%)` : ''}</span><span class="val">−${fmt(inv.discount, cur)}</span></div>` : ''}
-      ${(inv.taxRate || 0) > 0 ? `<div class="tr"><span>Tax (${inv.taxRate}%)</span><span class="val">${fmt(inv.tax || 0, cur)}</span></div>` : ''}
-      <div class="grand"><div class="tr" style="padding:0;color:inherit;"><span>Total due</span><span class="val">${fmt(inv.total || 0, cur)}</span></div></div>
-    </div>
-
-    ${payBlock}
-
-    <div class="inv-notes">
-      ${inv.notes ? `<div class="inv-notes-block"><h4>Notes</h4><div>${escapeHtml(inv.notes)}</div></div>` : ''}
-      ${inv.terms ? `<div class="inv-notes-block"><h4>Terms</h4><div>${escapeHtml(inv.terms)}</div></div>` : ''}
-      ${bankBlock}
-    </div>
-
-    <div class="inv-foot">${escapeHtml(settings.footer || 'Thank you for stocking our books.')}</div>
-  </div>`;
+  return { itemsHtml, totalQty, settlesLine, chaseNote, divergedNote, payBlock, bankBlock };
 }
 
 export function editInvoiceFromView() {
@@ -2162,16 +2166,10 @@ export function buildStandaloneInvoiceHTML(inv) {
     @media print{
       html,body{background:#fff !important;margin:0 !important;padding:0 !important;} /* token-ok: standalone document */
       body{padding:0 !important;}
-      .invoice-paper{
-        box-shadow:none !important;
-        border-radius:0 !important;
-        max-width:none !important;
-        padding: 20px 30px !important;
-        margin: 0 !important;
-      }
-      .invoice-paper::before{display:none !important;}
-      .invoice-paper .inv-head{margin-bottom: 16px !important;}
-      .invoice-paper .inv-meta-grid{margin-bottom: 16px !important; padding: 10px 0 !important; gap: 12px !important;}
+      .invoice-paper{border-radius:0 !important;}
+      .invoice-paper .inv-head{margin-bottom: 8px !important; padding: 20px 24px !important;}
+      .invoice-paper .inv-meta-grid{margin-bottom: 16px !important; gap: 8px !important;}
+      .invoice-paper .inv-meta-grid > div{padding: 12px 14px !important;}
       .invoice-paper .inv-items{margin-bottom: 12px !important;}
       .invoice-paper .inv-items th{padding-bottom: 6px !important;}
       .invoice-paper .inv-items td{padding: 8px 12px !important;}

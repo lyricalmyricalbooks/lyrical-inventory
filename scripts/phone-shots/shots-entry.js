@@ -6,10 +6,15 @@ import { createFakeCloud, installFakeFirebase, signInAsPublisher } from '../../t
 import { installFakeWebsite } from './fake-website.js';
 import { demoBooks, demoStates, demoSettings, demoLocalStorage, demoLocalStorageExtra, demoReconPayments } from './seed.js';
 
-try {
+// ?shared=1: several browsers on one shop (scripts/e2e/two-devices.mjs). Opening it again is the same device, with what it kept.
+const shared = new URLSearchParams(location.search).has('shared');
+const openedBefore = shared && localStorage.getItem('shots-opened') === '1';
+
+if (!openedBefore) try {
   localStorage.clear();
   // The walks and pictures made before the phone app look at the old layout. ?ls=lm:phone-view=new opens the phone app.
   localStorage.setItem('lm:phone-view', 'old');
+  if (shared) localStorage.setItem('shots-opened', '1');
   // Opening the app once a day downloads a JSON backup; mark today's as done.
   localStorage.setItem('lm-last-backup-ts', String(Date.now()));
   for (const [k, v] of Object.entries({ ...demoLocalStorage, ...demoLocalStorageExtra })) localStorage.setItem(k, v);
@@ -31,10 +36,13 @@ try {
 window.fetch = () => Promise.reject(new Error('network disabled in phone-shots'));
 window.open = () => null;
 
-// ?big=1: a busy shop's volume of rows for speed checks (npm run perf).
+// ?big=1: a busy shop's volume of rows for speed checks (npm run perf). &years=10: that busy for ten years.
 const big = new URLSearchParams(location.search).has('big') ? await import('../perf/big-seed.js') : null;
 if (big) {
-  big.inflateStates(demoStates);
+  const years = Number(new URLSearchParams(location.search).get('years'));
+  big.inflateStates(demoStates, { years: years || 2 });
+  // Ten years of sales need as many books printed, or there is nothing left to sell.
+  if (years) for (const b of demoBooks) b.maxPrint += demoStates[b.id].hist.reduce((n, h) => n + h.qty, 0) + 20 * demoStates[b.id].ledger.length;
   demoSettings.taxCenter = big.inflateTaxCenter(demoSettings.taxCenter);
   try { localStorage.setItem('lyrical-bank-check-v1:publisher', JSON.stringify({ lines: big.bankLines() })); } catch { /* storage full */ }
 }
@@ -58,7 +66,15 @@ window.__shotsMain = main;
 // The app's one door to the cloud, with the made-up records behind it. The walk-throughs (scripts/e2e) change what it answers.
 const { cloud: door } = await import('../../src/data/cloud.js');
 window.__shotsDoor = door;
+const real = { ...door };
 installFakeFirebase(door, cloud);
+if (shared) {
+  const { joinSharedCloud, stockSharedCloud } = await import('./shared-cloud.js');
+  await stockSharedCloud(window.__sharedCloudServer, demoStates);
+  joinSharedCloud(window.__sharedCloudServer);
+  for (const name of ['saveBook', 'loadBook', 'watchBook', 'baseFor', 'deleteBook']) door[name] = real[name];
+  for (const b of demoBooks) real.setBookMoved(b.id, true);
+}
 // The shop's website, quiet until a script pushes an order (scripts/e2e/website-order.mjs).
 installFakeWebsite(window, door, cloud);
 door.auth.currentUser = { uid: 'publisher' };

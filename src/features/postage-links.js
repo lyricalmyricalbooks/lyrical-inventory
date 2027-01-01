@@ -150,8 +150,7 @@ let _recoverOrderRef = '';
  * Every order number the app already holds, across all books and both the
  * applied ledger and the not-yet-applied Gmail queue. Re-using one of these
  * would double-count a sale, so the recovery form refuses it. Built here from
- * state this module already reads rather than crossing back into main.js for
- * one more name.
+ * state this module already reads.
  */
 function ledgerOrderNumbers() {
   const nums = new Set();

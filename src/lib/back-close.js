@@ -18,7 +18,7 @@
  * @param {{ getTop: () => (string|null), requestClose: (id: string) => any, win?: Window }} opts
  * @returns {{ sync: () => void }}
  */
-export function installBackClose({ getTop, requestClose, win = globalThis.window } = {}) {
+export function installBackClose(/** @type {{ getTop?: any, requestClose?: any, win?: any }} */ { getTop, requestClose, win = globalThis.window } = {}) {
   const Watcher = win && win.CloseWatcher;
   if (typeof Watcher !== 'function' || typeof getTop !== 'function' || typeof requestClose !== 'function') {
     return { sync() {} };

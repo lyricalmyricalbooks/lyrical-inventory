@@ -213,55 +213,7 @@ function renderProfitTierList() {
     const threshLbl = document.createElement('label');
     threshLbl.textContent = `Up to (${cur} gross)`;
     threshWrap.appendChild(threshLbl);
-    if (isLast) {
-      const pill = document.createElement('div');
-      pill.className = 'tier-open-end';
-      pill.textContent = 'No limit';
-      threshWrap.appendChild(pill);
-    } else {
-      const inp = document.createElement('input');
-      inp.type = 'number';
-      inp.inputMode = 'decimal';
-      inp.value = String(t.revenueUpTo || '');
-      inp.placeholder = 'e.g. production cost';
-      inp.style.width = '100%';
-      let last = inp.value;
-      const handle = () => { if (inp.value === last) return; last = inp.value; t.revenueUpTo = parseFloat(inp.value) || 0; psUpdateDerived(); };
-      inp.addEventListener('input', handle);
-      inp.addEventListener('change', handle);
-      threshWrap.appendChild(inp);
-    }
-    grid.appendChild(threshWrap);
-
-    grid.appendChild(makeField('Artist %', 'number', t.artistPct, '', v => { t.artistPct = parseFloat(v) || 0; }));
-    row.appendChild(grid);
-
-    // Split bar: artist vs publisher share for this tier
-    const split = document.createElement('div');
-    split.className = 'tier-split';
-    const bar = document.createElement('div');
-    bar.className = 'tier-split-bar';
-    const artistFill = document.createElement('i');
-    bar.appendChild(artistFill);
-    const cap = document.createElement('div');
-    cap.className = 'tier-split-key';
-    split.appendChild(bar);
-    split.appendChild(cap);
-    row.appendChild(split);
-
-    list.appendChild(row);
-
-    // Per-row refresher: recompute range text + split bar from current values
-    rowRefreshers.push(() => {
-      const pct = Math.max(0, Math.min(100, parseFloat(t.artistPct) || 0));
-      artistFill.style.width = pct + '%';
-      cap.innerHTML = `<span>Author ${pct}%</span><span>You ${Math.round((100 - pct) * 10) / 10}%</span>`;
-      const prevCap = i > 0 ? capOf(tiers[i - 1]) : 0;
-      const from = i === 0 ? fmt(0, cur) : (prevCap != null ? fmt(prevCap, cur) : '—');
-      const thisCap = capOf(t);
-      const to = thisCap != null ? fmt(thisCap, cur) : '∞';
-      range.textContent = `${from}  →  ${to}`;
-    });
+    addTierBar({ list, tiers, cur, rowRefreshers, capOf, t, i, isLast, row, range, grid, makeField, threshWrap });
   });
 
   // ── Legend
@@ -276,6 +228,59 @@ function renderProfitTierList() {
     psRenderSummary(book, cur, productionCost);
   };
   psUpdateDerived();
+}
+
+/** Where a band ends, and how the money is split in it. */
+function addTierBar({ list, tiers, cur, rowRefreshers, capOf, t, i, isLast, row, range, grid, makeField, threshWrap }) {
+  if (isLast) {
+    const pill = document.createElement('div');
+    pill.className = 'tier-open-end';
+    pill.textContent = 'No limit';
+    threshWrap.appendChild(pill);
+  } else {
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.inputMode = 'decimal';
+    inp.value = String(t.revenueUpTo || '');
+    inp.placeholder = 'e.g. production cost';
+    inp.style.width = '100%';
+    let last = inp.value;
+    const handle = () => { if (inp.value === last) return; last = inp.value; t.revenueUpTo = parseFloat(inp.value) || 0; psUpdateDerived(); };
+    inp.addEventListener('input', handle);
+    inp.addEventListener('change', handle);
+    threshWrap.appendChild(inp);
+  }
+  grid.appendChild(threshWrap);
+
+  grid.appendChild(makeField('Artist %', 'number', t.artistPct, '', v => { t.artistPct = parseFloat(v) || 0; }));
+  row.appendChild(grid);
+
+  // Split bar: artist vs publisher share for this tier
+  const split = document.createElement('div');
+  split.className = 'tier-split';
+  const bar = document.createElement('div');
+  bar.className = 'tier-split-bar';
+  const artistFill = document.createElement('i');
+  bar.appendChild(artistFill);
+  const cap = document.createElement('div');
+  cap.className = 'tier-split-key';
+  split.appendChild(bar);
+  split.appendChild(cap);
+  row.appendChild(split);
+
+  list.appendChild(row);
+
+  // Per-row refresher: recompute range text + split bar from current values
+  rowRefreshers.push(() => {
+    const pct = Math.max(0, Math.min(100, parseFloat(t.artistPct) || 0));
+    artistFill.style.width = pct + '%';
+    cap.innerHTML = `<span>Author ${pct}%</span><span>You ${Math.round((100 - pct) * 10) / 10}%</span>`;
+    const prevCap = i > 0 ? capOf(tiers[i - 1]) : 0;
+    const from = i === 0 ? fmt(0, cur) : (prevCap != null ? fmt(prevCap, cur) : '—');
+    const thisCap = capOf(t);
+    const to = thisCap != null ? fmt(thisCap, cur) : '∞';
+    range.textContent = `${from}  →  ${to}`;
+  });
 }
 
 // Re-assigned inside renderProfitTierList so input handlers can refresh derived

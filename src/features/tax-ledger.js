@@ -570,63 +570,7 @@ function _tcBuildLedger(selectedYear) {
 
     // Add sales to ledger
     // ⚡ Bolt Optimization: Use imperative loop to avoid array allocation from .filter()
-    if (s.hist && s.hist.length > 0) {
-      for (const h of s.hist) {
-        if (h.artistPending && !h.voided) continue;
-
-        const hYear = h.date ? h.date.substring(0, 4) : '';
-        if (selectedYear !== 'all' && hYear !== selectedYear) continue;
-
-        const fx = saleCadAmounts(h, cur, _fxRateCache);
-        const amt = fx.merchandise;
-        const baseAmt = fx.merchandiseCad;
-        totalGrossSales = roundCents(totalGrossSales + baseAmt);
-
-        allLedger.push({
-          date: h.date,
-          type: 'Sale',
-          desc: `${b.title} (Qty: ${h.qty || 1})`,
-          cat: 'Income',
-          ref: h.num,
-          invoiceNum: h.consignmentLink ? (h.invoiceNum || '') : '',
-          origCurrency: cur,
-          origAmount: amt,
-          baseAmount: baseAmt,
-          qty: h.qty || 1,
-          voided: !!h.voided,
-          hasRateError: fx.missing,
-          rateEstimated: fx.estimated && !fx.missing && !h.voided,
-          isIncome: true,
-          sourceType: 'sale',
-          sourceId: bid,
-          itemId: h.id || h.num
-        });
-
-        // Customer shipping is recorded in CAD whatever the book's currency.
-        const shippingIncome = h.voided ? 0 : (Number(h.shippingPaid) || 0);
-        if (shippingIncome > 0) {
-          const shippingBase = fx.shippingCad;
-          totalGrossSales = roundCents(totalGrossSales + shippingBase);
-          allLedger.push({
-            date: h.date,
-            type: 'Shipping income',
-            desc: `Customer shipping paid (${b.title})`,
-            cat: 'Income',
-            ref: h.num,
-            origCurrency: 'CAD',
-            origAmount: shippingIncome,
-            baseAmount: shippingBase,
-            qty: 0,
-            voided: false,
-            hasRateError: false,
-            isIncome: true,
-            sourceType: 'shippingIncome',
-            sourceId: bid,
-            itemId: `${h.id || h.num}-shipping-income`,
-          });
-        }
-      }
-    }
+    totalGrossSales = addSales({ selectedYear, totalGrossSales, allLedger, bid, s, b, cur });
 
     // Add book specific expenses
     (s.expenses || []).forEach(e => {
@@ -681,58 +625,7 @@ function _tcBuildLedger(selectedYear) {
     // marking it), so no artist payout ever reached the ledger, the CSV or the
     // "Artist Payouts" KPI, and the row edit/delete paths were unreachable.
     // ⚡ Bolt Optimization: Use imperative loop to avoid array allocation from .filter()
-    if (s.artistPayouts && s.artistPayouts.length > 0) {
-      for (const p of s.artistPayouts) {
-        if (p.voided) continue;
-
-        const tDate = p.date || '';
-        const tYear = tDate ? tDate.substring(0, 4) : '';
-        if (selectedYear !== 'all' && tYear !== selectedYear) continue;
-
-        // `amount` is always in the book's own currency; a payout paid in
-        // another currency keeps that cash in `payment` for the audit trail.
-        // "Artist keeps all": the publisher's forgiven cut went to the artist
-        // too. It isn't royalties paid (amount), but it is money the sale's
-        // income never brought in, so it is an outflow here like the share.
-        const forgiven = Number(p.forgivenCut) || 0;
-        const pAmount = roundCents((Number(p.amount) || 0) + forgiven);
-        const pFx = datedCadRate(cur, tDate, _fxRateCache);
-        const pBase = roundCents(pAmount * pFx.rate);
-        allLedger.push({
-          date: tDate,
-          type: 'Expense',
-          // The ledger counts cash only; say when part of the royalty was
-          // settled by netting a debt, so a small or zero row isn't a mystery.
-          desc: p.settlement
-            ? `Author settlement (${b.title}) — earnings settled, including money retained from sales`
-            : forgiven > 0.005
-            ? `Artist Payout (${b.title}) — includes your ${fmt(forgiven, cur)} cut, forgiven`
-            : payoutNetted(p) > 0.005
-            ? `Artist Payout (${b.title}) — plus ${fmt(payoutNetted(p), cur)} netted against money owed`
-            : `Artist Payout (${b.title})`,
-          cat: 'Artist Royalties',
-          ref: p.method || p.sourceNum || '',
-          origCurrency: cur,
-          origAmount: pAmount,
-          baseAmount: pBase,
-          hasRateError: pFx.missing,
-          rateEstimated: pFx.estimated && !pFx.missing,
-          isIncome: false,
-          // An artist payout is backed by the payment record, not a till slip.
-          receiptExempt: true,
-          sourceType: 'artistPayout',
-          sourceId: bid,
-          itemId: p.id
-        });
-        const debtCollected = payoutDebtCollected(p);
-        if (debtCollected > 0) allLedger.push({
-          date: tDate, type: 'Transfer', desc: `Author debt settled (${b.title}) — included in the combined payment; not another sale`,
-          cat: 'Debt repayment', ref: p.method || '', origCurrency: cur,
-          origAmount: debtCollected, baseAmount: roundCents(debtCollected * pFx.rate),
-          hasRateError: pFx.missing, isIncome: true, sourceType: 'artistDebtRecovery', sourceId: bid, itemId: p.id,
-        });
-      }
-    }
+    addAuthorPayments({ selectedYear, allLedger, bid, s, b, cur });
   });
 
   (TAX_CENTER.businessExpenses || []).forEach(e => {
@@ -774,6 +667,130 @@ function _tcBuildLedger(selectedYear) {
     });
   });
 
+  addBusinessIncome(selectedYear, allLedger);
+  return { totalGrossSales, totalOperatingExpenses, allLedger };
+}
+
+/** A book's sales, and the postage customers paid. */
+function addSales({ selectedYear, totalGrossSales, allLedger, bid, s, b, cur }) {
+  if (s.hist && s.hist.length > 0) {
+    for (const h of s.hist) {
+      if (h.artistPending && !h.voided) continue;
+
+      const hYear = h.date ? h.date.substring(0, 4) : '';
+      if (selectedYear !== 'all' && hYear !== selectedYear) continue;
+
+      const fx = saleCadAmounts(h, cur, _fxRateCache);
+      const amt = fx.merchandise;
+      const baseAmt = fx.merchandiseCad;
+      totalGrossSales = roundCents(totalGrossSales + baseAmt);
+
+      allLedger.push({
+        date: h.date,
+        type: 'Sale',
+        desc: `${b.title} (Qty: ${h.qty || 1})`,
+        cat: 'Income',
+        ref: h.num,
+        invoiceNum: h.consignmentLink ? (h.invoiceNum || '') : '',
+        origCurrency: cur,
+        origAmount: amt,
+        baseAmount: baseAmt,
+        qty: h.qty || 1,
+        voided: !!h.voided,
+        hasRateError: fx.missing,
+        rateEstimated: fx.estimated && !fx.missing && !h.voided,
+        isIncome: true,
+        sourceType: 'sale',
+        sourceId: bid,
+        itemId: h.id || h.num
+      });
+
+      // Customer shipping is recorded in CAD whatever the book's currency.
+      const shippingIncome = h.voided ? 0 : (Number(h.shippingPaid) || 0);
+      if (shippingIncome > 0) {
+        const shippingBase = fx.shippingCad;
+        totalGrossSales = roundCents(totalGrossSales + shippingBase);
+        allLedger.push({
+          date: h.date,
+          type: 'Shipping income',
+          desc: `Customer shipping paid (${b.title})`,
+          cat: 'Income',
+          ref: h.num,
+          origCurrency: 'CAD',
+          origAmount: shippingIncome,
+          baseAmount: shippingBase,
+          qty: 0,
+          voided: false,
+          hasRateError: false,
+          isIncome: true,
+          sourceType: 'shippingIncome',
+          sourceId: bid,
+          itemId: `${h.id || h.num}-shipping-income`,
+        });
+      }
+    }
+  }
+  return totalGrossSales;
+}
+
+/** What the author was paid. */
+function addAuthorPayments({ selectedYear, allLedger, bid, s, b, cur }) {
+  if (s.artistPayouts && s.artistPayouts.length > 0) {
+    for (const p of s.artistPayouts) {
+      if (p.voided) continue;
+
+      const tDate = p.date || '';
+      const tYear = tDate ? tDate.substring(0, 4) : '';
+      if (selectedYear !== 'all' && tYear !== selectedYear) continue;
+
+      // `amount` is always in the book's own currency; a payout paid in
+      // another currency keeps that cash in `payment` for the audit trail.
+      // "Artist keeps all": the publisher's forgiven cut went to the artist
+      // too. It isn't royalties paid (amount), but it is money the sale's
+      // income never brought in, so it is an outflow here like the share.
+      const forgiven = Number(p.forgivenCut) || 0;
+      const pAmount = roundCents((Number(p.amount) || 0) + forgiven);
+      const pFx = datedCadRate(cur, tDate, _fxRateCache);
+      const pBase = roundCents(pAmount * pFx.rate);
+      allLedger.push({
+        date: tDate,
+        type: 'Expense',
+        // The ledger counts cash only; say when part of the royalty was
+        // settled by netting a debt, so a small or zero row isn't a mystery.
+        desc: p.settlement
+          ? `Author settlement (${b.title}) — earnings settled, including money retained from sales`
+          : forgiven > 0.005
+          ? `Artist Payout (${b.title}) — includes your ${fmt(forgiven, cur)} cut, forgiven`
+          : payoutNetted(p) > 0.005
+          ? `Artist Payout (${b.title}) — plus ${fmt(payoutNetted(p), cur)} netted against money owed`
+          : `Artist Payout (${b.title})`,
+        cat: 'Artist Royalties',
+        ref: p.method || p.sourceNum || '',
+        origCurrency: cur,
+        origAmount: pAmount,
+        baseAmount: pBase,
+        hasRateError: pFx.missing,
+        rateEstimated: pFx.estimated && !pFx.missing,
+        isIncome: false,
+        // An artist payout is backed by the payment record, not a till slip.
+        receiptExempt: true,
+        sourceType: 'artistPayout',
+        sourceId: bid,
+        itemId: p.id
+      });
+      const debtCollected = payoutDebtCollected(p);
+      if (debtCollected > 0) allLedger.push({
+        date: tDate, type: 'Transfer', desc: `Author debt settled (${b.title}) — included in the combined payment; not another sale`,
+        cat: 'Debt repayment', ref: p.method || '', origCurrency: cur,
+        origAmount: debtCollected, baseAmount: roundCents(debtCollected * pFx.rate),
+        hasRateError: pFx.missing, isIncome: true, sourceType: 'artistDebtRecovery', sourceId: bid, itemId: p.id,
+      });
+    }
+  }
+}
+
+/** Income that belongs to no single book. */
+function addBusinessIncome(selectedYear, allLedger) {
   if (Array.isArray(TAX_CENTER.businessIncome) && TAX_CENTER.businessIncome.length) {
     TAX_CENTER.businessIncome.forEach(inc => {
       if (!inc || inc.voided) return;
@@ -805,7 +822,6 @@ function _tcBuildLedger(selectedYear) {
     });
     allLedger.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
-  return { totalGrossSales, totalOperatingExpenses, allLedger };
 }
 
 function downloadTaxLedgerCSV() {

@@ -115,7 +115,7 @@ function renderDashBento({ id, book, state }) {
   const pct = book.maxPrint ? state.stock / book.maxPrint * 100 : 0;
   put('#tab-dashboard .kpi.is-lead', 'bn-ring-slot', ringHtml(pct, `${Math.round(pct)}% of the print run is still on hand`));
   const months = lastTwelveMonths();
-  const units = unitsByStep([{ hist: state.hist }], months.map(m => m.key), monthOf);
+  const units = unitsByStep([{ id: book.id, hist: state.hist }], months.map(m => m.key), monthOf);
   put('#d-revenue-kpi', 'bn-bars-slot', `${barsHtml(units, months.map(m => m.name), 'Copies sold each month for the last twelve months')}<span class="bn-axis" aria-hidden="true"><span>${months[0].name}</span><span>Copies sold each month</span><span>${months[11].name}</span></span>`);
   const cover = $('bc-cover-dash');
   if (cover) draw(cover, coverHtml(book, Math.max(0, Object.keys(BOOKS).indexOf(id))));
@@ -185,6 +185,7 @@ function storeBarHtml(st) {
 }
 
 // What a cost was for, as a small coloured icon. Words an owner types count too.
+/** @type {Array<[RegExp, string, string]>} */
 const COST_ICONS = [
   [/print|production|paper|bind/i, 'printer', 'mint'], [/event|exhibit|fair|travel|meal/i, 'pin', 'apricot'],
   [/market|advert|promo/i, 'send', 'sky'], [/ship|post|freight|courier/i, 'truck', 'lilac'],

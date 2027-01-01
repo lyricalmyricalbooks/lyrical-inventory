@@ -4,7 +4,7 @@
 // Connecting Sheets writes the same URL under three keys (lm-sheets-url,
 // lm-notify-url, lm-last-sheets-url), and a settings restore or a
 // disconnect/reconnect can leave only some of them set — so read all of them,
-// then the in-memory globals main.js keeps, before giving up.
+// then the in-memory globals the app keeps, before giving up.
 import { storageGet, storageRead } from '../data/device.js';
 export function getSavedSheetsUrl() {
   const url = storageRead('lm-sheets-url') || storageRead('lm-notify-url') || storageGet('lm-last-sheets-url');

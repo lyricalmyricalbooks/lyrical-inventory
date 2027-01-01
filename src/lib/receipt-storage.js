@@ -10,7 +10,7 @@
 // writes a receipt straight to the folder whenever it can reach one, and falls
 // back to the cloud when it can't — no folder picked yet, permission lapsed
 // after a browser restart, or a device that simply isn't the publisher's
-// machine. Nothing is dropped either way: reclaimCloudReceipts() in main.js
+// machine. Nothing is dropped either way: reclaimCloudReceipts() in features/receipt-reclaim.js
 // walks the cloud-held ones back down to the folder once it is reachable, and
 // deletes each cloud copy only after its local write has succeeded.
 //

@@ -192,8 +192,8 @@ function checkSettingSize(key, data) {
 
 export const saveSettings = async (key, data) => {
   checkSettingSize(key, data);
-  // A Tax Centre still showing the device's copy from startup (main.js marks
-  // it _preview) is not saved: it may be missing what another device added.
+  // A Tax Centre still showing the device's copy from startup (marked
+  // _preview) is not saved: it may be missing what another device added.
   if (key === 'taxCenter' && data && data._preview) {
     showToast('Kept on this device. It uploads as soon as the latest Tax Centre has loaded.', 'ok', 4000);
     return false;
@@ -230,7 +230,7 @@ export const saveSettings = async (key, data) => {
 };
 
 // `opts.global` reads from the store a startup read guessed before the mode
-// flags arrived (see initStartup in main.js); left out, the loaded flags decide.
+// flags arrived (see initStartup in app/sign-in.js); left out, the loaded flags decide.
 const useGlobalStore = (opts) => (opts && typeof opts.global === 'boolean' ? opts.global : appIsMoved());
 
 export const loadSettings = async (key, opts) => {
@@ -327,8 +327,8 @@ export const loadCatalog = async (opts) => {
 };
 
 // What this device's Firestore cache holds for the catalogue and for one book,
-// read without the network, or null. Only for the startup preview in main.js
-// (showStartupPreview), which paints it while the server copy loads and never
+// read without the network, or null. Only for the startup preview
+// (app/startup-preview.js), which paints it while the server copy loads and never
 // saves it.
 export const peekCachedCatalog = async () => {
   try {

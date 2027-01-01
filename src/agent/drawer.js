@@ -1,3 +1,4 @@
+// The assistant's side panel, and what it can tell about the record open behind it.
 import { escapeHtml } from '../lib/html.js';
 import { sanitizeImportedMessage } from './reconcile.js';
 import { MIC } from './views/home-view.js';
@@ -215,7 +216,7 @@ export function starterChipsForContext(ctx = {}) {
   ];
 }
 
-export function renderDrawerHtml({
+export function renderDrawerHtml(/** @type {{ ctx?: Record<string, any>, chips?: any[], recentStepLedgerHtml?: string, areas?: Record<string, any>, needsHtml?: string, btn?: any, esc?: any }} */ {
   ctx = {},
   chips = [],
   recentStepLedgerHtml = '',

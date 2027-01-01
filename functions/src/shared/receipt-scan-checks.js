@@ -88,7 +88,7 @@ const CENT_SLACK = 2;
  *   - mismatch   — the breakdown comes to something else entirely.
  *   - unchecked  — there is no breakdown to check against.
  */
-export function checkReceiptMath(reading = {}) {
+export function checkReceiptMath(/** @type {Record<string, any>} */ reading = {}) {
   const cents = (v) => Math.round(parseScannedAmount(v) * 100);
   const total = cents(reading.amount);
   const subtotal = cents(reading.subtotal);
@@ -192,7 +192,7 @@ const vendorKey = memoText(name => name
  * reader filled it in ("Staples — printer paper"), and very often when it was
  * typed by hand too.
  *
- * @param {Array<{vendor?: string, desc?: string, cat?: string, _cat?: string}>} expenses
+ * @param {Array<{vendor?: string, desc?: string, cat?: string, _cat?: string, voided?: boolean}>} expenses
  */
 export function vendorHabitIndex(expenses) {
   const out = [];

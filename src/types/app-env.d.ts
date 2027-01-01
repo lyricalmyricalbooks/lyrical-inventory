@@ -42,6 +42,14 @@ declare global {
     canadaPostCode?: any; additionalMessages?: any; outcomeUnknown?: any; alreadyBought?: any; purchaseFailed?: any; pending?: any;
   }
 
+  /**
+   * Amounts are stored as numbers or as text (see NumberLike), and both of
+   * these read either one. Dates are checked with isNaN.
+   */
+  function parseFloat(value: string | number): number;
+  function parseInt(value: string | number, radix?: number): number;
+  function isNaN(value: number | Date): boolean;
+
   /** Vite's own additions. */
   interface ImportMeta { env: any }
 }

@@ -577,10 +577,11 @@ export const DOCUMENT_BUILDERS = new Set([
   'updateCampaignPreview',        // in-app mock of an outgoing email
   'openOcEmailPreviewModal',      // open-call email preview
   'sendOcBulkEmails',             // open-call email body + send log
-  'exportTripPDF',                // printed trip report
+  'sendEach',                     // the same send log, one person at a time
+  'tripPage',                     // printed trip report
   'printInventoryValuationReport',// printed valuation report
   'tallySheetHtml',               // printed fair tally sheet
-  'payCodesHtml',                 // printed payment QR sheet
+  'payCodesPage',                 // printed payment QR sheet
   'packingListHtml',              // printed fair packing list
   'openPrintWindow',              // the fair sheets' print window, its own document
   'renderOpenCall',               // fixed-dark diagnostics console

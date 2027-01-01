@@ -223,50 +223,7 @@ async function _submitExpenseNow() {
     ? _expReceiptPicks.slice()
     : (fileInput && fileInput.files ? Array.from(fileInput.files) : []);
   const receiptRefs = [];
-  let anyCloud = false;
-  let lost = 0;
-  if (picks.length) {
-    const submitBtn = $('submit-exp-btn');
-    const oldText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    for (let i = 0; i < picks.length; i++) {
-      if (!stillCurrent()) {
-        submitBtn.textContent = oldText;
-        submitBtn.disabled = false;
-        return;
-      }
-      const file = picks[i];
-      const of = picks.length > 1 ? ` ${i + 1} of ${picks.length}` : '';
-      if (window.IS_PUBLISHER) {
-        // Folder first, cloud as the safety net — same deal as the Tax Centre.
-        // A publisher on a machine with no folder connected used to lose the
-        // receipt here without a word.
-        submitBtn.textContent = `Saving receipt${of}…`;
-        const saved = await saveReceiptBestEffort(file, book.title, {
-          date, desc: finalDesc, cat, amount: rawAmount, currency: cur, book: book.title, index: i,
-        });
-        if (saved.ref) receiptRefs.push(saved.ref); else lost++;
-        if (saved.storage === 'cloud') anyCloud = true;
-      } else {
-        submitBtn.textContent = `Uploading receipt${of}…`;
-        try {
-          const url = await uploadReceiptToCloud(file, bookId);
-          if (url) { receiptRefs.push(url); anyCloud = true; } else lost++;
-        } catch (e) {
-          console.error(e);
-          lost++;
-        }
-      }
-    }
-    submitBtn.textContent = oldText; submitBtn.disabled = false;
-    if (lost) {
-      showToast(lost === picks.length
-        ? `⚠ ${picks.length > 1 ? 'The receipts' : 'The receipt'} could not be saved — logging the expense without ${picks.length > 1 ? 'them' : 'it'}`
-        : `⚠ ${lost} of ${picks.length} receipts could not be saved — logging the expense with the rest`, 'err', 5000);
-    } else if (anyCloud && window.IS_PUBLISHER) {
-      showToast('Receipt saved to the cloud — it moves to your folder when it\'s available', 'warn', 5000);
-    }
-  }
+  if (await saveReceipts({ bookId, cat, date, book, rawAmount, cur, stillCurrent, finalDesc, picks, receiptRefs })) return;
 
   // Store original payment info for ledger display
   const origAmount = rawAmount;
@@ -323,6 +280,55 @@ async function _submitExpenseNow() {
   resetCategoryAutofill('exp-cat', 'exp-cat-hint');
   expFileClear();
   $('exp-desc').focus();
+}
+
+/** Keeps each receipt. True when the book or account changed meanwhile. */
+async function saveReceipts({ bookId, cat, date, book, rawAmount, cur, stillCurrent, finalDesc, picks, receiptRefs }) {
+  let anyCloud = false;
+  let lost = 0;
+  if (picks.length) {
+    const submitBtn = $('submit-exp-btn');
+    const oldText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    for (let i = 0; i < picks.length; i++) {
+      if (!stillCurrent()) {
+        submitBtn.textContent = oldText;
+        submitBtn.disabled = false;
+        return true;
+      }
+      const file = picks[i];
+      const of = picks.length > 1 ? ` ${i + 1} of ${picks.length}` : '';
+      if (window.IS_PUBLISHER) {
+        // Folder first, cloud as the safety net — same deal as the Tax Centre.
+        // A publisher on a machine with no folder connected used to lose the
+        // receipt here without a word.
+        submitBtn.textContent = `Saving receipt${of}…`;
+        const saved = await saveReceiptBestEffort(file, book.title, {
+          date, desc: finalDesc, cat, amount: rawAmount, currency: cur, book: book.title, index: i,
+        });
+        if (saved.ref) receiptRefs.push(saved.ref); else lost++;
+        if (saved.storage === 'cloud') anyCloud = true;
+      } else {
+        submitBtn.textContent = `Uploading receipt${of}…`;
+        try {
+          const url = await uploadReceiptToCloud(file, bookId);
+          if (url) { receiptRefs.push(url); anyCloud = true; } else lost++;
+        } catch (e) {
+          console.error(e);
+          lost++;
+        }
+      }
+    }
+    submitBtn.textContent = oldText; submitBtn.disabled = false;
+    if (lost) {
+      showToast(lost === picks.length
+        ? `⚠ ${picks.length > 1 ? 'The receipts' : 'The receipt'} could not be saved — logging the expense without ${picks.length > 1 ? 'them' : 'it'}`
+        : `⚠ ${lost} of ${picks.length} receipts could not be saved — logging the expense with the rest`, 'err', 5000);
+    } else if (anyCloud && window.IS_PUBLISHER) {
+      showToast('Receipt saved to the cloud — it moves to your folder when it\'s available', 'warn', 5000);
+    }
+  }
+  return false;
 }
 
 // Save picked files as receipts for an expense already logged. Folder first

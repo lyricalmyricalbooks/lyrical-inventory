@@ -3,16 +3,6 @@
 // blocks, the author's profit tiers, and the author money card that sits on
 // it — what is owed from sales, settle up, payout requests, the payout
 // history and the payout form.
-//
-// Lifted out of src/main.js as one unit, verbatim apart from the inline
-// handlers, which became plain function declarations that main.js puts on
-// window. Nothing here runs at module-evaluation time (the top level is
-// constants, empty state and function declarations), which is what makes the
-// main.js <-> feature import cycle safe.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { coverHtml, renderDashBento } from './bento.js';
 import { settlementPayState } from './author-money.js';
@@ -281,7 +271,7 @@ function updateDash() {
     ? chMix.rows.map(r => channelMixRowHtml(r, cur)).join('')
     : `<tr class="sys-empty-row"><td colspan="5">${channelMixEmptyHtml()}</td></tr>`);
   if (chFoot) draw(chFoot, chMix.rows.length ? channelMixFootHtml(chMix.totals, cur) : '');
-  draw($('dash-con-body'), s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? (st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>') : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>');
+  draw($('dash-con-body'), s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? (Number(st.amountOwed) > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>') : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>');
   // Show danger zone only for publisher — explicitly hide for authors so it
   // doesn't linger when switching from publisher into an author view.
   if (!isAuthor()) {

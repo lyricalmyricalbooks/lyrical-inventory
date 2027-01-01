@@ -377,7 +377,7 @@ function computePenaltyScore(builder) {
       }
     }
     finderPenaltyAddHistory(runX, runHistory, size);
-    if (runColor === 0) result += finderPenaltyCountPatterns(runHistory, size) * 40;
+    if (runColor === 0) result += finderPenaltyCountPatterns(runHistory) * 40;
   }
 
   // N1 + N3 vertical
@@ -399,7 +399,7 @@ function computePenaltyScore(builder) {
       }
     }
     finderPenaltyAddHistory(runY, runHistory, size);
-    if (runColor === 0) result += finderPenaltyCountPatterns(runHistory, size) * 40;
+    if (runColor === 0) result += finderPenaltyCountPatterns(runHistory) * 40;
   }
 
   // N2: 2x2 same-color blocks
@@ -484,7 +484,7 @@ export function encodeQrMatrix(text, ecLevel = 'M') {
  * Renders a QR code into a container as a crisp <canvas> (suitable for both
  * on-screen display and `canvas.toDataURL('image/png')` downloads).
  * @param {Element} container
- * @param {{ text?: string, width?: number, height?: number, colorDark?: string, colorLight?: string, correctLevel?: string, quietZone?: number }} [options]
+ * @param {{ text?: string, width?: number, height?: number, colorDark?: string, colorLight?: string, correctLevel?: 'L' | 'M' | 'Q' | 'H', quietZone?: number }} [options]
  */
 export function renderQrCode(container, {
   text,
@@ -531,6 +531,8 @@ export function renderQrCode(container, {
 
 /**
  * Returns a self-contained crisp inline <svg> string for printable sheets.
+ * @param {string} text
+ * @param {{ size?: number, colorDark?: string, colorLight?: string, correctLevel?: 'L' | 'M' | 'Q' | 'H', quietZone?: number }} [options]
  */
 export function qrToSvg(text, {
   size = 168,

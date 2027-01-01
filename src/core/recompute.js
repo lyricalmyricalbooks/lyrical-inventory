@@ -47,8 +47,10 @@ const STORE_COUNTER = { Shipment: 'sent', Sale: 'sold', Return: 'returned' };
 function reconcileStores(s) {
   if (!Array.isArray(s?.stores) || !Array.isArray(s.ledger)) return;
   const tally = new Map();
+  const voidedOnly = new Set();
   for (const e of s.ledger) {
-    if (e.voided || e.storeId == null) continue;
+    if (e.storeId == null) continue;
+    if (e.voided) { voidedOnly.add(e.storeId); continue; }
     let t = tally.get(e.storeId);
     if (!t) { t = { sent: 0, sold: 0, returned: 0 }; tally.set(e.storeId, t); }
     if (Object.hasOwn(STORE_COUNTER, e.type)) t[STORE_COUNTER[e.type]] += e.qty || 0;
@@ -58,6 +60,8 @@ function reconcileStores(s) {
     // Skip stores with no ledger history (e.g. legacy data) so we never wipe
     // counters we can't rebuild from events.
     if (t) Object.assign(st, t, { outstanding: Math.max(0, t.sent - t.sold - t.returned) });
+    // Every row voided: the order they were voided in can leave copies at the shop that never went there.
+    else if (voidedOnly.has(st.id)) st.outstanding = Math.max(0, (st.sent || 0) - (st.sold || 0) - (st.returned || 0));
   }
 }
 

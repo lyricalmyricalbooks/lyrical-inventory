@@ -646,6 +646,64 @@ function automationSignals(ctx, out) {
 
   // Orders from the shop's own website (Website orders tab) come in by
   // themselves; the ones the app couldn't match for certain wait for a person.
+  websiteSignals(out, a);
+
+  const labelled = new Set(a.labelledOrderNums || []);
+  const waiting = unshippedOrders(rows, { now: Date.parse(`${ctx.today}T12:00:00`) || Date.now(), labelled });
+  if (waiting.length) {
+    const oldest = waiting[0];
+    out.push({
+      id: 'orders-unshipped', group: 'orders', status: oldest.days >= 5 ? 'blocked' : 'warn', icon: '📦',
+      label: `${waiting.length} paid ${plural(waiting.length, 'order hasn’t', 'orders haven’t')} been sent`,
+      detail: `Oldest: ${oldest.customer}${oldest.num ? ` (${oldest.num})` : ''}, waiting ${oldest.days} days. If one went out by hand, mark it as sent below.`,
+      fix: { label: 'Open Shipping', ...openTab('shipping') },
+      // Each order can be ticked off right here, without opening it.
+      items: waiting.slice(0, 3).filter(o => o.num).map(o => ({
+        label: `${o.customer} · ${o.num} · ${o.days} days`,
+        quick: { label: 'Mark as sent', kind: 'action', tab: 'mark-shipped', bookId: o.bookId, num: o.num },
+      })),
+    });
+  }
+
+  const parcels = { pickup: [], returning: [], stuck: [] };
+  rows.forEach(({ entry }) => {
+    if (!entry || entry.voided || entry.deliveredDate || !parcels[entry.deliveryState]) return;
+    parcels[entry.deliveryState].push(entry);
+  });
+  const parcelText = {
+    pickup: ['is waiting at a post office', 'are waiting at a post office', 'The customer may not know — a quick email usually sorts it.'],
+    returning: ['is on its way back to you', 'are on their way back to you', 'Decide whether to resend or refund when it arrives.'],
+    stuck: ['hasn’t moved in over a week', 'haven’t moved in over a week', 'Worth checking with the carrier before the customer asks.'],
+  };
+  Object.entries(parcels).forEach(([state, list]) => {
+    if (!list.length) return;
+    const [one, many, hint] = parcelText[state];
+    const who = list.slice(0, 2).map(e => e.shipName || e.num).filter(Boolean).join(', ');
+    out.push({
+      id: `parcels-${state}`, group: 'orders', status: state === 'stuck' ? 'warn' : 'blocked', icon: '📮',
+      label: `${list.length} ${plural(list.length, 'parcel', 'parcels')} ${plural(list.length, one, many)}`,
+      detail: `${who ? `${who}. ` : ''}${hint}`,
+      fix: { label: 'Open Shipping', ...openTab('shipping') },
+    });
+  });
+
+  const cards = Number(a.cardPaymentsToMatch) || 0;
+  if (cards) {
+    out.push({
+      id: 'orders-card-match', group: 'orders', status: 'warn', icon: '💳',
+      label: `${cards} card ${plural(cards, 'payment needs', 'payments need')} a book picked`,
+      detail: 'A card payment came in that the app couldn’t match to a book on its own. Until it’s matched, the sale isn’t in your stock or earnings.',
+      fix: { label: 'Match them', ...openPayments() },
+    });
+  }
+
+  bankSignals(out, a);
+
+  paperworkSignals(ctx, out, a);
+}
+
+/** What the website link needs. */
+function websiteSignals(out, a) {
   const site = a.websiteLink || {};
   const siteReview = Number(site.needYou) || 0;
   if (siteReview) {
@@ -722,56 +780,10 @@ function automationSignals(ctx, out) {
       fix: { label: 'Open Website orders', ...openTab('website') },
     });
   }
+}
 
-  const labelled = new Set(a.labelledOrderNums || []);
-  const waiting = unshippedOrders(rows, { now: Date.parse(`${ctx.today}T12:00:00`) || Date.now(), labelled });
-  if (waiting.length) {
-    const oldest = waiting[0];
-    out.push({
-      id: 'orders-unshipped', group: 'orders', status: oldest.days >= 5 ? 'blocked' : 'warn', icon: '📦',
-      label: `${waiting.length} paid ${plural(waiting.length, 'order hasn’t', 'orders haven’t')} been sent`,
-      detail: `Oldest: ${oldest.customer}${oldest.num ? ` (${oldest.num})` : ''}, waiting ${oldest.days} days. If one went out by hand, mark it as sent below.`,
-      fix: { label: 'Open Shipping', ...openTab('shipping') },
-      // Each order can be ticked off right here, without opening it.
-      items: waiting.slice(0, 3).filter(o => o.num).map(o => ({
-        label: `${o.customer} · ${o.num} · ${o.days} days`,
-        quick: { label: 'Mark as sent', kind: 'action', tab: 'mark-shipped', bookId: o.bookId, num: o.num },
-      })),
-    });
-  }
-
-  const parcels = { pickup: [], returning: [], stuck: [] };
-  rows.forEach(({ entry }) => {
-    if (!entry || entry.voided || entry.deliveredDate || !parcels[entry.deliveryState]) return;
-    parcels[entry.deliveryState].push(entry);
-  });
-  const parcelText = {
-    pickup: ['is waiting at a post office', 'are waiting at a post office', 'The customer may not know — a quick email usually sorts it.'],
-    returning: ['is on its way back to you', 'are on their way back to you', 'Decide whether to resend or refund when it arrives.'],
-    stuck: ['hasn’t moved in over a week', 'haven’t moved in over a week', 'Worth checking with the carrier before the customer asks.'],
-  };
-  Object.entries(parcels).forEach(([state, list]) => {
-    if (!list.length) return;
-    const [one, many, hint] = parcelText[state];
-    const who = list.slice(0, 2).map(e => e.shipName || e.num).filter(Boolean).join(', ');
-    out.push({
-      id: `parcels-${state}`, group: 'orders', status: state === 'stuck' ? 'warn' : 'blocked', icon: '📮',
-      label: `${list.length} ${plural(list.length, 'parcel', 'parcels')} ${plural(list.length, one, many)}`,
-      detail: `${who ? `${who}. ` : ''}${hint}`,
-      fix: { label: 'Open Shipping', ...openTab('shipping') },
-    });
-  });
-
-  const cards = Number(a.cardPaymentsToMatch) || 0;
-  if (cards) {
-    out.push({
-      id: 'orders-card-match', group: 'orders', status: 'warn', icon: '💳',
-      label: `${cards} card ${plural(cards, 'payment needs', 'payments need')} a book picked`,
-      detail: 'A card payment came in that the app couldn’t match to a book on its own. Until it’s matched, the sale isn’t in your stock or earnings.',
-      fix: { label: 'Match them', ...openPayments() },
-    });
-  }
-
+/** Payouts, the bank, the month end and tax dates. */
+function bankSignals(out, a) {
   // Shops running out, with the next box worked out: one line for all of them.
   const boxes = Array.isArray(a.shopBoxes) ? a.shopBoxes : [];
   if (boxes.length) {
@@ -834,7 +846,10 @@ function automationSignals(ctx, out) {
       quick: d.own ? null : { ...openAction('tax-done', 'Mark as done'), num: d.id },
     });
   }
+}
 
+/** Yearly fees, receipts, held-back changes and labels. */
+function paperworkSignals(ctx, out, a) {
   // Past years whose Stripe card fees aren't in the ledger (or are out of date).
   const feeYears = Array.isArray(a.stripeFeeYearsToFile) ? a.stripeFeeYearsToFile.map(String) : [];
   if (feeYears.length) {
@@ -918,9 +933,9 @@ function automationSignals(ctx, out) {
 /**
  * Everything that wants the publisher's attention right now.
  *
- * @param {Object} input
- * @param {Array}  input.books        books to scan — the caller filters out test books
- * @param {Object} input.states       bookId → state
+ * @param {Object} [input]
+ * @param {Array}  [input.books]        books to scan — the caller filters out test books
+ * @param {Object} [input.states]       bookId → state
  * @param {Object} [input.sheets]     `{connected, deployedVersion, expectedVersion}`
  * @param {Object} [input.sync]       `{online, pending, failed}`
  * @param {Array}  [input.integrations] `[{id, label, failing, detail}]`
@@ -928,6 +943,8 @@ function automationSignals(ctx, out) {
  * @param {Object} [input.taxCenter]   the tax centre's own state — business expenses, recurring costs, settings
  * @param {Object} [input.tripsSummary] declared trips/events, keyed by name — same shape the Missing Costs scan already uses
  * @param {string} [input.today]      'YYYY-MM-DD', for invoice due dates
+ * @param {Object} [input.openCall]   the open call's own counts
+ * @param {Object} [input.automation] what the automatic checks could not finish
  * @returns {{signals: Array, total: number, urgent: number, byGroup: Object}}
  *          `signals` is sorted most urgent first. A shop with nothing to do
  *          gets an empty array — that is what makes the panels self-clearing.

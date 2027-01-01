@@ -59,7 +59,7 @@ export function previewShopInvoice(bookId, storeId) {
 }
 
 /** Save the invoice that was previewed. Nothing is emailed. */
-export function createShopInvoice(preview, { dueDate, email } = {}) {
+export function createShopInvoice(preview, /** @type {{ dueDate?: any, email?: string }} */ { dueDate, email } = {}) {
   const { s, book } = bookState(preview.bookId);
   const now = previewShopInvoice(preview.bookId, preview.storeId);
   if (now.total !== preview.total || String(now.ledgerIds) !== String(preview.ledgerIds)) {

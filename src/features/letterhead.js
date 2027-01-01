@@ -76,7 +76,7 @@ function formatLetterhead(command) {
   const editor = $('lh-body');
   if (!editor) return;
   editor.focus();
-  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('styleWithCSS', false, 'false');
   document.execCommand(command, false, null);
   previewLetterhead();
 }

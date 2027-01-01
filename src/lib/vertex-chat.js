@@ -132,7 +132,7 @@ function withoutReview(contents, reviewed) {
   return reviewed ? contents.filter((c, i) => !isReview(c) && !isReview(contents[i + 1])) : contents;
 }
 
-export async function runVertexTurn({
+export async function runVertexTurn(/** @type {{ history?: any[], userText?: any, tools?: any[], ctx?: Record<string, any>, systemInstruction?: string, model?: any, location?: any, signal?: AbortSignal, maxRounds?: any, executeTool?: any, onToolStep?: any, beforeRound?: any, review?: any, settle?: (...args: any[]) => any, callCloudFn?: any }} */ {
   history = [],
   userText,
   tools = [],

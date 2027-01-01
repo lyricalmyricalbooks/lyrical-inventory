@@ -18,7 +18,7 @@
 //    is auditable and — critically — so re-running can never double-convert.
 //
 // Kept DOM- and Firestore-free so the money math can be unit-tested without a
-// browser. main.js owns the dialog, the rate fetching and the persistence.
+// browser. features/book-currency.js owns the dialog, the rate fetching and the persistence.
 
 import { localDay } from './calendar-day.js';
 import { roundCents, normalizeCurrencyCode, CODE_TO_SYMBOL } from './money.js';
@@ -67,7 +67,7 @@ export function codeToBookSymbol(code) {
 // The property a field's stamp lives under. Almost everything uses `cur`, the
 // generic stamp this lib introduces — but expenses already had their own
 // self-describing `currency` field before this lib existed (see `e.currency ||
-// cur` throughout main.js), so a legacy expense missing THAT field is stamped
+// cur` throughout the app), so a legacy expense missing THAT field is stamped
 // on `currency` too, to match what the rest of the app already reads.
 const curKeyOf = (f) => (f && f.curKey) || 'cur';
 const curOf = (f) => f.record[curKeyOf(f)];
@@ -241,7 +241,7 @@ export function collectNativeAmounts(state, book) {
 // Records already stamped `to` are SKIPPED, not re-converted. That is what
 // makes this safe to re-run after a half-finished migration (offline tab, lost
 // connection mid-apply) without doubling anyone's revenue.
-export function planCurrencyChange({ state, book, from, to, rateFor, skip }) {
+export function planCurrencyChange(/** @type {{ state?: import('../types/ledger').BookState, book?: import('../types/ledger').Book, from?: any, to?: any, rateFor?: any, skip?: any }} */ { state, book, from, to, rateFor, skip }) {
   const fromCode = normalizeCurrencyCode(from, 'CAD');
   const toCode = normalizeCurrencyCode(to, 'CAD');
   const getRate = typeof rateFor === 'function' ? rateFor : () => Number(rateFor) || 0;
@@ -296,7 +296,7 @@ export function planCurrencyChange({ state, book, from, to, rateFor, skip }) {
 //   cur  — the currency its numbers are now in
 //   _fx  — { from, to, rate, at } audit trail of the move
 // Returns { converted, stamped } counts.
-export function applyCurrencyChange(plan, { at } = {}) {
+export function applyCurrencyChange(plan, /** @type {{ at?: any }} */ { at } = {}) {
   if (!plan || !plan.changes) return { converted: 0, stamped: 0 };
   const when = at || new Date().toISOString();
   const touched = new Set();

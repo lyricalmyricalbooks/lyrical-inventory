@@ -12,7 +12,7 @@
 // Totals are kept per currency and never converted.
 
 /**
- * @param {{ id: string, currency?: string, hist?: object[] }[]} books
+ * @param {{ id: string, currency?: string, hist?: Record<string, any>[] }[]} books
  * @param {string} day  YYYY-MM-DD, the same form rows are stamped with
  * @returns {{ sales: number, units: number, totals: Record<string, number> }}
  */
@@ -23,8 +23,8 @@ export function salesForDay(books, day) {
 /**
  * The same count over any stretch of days: `inPeriod(row)` says whether a row's
  * date is in it ("this month" on the all-books summary).
- * @param {{ id: string, currency?: string, hist?: object[] }[]} books
- * @param {(row: object) => boolean} inPeriod
+ * @param {{ id: string, currency?: string, hist?: Record<string, any>[] }[]} books
+ * @param {(row: Record<string, any>) => boolean} inPeriod
  */
 export function salesInPeriod(books, inPeriod) {
   const seen = new Set();
@@ -59,7 +59,7 @@ function rowKey(h) {
  * confirmed it; every other book is skipped. Counted the same way as
  * salesForDay, so "3 sold, 1 waiting" can't add up to more than was sold.
  *
- * @param {{ id: string, hist?: object[], savedHist?: object[] }[]} books
+ * @param {{ id: string, hist?: Record<string, any>[], savedHist?: Record<string, any>[] }[]} books
  * @param {string} day  YYYY-MM-DD
  * @returns {{ sales: number, units: number }}
  */
@@ -96,9 +96,9 @@ export function copiesOnHand(books, states) {
  * Copies sold per step of time, for the small bar charts: `keyOf(row)` names the
  * step a row falls in (a day, a month) and `keys` lists the steps to draw, oldest
  * first. Counts the same rows as salesInPeriod.
- * @param {{ hist?: object[] }[]} books
+ * @param {{ id: string, hist?: Record<string, any>[] }[]} books
  * @param {string[]} keys
- * @param {(row: object) => string} keyOf
+ * @param {(row: Record<string, any>) => string} keyOf
  * @returns {number[]}
  */
 export function unitsByStep(books, keys, keyOf) {

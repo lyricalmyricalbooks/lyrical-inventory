@@ -8,7 +8,6 @@ import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 
 // IndexedDB names for the folder handle and the on-device receipt cache.
-// They moved out of main.js with this domain; nothing else uses them.
 const RECEIPT_FOLDER_DB = 'lm-receipt-folder-db';
 const RECEIPT_FOLDER_STORE = 'handles';
 const RECEIPT_FOLDER_KEY = 'preferred-receipt-folder';

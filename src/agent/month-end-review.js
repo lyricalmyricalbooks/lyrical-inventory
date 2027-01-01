@@ -1,4 +1,4 @@
-// Phase Two · Step 5: Complete multi-currency month-end review, reconciliation
+// The multi-currency month-end review, reconciliation
 // against manual shop reports, publisher-only access guard, and operational
 // metrics tracker.
 //
@@ -246,6 +246,122 @@ function evidenceItem(id, area, reason, { severity = 'warning', sourceId = '', c
  */
 export function buildSampleShopFixture() {
   const month = '2026-11';
+  const books = sampleBooks();
+
+  const states = sampleStates();
+
+  const taxCenter = {
+    businessExpenses: [
+      { id: 'exp-cad-sub-1', date: '2026-11-03', cat: 'Software', desc: 'Cloud storage plan', amount: 15, tax: 0.75, currency: 'CAD', subscriptionId: 'sub-cloud', receipt: '' },
+      { id: 'exp-cad-sub-1b', date: '2026-11-03', cat: 'Software', desc: 'Cloud storage plan duplicate charge', amount: 15, tax: 0.75, currency: 'CAD', subscriptionId: 'sub-cloud', receipt: 'local://General/sub-dup.pdf' },
+    ],
+  };
+
+  const stripe = {
+    charges: [
+      { id: 'ch_cad_1', date: '2026-11-12', currency: 'CAD', gross: 50, fee: 1.75, orderNum: 'WEB-901' },
+      { id: 'ch_cad_2', date: '2026-11-16', currency: 'CAD', gross: 25, fee: 1.05, orderNum: 'BC-501' },
+      { id: 'ch_cad_unmatched', date: '2026-11-27', currency: 'CAD', gross: 10, fee: 0.59, orderNum: '' },
+      { id: 'ch_usd_1', date: '2026-11-10', currency: 'USD', gross: 60, fee: 2.04, orderNum: 'WEB-U1' },
+      { id: 'ch_eur_1', date: '2026-11-22', currency: 'EUR', gross: 60, fee: 1.95, orderNum: 'BC-E1' },
+    ],
+    refunds: [
+      { id: 're_cad_1', date: '2026-11-22', currency: 'CAD', amount: 25, chargeId: 'ch_cad_1', orderNum: 'WEB-901-R' },
+    ],
+    payouts: [
+      { id: 'po_cad_1', date: '2026-11-28', currency: 'CAD', amount: 47.20, status: 'paid' },
+      { id: 'po_usd_1', date: '2026-11-25', currency: 'USD', amount: 57.96, status: 'paid' },
+      { id: 'po_eur_1', date: '2026-11-29', currency: 'EUR', amount: 58.05, status: 'paid' },
+    ],
+  };
+
+  const website = {
+    orders: [
+      { id: 'wo-1', num: 'WEB-901', date: '2026-11-12', currency: 'CAD', total: 50, shippingPaid: 12, postage: 14.50, status: 'fulfilled' },
+      { id: 'wo-2', num: 'WEB-U1', date: '2026-11-10', currency: 'USD', total: 60, shippingPaid: 0, postage: 6.50, status: 'fulfilled' },
+      { id: 'wo-3', num: 'WEB-MISSING-1', date: '2026-11-29', currency: 'CAD', total: 25, shippingPaid: 5, postage: 8.00, status: 'unrecorded' },
+    ],
+  };
+
+  const bigCartel = {
+    orders: [
+      { id: 'bc-1', num: 'BC-501', date: '2026-11-16', currency: 'CAD', total: 25, discount: 0, postage: 0, status: 'fulfilled' },
+      { id: 'bc-2', num: 'BC-E1', date: '2026-11-22', currency: 'EUR', total: 60, discount: 0, postage: null, status: 'fulfilled' },
+      { id: 'bc-3', num: 'BC-E2', date: '2026-11-27', currency: 'EUR', total: 30, discount: 0, postage: 7.50, status: 'unrecorded' },
+    ],
+  };
+
+  const subscriptions = [
+    { id: 'sub-cloud', name: 'Cloud Storage', currency: 'CAD', amount: 15, cadence: 'monthly', status: 'active' },
+    { id: 'sub-domain', name: 'Domain & DNS', currency: 'USD', amount: 10, cadence: 'monthly', status: 'active' },
+  ];
+
+  const customers = [
+    { id: 'cust-alex', email: 'alex@reader.test', followUpStatus: 'open', note: 'Confirm return parcel arrival' },
+    { id: 'cust-sam', email: 'sam@reader.test', followUpStatus: 'resolved', note: '' },
+  ];
+
+  const submissions = [
+    { id: 'subm-1', bookId: 'harbour', authorName: 'A. Rivera', status: 'reviewing', receivedAt: '2026-11-02', awaitingReply: false },
+    { id: 'subm-2', bookId: 'canal', authorName: 'L. Chen', status: 'submitted', receivedAt: '2026-11-19', awaitingReply: true },
+    { id: 'subm-3', bookId: 'desert', authorName: 'K. Patel', status: 'accepted', receivedAt: '2026-11-06', awaitingReply: false },
+  ];
+
+  const openCall = {
+    activeRounds: [
+      { id: 'oc-winter-2026', title: 'Winter 2026 Zine Call', waiting: 12, status: 'open', fee: 5, currency: 'CAD', paidEntries: 0 },
+    ],
+  };
+
+  const backups = {
+    latest: {
+      id: 'bkp-2026-11-25',
+      date: '2026-11-25',
+      verified: true,
+      storage: 'cloud+local',
+      sizeBytes: 4281920,
+    },
+  };
+
+  const sync = {
+    online: true,
+    sheetsConnected: true,
+    pendingCount: 2,
+    failedCount: 0,
+    conflictCount: 1,
+    lastSuccessAt: '2026-11-30T22:00:00Z',
+  };
+
+  // Explicit historical rate exists only for USD->CAD on 2026-11-10.
+  // USD->CAD on 2026-11-18 and EUR->CAD on 2026-11-22 are intentionally missing.
+  const fxRates = [
+    { date: '2026-11-10', from: 'USD', to: 'CAD', rate: 1.38, source: 'BoC-fixture' },
+  ];
+
+  // Independent hand-computed manual shop reports for zero-drift verification.
+  const manualReports = sampleManualReports();
+
+  return {
+    month,
+    books,
+    states,
+    taxCenter,
+    stripe,
+    website,
+    bigCartel,
+    subscriptions,
+    customers,
+    submissions,
+    openCall,
+    backups,
+    sync,
+    fxRates,
+    manualReports,
+  };
+}
+
+/** The made-up shop's books. */
+function sampleBooks() {
   const books = {
     harbour: {
       id: 'harbour',
@@ -282,7 +398,11 @@ export function buildSampleShopFixture() {
       ],
     },
   };
+  return books;
+}
 
+/** The made-up shop's sales, costs and stores. */
+function sampleStates() {
   const states = {
     harbour: {
       hist: [
@@ -390,96 +510,11 @@ export function buildSampleShopFixture() {
       ],
     },
   };
+  return states;
+}
 
-  const taxCenter = {
-    businessExpenses: [
-      { id: 'exp-cad-sub-1', date: '2026-11-03', cat: 'Software', desc: 'Cloud storage plan', amount: 15, tax: 0.75, currency: 'CAD', subscriptionId: 'sub-cloud', receipt: '' },
-      { id: 'exp-cad-sub-1b', date: '2026-11-03', cat: 'Software', desc: 'Cloud storage plan duplicate charge', amount: 15, tax: 0.75, currency: 'CAD', subscriptionId: 'sub-cloud', receipt: 'local://General/sub-dup.pdf' },
-    ],
-  };
-
-  const stripe = {
-    charges: [
-      { id: 'ch_cad_1', date: '2026-11-12', currency: 'CAD', gross: 50, fee: 1.75, orderNum: 'WEB-901' },
-      { id: 'ch_cad_2', date: '2026-11-16', currency: 'CAD', gross: 25, fee: 1.05, orderNum: 'BC-501' },
-      { id: 'ch_cad_unmatched', date: '2026-11-27', currency: 'CAD', gross: 10, fee: 0.59, orderNum: '' },
-      { id: 'ch_usd_1', date: '2026-11-10', currency: 'USD', gross: 60, fee: 2.04, orderNum: 'WEB-U1' },
-      { id: 'ch_eur_1', date: '2026-11-22', currency: 'EUR', gross: 60, fee: 1.95, orderNum: 'BC-E1' },
-    ],
-    refunds: [
-      { id: 're_cad_1', date: '2026-11-22', currency: 'CAD', amount: 25, chargeId: 'ch_cad_1', orderNum: 'WEB-901-R' },
-    ],
-    payouts: [
-      { id: 'po_cad_1', date: '2026-11-28', currency: 'CAD', amount: 47.20, status: 'paid' },
-      { id: 'po_usd_1', date: '2026-11-25', currency: 'USD', amount: 57.96, status: 'paid' },
-      { id: 'po_eur_1', date: '2026-11-29', currency: 'EUR', amount: 58.05, status: 'paid' },
-    ],
-  };
-
-  const website = {
-    orders: [
-      { id: 'wo-1', num: 'WEB-901', date: '2026-11-12', currency: 'CAD', total: 50, shippingPaid: 12, postage: 14.50, status: 'fulfilled' },
-      { id: 'wo-2', num: 'WEB-U1', date: '2026-11-10', currency: 'USD', total: 60, shippingPaid: 0, postage: 6.50, status: 'fulfilled' },
-      { id: 'wo-3', num: 'WEB-MISSING-1', date: '2026-11-29', currency: 'CAD', total: 25, shippingPaid: 5, postage: 8.00, status: 'unrecorded' },
-    ],
-  };
-
-  const bigCartel = {
-    orders: [
-      { id: 'bc-1', num: 'BC-501', date: '2026-11-16', currency: 'CAD', total: 25, discount: 0, postage: 0, status: 'fulfilled' },
-      { id: 'bc-2', num: 'BC-E1', date: '2026-11-22', currency: 'EUR', total: 60, discount: 0, postage: null, status: 'fulfilled' },
-      { id: 'bc-3', num: 'BC-E2', date: '2026-11-27', currency: 'EUR', total: 30, discount: 0, postage: 7.50, status: 'unrecorded' },
-    ],
-  };
-
-  const subscriptions = [
-    { id: 'sub-cloud', name: 'Cloud Storage', currency: 'CAD', amount: 15, cadence: 'monthly', status: 'active' },
-    { id: 'sub-domain', name: 'Domain & DNS', currency: 'USD', amount: 10, cadence: 'monthly', status: 'active' },
-  ];
-
-  const customers = [
-    { id: 'cust-alex', email: 'alex@reader.test', followUpStatus: 'open', note: 'Confirm return parcel arrival' },
-    { id: 'cust-sam', email: 'sam@reader.test', followUpStatus: 'resolved', note: '' },
-  ];
-
-  const submissions = [
-    { id: 'subm-1', bookId: 'harbour', authorName: 'A. Rivera', status: 'reviewing', receivedAt: '2026-11-02', awaitingReply: false },
-    { id: 'subm-2', bookId: 'canal', authorName: 'L. Chen', status: 'submitted', receivedAt: '2026-11-19', awaitingReply: true },
-    { id: 'subm-3', bookId: 'desert', authorName: 'K. Patel', status: 'accepted', receivedAt: '2026-11-06', awaitingReply: false },
-  ];
-
-  const openCall = {
-    activeRounds: [
-      { id: 'oc-winter-2026', title: 'Winter 2026 Zine Call', waiting: 12, status: 'open', fee: 5, currency: 'CAD', paidEntries: 0 },
-    ],
-  };
-
-  const backups = {
-    latest: {
-      id: 'bkp-2026-11-25',
-      date: '2026-11-25',
-      verified: true,
-      storage: 'cloud+local',
-      sizeBytes: 4281920,
-    },
-  };
-
-  const sync = {
-    online: true,
-    sheetsConnected: true,
-    pendingCount: 2,
-    failedCount: 0,
-    conflictCount: 1,
-    lastSuccessAt: '2026-11-30T22:00:00Z',
-  };
-
-  // Explicit historical rate exists only for USD->CAD on 2026-11-10.
-  // USD->CAD on 2026-11-18 and EUR->CAD on 2026-11-22 are intentionally missing.
-  const fxRates = [
-    { date: '2026-11-10', from: 'USD', to: 'CAD', rate: 1.38, source: 'BoC-fixture' },
-  ];
-
-  // Independent hand-computed manual shop reports for zero-drift verification.
+/** The made-up month, worked out by hand. */
+function sampleManualReports() {
   const manualReports = {
     CAD: {
       grossSales: 250.00,
@@ -548,24 +583,7 @@ export function buildSampleShopFixture() {
       stripeVariance: 0.00,
     },
   };
-
-  return {
-    month,
-    books,
-    states,
-    taxCenter,
-    stripe,
-    website,
-    bigCartel,
-    subscriptions,
-    customers,
-    submissions,
-    openCall,
-    backups,
-    sync,
-    fxRates,
-    manualReports,
-  };
+  return manualReports;
 }
 
 function finalizeProfitTrace(acc) {
@@ -704,7 +722,7 @@ function finalizeProfitTrace(acc) {
  * Stripe, website, Big Cartel, subscriptions, customers, authors/royalties,
  * stores/invoices, tax records, submissions, Open Call, backups, and sync health.
  */
-export function runMonthEndReview({
+export function runMonthEndReview(/** @type {{ month?: any, books?: Record<string, any>, states?: Record<string, import('../types/ledger').BookState>, taxCenter?: Record<string, any>, stripe?: any, website?: any, bigCartel?: any, subscriptions?: any, customers?: any, submissions?: any, openCall?: any, sync?: any, backups?: any, fxRates?: any[], baseCurrency?: string, session?: any, expectedPublisherUid?: string }} */ {
   month,
   books = {},
   states = {},
@@ -723,14 +741,7 @@ export function runMonthEndReview({
   session,
   expectedPublisherUid = '',
 } = {}) {
-  if (session !== undefined || expectedPublisherUid) {
-    const access = requirePublisherReviewAccess(session, expectedPublisherUid);
-    if (!access.allowed) {
-      const err = new Error(access.message);
-      err.code = access.reason;
-      throw err;
-    }
-  }
+  requirePublisher(session, expectedPublisherUid);
   if (!ISO_MONTH_RE.test(String(month || ''))) {
     throw new Error('Supply a valid review month in YYYY-MM format.');
   }
@@ -767,754 +778,44 @@ export function runMonthEndReview({
   const fxItemsToCheck = [];
 
   // 1. Walk books, history (sales, POS, fairs, returns), expenses, authors, stores, invoices.
-  for (const [bookId, book] of Object.entries(books || {})) {
-    const state = states?.[bookId];
-    if (!state || state._loadFailed) {
-      pushMissing(globalMissingEvidence, evidenceItem(
-        `missing-state:${bookId}`,
-        'books',
-        `Book "${book?.title || bookId}" did not load; excluded from month totals.`,
-        { severity: 'error', sourceId: bookId },
-      ));
-      continue;
-    }
-
-    const bookCur = getBookCurrencyCode(book);
-    const hist = Array.isArray(state.hist) ? state.hist : [];
-
-    for (const h of hist) {
-      if (!h || h.voided || h.gratuity || h.chan === 'Gratuity') continue;
-      if (!inMonth(h.date, month)) continue;
-      const srcId = String(h.id ?? h.sheetsId ?? h.num ?? `${bookId}:${h.date}`);
-      const cur = resolveCurrency(h.cur || h.currency, book);
-      const acc = ensureCurrency(currencies, cur);
-
-      if (h.num) ledgerOrderNums.set(normOrderKey(h.num), { id: srcId, bookId, cur, entry: h });
-
-      if (isReturnEntry(h)) {
-        const retRaw = h.returnedAmount !== undefined
-          ? h.returnedAmount
-          : (isKnownNumber(h.qty) && isKnownNumber(h.price)
-            ? roundCents(Math.abs(Number(h.qty)) * Number(h.price))
-            : null);
-        acc.returns.add(retRaw, srcId);
-        if (!isKnownNumber(retRaw)) {
-          pushMissing(null, evidenceItem(
-            `unknown-return:${srcId}`,
-            'sales',
-            `Return ${srcId} has no usable amount.`,
-            { severity: 'error', sourceId: srcId, currency: cur },
-          ));
-        }
-        if (h.tax !== undefined) {
-          acc.taxCollected.add(isKnownNumber(h.tax) ? Number(h.tax) : null, srcId);
-          monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'collected', amount: isKnownNumber(h.tax) ? Number(h.tax) : null });
-        }
-        salesRecords.push({ id: srcId, bookId, currency: cur, type: 'return', amount: isKnownNumber(retRaw) ? roundCents(Number(retRaw)) : null });
-        continue;
-      }
-
-      if (h.consignmentLink) continue;
-
-      const grossRaw = isKnownNumber(h.qty) && isKnownNumber(h.price)
-        ? roundCents(Number(h.qty) * Number(h.price))
-        : null;
-      const discRaw = h.discount === undefined ? 0 : (isKnownNumber(h.discount) ? roundCents(Math.max(0, Number(h.discount))) : null);
-      acc.grossSales.add(grossRaw, srcId);
-      acc.discounts.add(discRaw, srcId);
-      if (grossRaw === null) {
-        pushMissing(null, evidenceItem(
-          `unknown-sale:${srcId}`,
-          'sales',
-          `Sale ${srcId} is missing quantity or unit price.`,
-          { severity: 'error', sourceId: srcId, currency: cur },
-        ));
-      }
-      if (discRaw === null) {
-        pushMissing(null, evidenceItem(
-          `unknown-discount:${srcId}`,
-          'sales',
-          `Sale ${srcId} has an unknown discount value.`,
-          { severity: 'warning', sourceId: srcId, currency: cur },
-        ));
-      }
-      if (h.tax !== undefined) {
-        acc.taxCollected.add(isKnownNumber(h.tax) ? Number(h.tax) : null, srcId);
-        monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'collected', amount: isKnownNumber(h.tax) ? Number(h.tax) : null });
-        if (!isKnownNumber(h.tax)) {
-          pushMissing(null, evidenceItem(
-            `unknown-tax:${srcId}`,
-            'tax',
-            `Sale ${srcId} has an unknown tax amount.`,
-            { severity: 'warning', sourceId: srcId, currency: cur },
-          ));
-        }
-      }
-      if (h.printCost !== undefined && !isKnownNumber(h.printCost)) {
-        acc.printCosts.add(null, srcId);
-        pushMissing(null, evidenceItem(
-          `unknown-print-cost:${srcId}`,
-          'sales',
-          `Sale ${srcId} has an unknown print cost.`,
-          { severity: 'warning', sourceId: srcId, currency: cur },
-        ));
-      }
-
-      if (cur !== reportingBase && isKnownNumber(grossRaw)) {
-        fxItemsToCheck.push({ sourceId: srcId, date: isoDay(h.date), from: cur, amount: grossRaw, kind: 'sale' });
-      }
-
-      const saleRow = {
-        id: srcId,
-        bookId,
-        currency: cur,
-        type: 'sale',
-        chan: String(h.chan || ''),
-        qty: isKnownNumber(h.qty) ? Number(h.qty) : null,
-        gross: grossRaw,
-        discount: discRaw,
-        artistPending: !!h.artistPending,
-      };
-      salesRecords.push(saleRow);
-
-      if (isPosSale(h)) posRecords.push(saleRow);
-
-      if (isFairSale(h)) {
-        const key = `${String(h.event || 'Unnamed fair')}::${cur}`;
-        if (!fairEvents.has(key)) {
-          fairEvents.set(key, {
-            event: String(h.event || 'Unnamed fair'),
-            currency: cur,
-            copies: 0,
-            gross: 0,
-            discounts: 0,
-            boothFees: 0,
-            sources: [],
-            missingEvidence: [],
-          });
-        }
-        const ev = fairEvents.get(key);
-        ev.copies += Number(h.qty) || 0;
-        if (isKnownNumber(grossRaw)) ev.gross = roundCents(ev.gross + grossRaw);
-        if (isKnownNumber(discRaw)) ev.discounts = roundCents(ev.discounts + discRaw);
-        ev.sources.push(srcId);
-      }
-
-      const email = String(h.shipEmail || h.email || h.customerEmail || h.customer?.email || '').trim().toLowerCase();
-      if (email) {
-        if (!buyerOrders.has(email)) buyerOrders.set(email, new Set());
-        buyerOrders.get(email).add(h.num ? `${h.chan || ''}|${h.num}` : srcId);
-      }
-    }
-
-    // Book expenses
-    for (const exp of Array.isArray(state.expenses) ? state.expenses : []) {
-      if (!exp || exp.voided || exp.deleted || isGratuityExpense(exp)) continue;
-      if (!inMonth(exp.date, month)) continue;
-      const srcId = String(exp.id ?? `${bookId}:exp:${exp.date}`);
-      const cur = resolveCurrency(exp.currency || exp.origCurrency, book);
-      const acc = ensureCurrency(currencies, cur);
-      const bucket = classifyExpense(exp);
-      const amtRaw = isKnownNumber(exp.amount) ? roundCents(Number(exp.amount)) : null;
-
-      acc[bucket].add(amtRaw, srcId);
-      if (amtRaw === null) {
-        pushMissing(null, evidenceItem(
-          `unknown-expense:${srcId}`,
-          'expenses',
-          `Expense ${srcId} (${exp.desc || bucket}) has an unknown amount.`,
-          { severity: 'error', sourceId: srcId, currency: cur },
-        ));
-      }
-
-      if (bucket === 'postage') {
-        if (exp.orderNum) postedOrderExpenses.add(normOrderKey(exp.orderNum));
-        const refMatch = /^(?:shippo|canadapost|postage|chitchats):(.+)$/i.exec(String(exp.ref || ''));
-        if (refMatch) postedOrderExpenses.add(normOrderKey(refMatch[1]));
-      }
-      if (exp.stripeChargeId) expensedStripeCharges.add(String(exp.stripeChargeId));
-      if (exp.event && bucket === 'fees' && isKnownNumber(amtRaw)) {
-        const key = `${String(exp.event)}::${cur}`;
-        if (!fairEvents.has(key)) {
-          fairEvents.set(key, {
-            event: String(exp.event),
-            currency: cur,
-            copies: 0,
-            gross: 0,
-            discounts: 0,
-            boothFees: 0,
-            sources: [],
-            missingEvidence: [],
-          });
-        }
-        const ev = fairEvents.get(key);
-        ev.boothFees = roundCents(ev.boothFees + amtRaw);
-        ev.sources.push(srcId);
-      }
-
-      if (exp.tax !== undefined) {
-        acc.taxPaid.add(isKnownNumber(exp.tax) ? Number(exp.tax) : null, srcId);
-        monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'paid', amount: isKnownNumber(exp.tax) ? Number(exp.tax) : null });
-        if (!isKnownNumber(exp.tax)) {
-          pushMissing(null, evidenceItem(
-            `unknown-exp-tax:${srcId}`,
-            'tax',
-            `Expense ${srcId} has an unknown tax amount.`,
-            { severity: 'warning', sourceId: srcId, currency: cur },
-          ));
-        }
-      }
-
-      if (expenseMissingReceipt(exp)) {
-        const miss = evidenceItem(
-          `missing-receipt:${srcId}`,
-          'receipts',
-          `Expense ${srcId} (${exp.desc || 'untitled'}) is missing a receipt.`,
-          { severity: 'warning', sourceId: srcId, currency: cur },
-        );
-        missingReceiptItems.push(miss);
-        pushMissing(null, miss);
-      }
-
-      if (cur !== reportingBase && isKnownNumber(amtRaw)) {
-        fxItemsToCheck.push({ sourceId: srcId, date: isoDay(exp.date), from: cur, amount: amtRaw, kind: 'expense' });
-      }
-    }
-
-    // Author royalties via calcArtistEarnings (chronological delta for `month`).
-    const histThroughEnd = hist.filter((h) => h && isoDay(h.date) <= monthEnd);
-    const histBeforeStart = hist.filter((h) => h && isoDay(h.date) < monthStart);
-    const earningsEnd = calcArtistEarnings(book, { ...state, hist: histThroughEnd });
-    const earningsBefore = calcArtistEarnings(book, { ...state, hist: histBeforeStart });
-    const acc = ensureCurrency(currencies, bookCur);
-    const hasMonthSales = hist.some((h) => h && !h.voided && !h.gratuity && inMonth(h.date, month) && Number(h.qty) > 0);
-
-    if (!earningsEnd) {
-      if (book.authorId && hasMonthSales) {
-        acc.royalties.add(null, `author:${bookId}`);
-        pushMissing(null, evidenceItem(
-          `missing-tiers:${bookId}`,
-          'authors',
-          `Book "${book.title || bookId}" has an author and monthly sales but no profit tiers configured.`,
-          { severity: 'error', sourceId: bookId, currency: bookCur },
-        ));
-      }
-      authorAccounts.push({
-        bookId,
-        authorId: book.authorId || '',
-        authorName: book.authorName || '',
-        currency: bookCur,
-        monthEarned: book.authorId && hasMonthSales ? null : 0,
-        owedToArtist: null,
-        owedByArtist: null,
-        publisherCutHeldByArtist: null,
-        sources: [bookId],
-      });
-    } else {
-      const monthEarned = roundCents(earningsEnd.totalArtistEarned - (earningsBefore?.totalArtistEarned || 0));
-      const payoutsInMonth = (state.artistPayouts || []).filter((p) => p && !p.voided && inMonth(p.date, month));
-      const monthPaid = payoutsInMonth.reduce((n, p) => roundCents(n + (Number(p.amount) || 0)), 0);
-      const roySources = uniqueStrings([
-        bookId,
-        ...histThroughEnd.filter((h) => inMonth(h.date, month) && !h.voided && !h.gratuity && Number(h.qty) > 0).map((h) => h.id ?? h.num ?? h.date),
-        ...payoutsInMonth.map((p) => p.id),
-      ]);
-      acc.royalties.add(monthEarned, `royalties:${bookId}`);
-      acc.outstandingPayables.add(earningsEnd.owedToArtist, `royalty-balance:${bookId}`);
-      acc.authorHeldPublisherCut.add(earningsEnd.publisherCutHeldByArtist, `held-cut:${bookId}`);
-      authorAccounts.push({
-        bookId,
-        authorId: book.authorId || '',
-        authorName: book.authorName || '',
-        currency: bookCur,
-        monthEarned,
-        monthPaid,
-        totalArtistEarned: earningsEnd.totalArtistEarned,
-        owedToArtist: earningsEnd.owedToArtist,
-        owedByArtist: earningsEnd.owedByArtist,
-        netPayable: earningsEnd.netPayable,
-        publisherCutHeldByArtist: earningsEnd.publisherCutHeldByArtist,
-        sources: roySources,
-      });
-    }
-
-    // Store shelf vs ledger reconciliation (never infer a sale from a discrepancy).
-    const byStore = new Map();
-    for (const st of Array.isArray(state.stores) ? state.stores : []) {
-      if (!st || st.id == null) continue;
-      const shelf = (Number(st.sent) || 0) - (Number(st.sold) || 0) - (Number(st.returned) || 0);
-      byStore.set(String(st.id), { id: String(st.id), name: String(st.name || st.id), shelf, ledgerShelf: 0, sources: [String(st.id)] });
-    }
-    for (const e of Array.isArray(state.ledger) ? state.ledger : []) {
-      if (!e || e.voided || !['Shipment', 'Return', 'Sale'].includes(e.type)) continue;
-      if (isIsoDay(e.date) && e.date > monthEnd) continue;
-      const st = byStore.get(String(e.storeId));
-      if (!st) continue;
-      st.ledgerShelf += (e.type === 'Shipment' ? 1 : -1) * (Number(e.qty) || 0);
-      if (e.id != null) st.sources.push(String(e.id));
-    }
-    for (const st of byStore.values()) {
-      if (st.shelf !== st.ledgerShelf) {
-        const conflict = {
-          id: `store-discrepancy:${bookId}:${st.id}`,
-          kind: 'store-shelf-discrepancy',
-          bookId,
-          storeId: st.id,
-          currency: bookCur,
-          message: `${st.name}: shelf count (${st.shelf}) differs from ledger (${st.ledgerShelf}). Not treated as a sale.`,
-          inferredSale: false,
-          sources: uniqueStrings(st.sources),
-        };
-        storeDiscrepancies.push(conflict);
-        conflicts.push(conflict);
-        pushMissing(null, evidenceItem(
-          conflict.id,
-          'stores',
-          conflict.message,
-          { severity: 'warning', sourceId: st.id, currency: bookCur },
-        ));
-      }
-    }
-
-    // Open invoices via invoiceAmountOwed.
-    for (const inv of Array.isArray(state.invoices) ? state.invoices : []) {
-      if (!inv || ['paid', 'cancelled'].includes(inv.status)) continue;
-      const cur = resolveCurrency(inv.currencyCode || inv.currency || inv.cur, book);
-      const owed = roundCents(invoiceAmountOwed(inv));
-      const invId = String(inv.id ?? inv.num ?? '');
-      ensureCurrency(currencies, cur).outstandingReceivables.add(owed, invId);
-      openInvoices.push({
-        id: invId,
-        num: String(inv.num || ''),
-        bookId,
-        storeId: String(inv.storeId || ''),
-        status: String(inv.status || ''),
-        currency: cur,
-        owed,
-        dueDate: isoDay(inv.dueDate),
-      });
-    }
-  }
+  readBooks({ month, books, states, monthStart, monthEnd, reportingBase, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, postedOrderExpenses, expensedStripeCharges, salesRecords, posRecords, fairEvents, missingReceiptItems, authorAccounts, storeDiscrepancies, openInvoices, buyerOrders, monthTaxItems, fxItemsToCheck });
 
   // 2. General business expenses in taxCenter.
   const subChargeCounts = new Map();
-  const businessExpenses = Array.isArray(taxCenter?.businessExpenses) ? taxCenter.businessExpenses : [];
-  for (const exp of businessExpenses) {
-    if (!exp || exp.voided || exp.deleted || isGratuityExpense(exp)) continue;
-    if (!inMonth(exp.date, month)) continue;
-    const srcId = String(exp.id ?? `biz:${exp.date}`);
-    const cur = resolveCurrency(exp.currency || exp.origCurrency || reportingBase);
-    const acc = ensureCurrency(currencies, cur);
-    const bucket = classifyExpense(exp);
-    const amtRaw = isKnownNumber(exp.amount) ? roundCents(Number(exp.amount)) : null;
-
-    acc[bucket].add(amtRaw, srcId);
-    if (amtRaw === null) {
-      pushMissing(null, evidenceItem(
-        `unknown-biz-expense:${srcId}`,
-        'expenses',
-        `Business expense ${srcId} has an unknown amount.`,
-        { severity: 'error', sourceId: srcId, currency: cur },
-      ));
-    }
-    if (exp.tax !== undefined) {
-      acc.taxPaid.add(isKnownNumber(exp.tax) ? Number(exp.tax) : null, srcId);
-      monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'paid', amount: isKnownNumber(exp.tax) ? Number(exp.tax) : null });
-    }
-    if (expenseMissingReceipt(exp)) {
-      const miss = evidenceItem(
-        `missing-receipt:${srcId}`,
-        'receipts',
-        `Business expense ${srcId} (${exp.desc || 'untitled'}) is missing a receipt.`,
-        { severity: 'warning', sourceId: srcId, currency: cur },
-      );
-      missingReceiptItems.push(miss);
-      pushMissing(null, miss);
-    }
-    if (exp.subscriptionId) {
-      const k = String(exp.subscriptionId);
-      if (!subChargeCounts.has(k)) subChargeCounts.set(k, []);
-      subChargeCounts.get(k).push({ id: srcId, currency: cur, amount: amtRaw });
-    }
-    if (cur !== reportingBase && isKnownNumber(amtRaw)) {
-      fxItemsToCheck.push({ sourceId: srcId, date: isoDay(exp.date), from: cur, amount: amtRaw, kind: 'business-expense' });
-    }
-  }
+  readBusinessCosts({ month, taxCenter, reportingBase, currencies, pushMissing, missingReceiptItems, monthTaxItems, fxItemsToCheck, subChargeCounts });
 
   // 3. Stripe gross vs fees vs refunds vs payouts.
-  const stripeMissing = [];
-  const stripeSources = [];
-  if (!stripe) {
-    stripeMissing.push(evidenceItem('missing-stripe', 'stripe', 'Stripe feed was not provided.', { severity: 'warning' }));
-    globalMissingEvidence.push(stripeMissing[0]);
-  } else {
-    for (const ch of Array.isArray(stripe.charges) ? stripe.charges : []) {
-      if (!ch || !inMonth(ch.date, month)) continue;
-      const srcId = String(ch.id || '');
-      const cur = resolveCurrency(ch.currency);
-      const acc = ensureCurrency(currencies, cur);
-      stripeSources.push(srcId);
-      acc.stripeGross.add(isKnownNumber(ch.gross) ? Number(ch.gross) : null, srcId);
-      acc.stripeFees.add(isKnownNumber(ch.fee) ? Number(ch.fee) : null, srcId);
-      if (!isKnownNumber(ch.fee)) {
-        const miss = evidenceItem(`unknown-stripe-fee:${srcId}`, 'stripe', `Stripe charge ${srcId} has an unknown processing fee.`, { severity: 'error', sourceId: srcId, currency: cur });
-        pushMissing(stripeMissing, miss);
-      }
-      // Include Stripe fee in profitTrace unless an expense row already tracks this charge.
-      if (!expensedStripeCharges.has(srcId)) {
-        acc.fees.add(isKnownNumber(ch.fee) ? Number(ch.fee) : null, srcId);
-      }
-      if (!ch.orderNum || !ledgerOrderNums.has(normOrderKey(ch.orderNum))) {
-        const conflict = {
-          id: `stripe-unmatched:${srcId}`,
-          kind: 'stripe-unmatched-charge',
-          currency: cur,
-          amount: isKnownNumber(ch.gross) ? roundCents(Number(ch.gross)) : null,
-          message: `Stripe charge ${srcId} does not match a recorded sale in ${month}.`,
-          sources: [srcId],
-        };
-        conflicts.push(conflict);
-        const miss = evidenceItem(conflict.id, 'stripe', conflict.message, { severity: 'warning', sourceId: srcId, currency: cur });
-        pushMissing(stripeMissing, miss);
-      }
-    }
-    for (const rf of Array.isArray(stripe.refunds) ? stripe.refunds : []) {
-      if (!rf || !inMonth(rf.date, month)) continue;
-      const srcId = String(rf.id || '');
-      const cur = resolveCurrency(rf.currency);
-      stripeSources.push(srcId);
-      ensureCurrency(currencies, cur).stripeRefunds.add(isKnownNumber(rf.amount) ? Number(rf.amount) : null, srcId);
-    }
-    for (const po of Array.isArray(stripe.payouts) ? stripe.payouts : []) {
-      if (!po || !inMonth(po.date, month)) continue;
-      const srcId = String(po.id || '');
-      const cur = resolveCurrency(po.currency);
-      const acc = ensureCurrency(currencies, cur);
-      stripeSources.push(srcId);
-      if (po.status === 'in_transit' || po.status === 'pending') {
-        acc.stripeInTransit.add(isKnownNumber(po.amount) ? Number(po.amount) : null, srcId);
-      } else {
-        acc.stripePayouts.add(isKnownNumber(po.amount) ? Number(po.amount) : null, srcId);
-      }
-    }
-  }
+  const { stripeMissing, stripeSources } = checkStripe({ month, stripe, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, expensedStripeCharges });
 
   // 4. Website & Big Cartel order feeds (reconciled against ledger; never double-counted).
-  function auditChannelFeed(feed, area, label) {
-    const missing = [];
-    const matched = [];
-    const unmatched = [];
-    const sources = [];
-    if (!feed) {
-      const miss = evidenceItem(`missing-${area}`, area, `${label} feed was not provided.`, { severity: 'warning' });
-      missing.push(miss);
-      globalMissingEvidence.push(miss);
-      return {
-        area,
-        orders: 0,
-        matchedCount: 0,
-        unmatchedOrders: [],
-        sources: [],
-        missingEvidence: missing,
-        conclusion: `${label} orders could not be verified because no feed was supplied.`,
-      };
-    }
-    const orders = (Array.isArray(feed.orders) ? feed.orders : []).filter((o) => o && inMonth(o.date, month));
-    for (const ord of orders) {
-      const srcId = String(ord.id ?? ord.num ?? '');
-      const ordKey = normOrderKey(ord.num);
-      const cur = resolveCurrency(ord.currency);
-      const acc = ensureCurrency(currencies, cur);
-      sources.push(srcId);
-
-      if (ordKey && ledgerOrderNums.has(ordKey)) {
-        matched.push({ id: srcId, num: ord.num, currency: cur, ledgerId: ledgerOrderNums.get(ordKey).id });
-        // Postage: only fold matched orders into profitTrace so unrecorded orders
-        // never mix an expense with zero ledger revenue. Unknown null taints
-        // the currency's postage metric and is never coerced to 0.
-        if (ord.postage === null) {
-          acc.postage.add(null, srcId);
-          const miss = evidenceItem(
-            `unknown-postage:${srcId}`,
-            area,
-            `${label} order ${ord.num || srcId} has an unknown postage cost.`,
-            { severity: 'warning', sourceId: srcId, currency: cur },
-          );
-          pushMissing(missing, miss);
-        } else if (isKnownNumber(ord.postage) && Number(ord.postage) > 0 && !postedOrderExpenses.has(ordKey)) {
-          acc.postage.add(Number(ord.postage), srcId);
-        }
-      } else {
-        const conflict = {
-          id: `${area}-unmatched:${srcId}`,
-          kind: `${area}-unmatched-order`,
-          currency: cur,
-          orderNum: String(ord.num || ''),
-          total: isKnownNumber(ord.total) ? roundCents(Number(ord.total)) : null,
-          postage: isKnownNumber(ord.postage) ? roundCents(Number(ord.postage)) : (ord.postage === null ? null : undefined),
-          message: `${label} order ${ord.num || srcId} is missing from book sales history.`,
-          sources: [srcId],
-        };
-        unmatched.push(conflict);
-        conflicts.push(conflict);
-        const miss = evidenceItem(conflict.id, area, conflict.message, { severity: 'warning', sourceId: srcId, currency: cur });
-        pushMissing(missing, miss);
-      }
-    }
-    const ledgerChannelCount = salesRecords.filter((r) => r.type === 'sale' && (area === 'website' ? isWebsiteSale(r) : isBigCartelSale(r))).length;
-    return {
-      area,
-      orders: orders.length,
-      ledgerSales: ledgerChannelCount,
-      matchedCount: matched.length,
-      matched,
-      unmatchedOrders: unmatched,
-      sources: uniqueStrings(sources),
-      missingEvidence: missing,
-      conclusion: unmatched.length
-        ? `${label}: ${matched.length}/${orders.length} orders matched ledger; ${unmatched.length} unmatched.`
-        : `${label}: all ${orders.length} orders matched ledger.`,
-    };
-  }
-
-  const websiteSummary = auditChannelFeed(website, 'website', 'Website');
-  const bigCartelSummary = auditChannelFeed(bigCartel, 'bigCartel', 'Big Cartel');
+  const known = { month, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, postedOrderExpenses, salesRecords };
+  const websiteSummary = auditChannelFeed(website, 'website', 'Website', known);
+  const bigCartelSummary = auditChannelFeed(bigCartel, 'bigCartel', 'Big Cartel', known);
 
   // 5. Subscriptions & recurring expenses.
-  const subMissing = [];
-  const subSources = [];
-  const duplicateSubscriptions = [];
-  const missingSubscriptions = [];
-  if (!subscriptions) {
-    const miss = evidenceItem('missing-subscriptions', 'subscriptions', 'Subscriptions list was not provided.', { severity: 'warning' });
-    subMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  } else {
-    for (const sub of subscriptions) {
-      if (!sub || sub.status !== 'active') continue;
-      const sid = String(sub.id || '');
-      subSources.push(sid);
-      const charges = subChargeCounts.get(sid) || [];
-      if (charges.length > 1) {
-        const conflict = {
-          id: `sub-duplicate:${sid}`,
-          kind: 'duplicate-subscription',
-          currency: resolveCurrency(sub.currency),
-          subscriptionId: sid,
-          message: `Subscription "${sub.name || sid}" was charged ${charges.length} times in ${month}.`,
-          sources: uniqueStrings([sid, ...charges.map((c) => c.id)]),
-        };
-        duplicateSubscriptions.push(conflict);
-        conflicts.push(conflict);
-        const miss = evidenceItem(conflict.id, 'subscriptions', conflict.message, { severity: 'warning', sourceId: sid, currency: conflict.currency });
-        pushMissing(subMissing, miss);
-      } else if (charges.length === 0) {
-        const miss = evidenceItem(
-          `sub-missing-charge:${sid}`,
-          'subscriptions',
-          `Active subscription "${sub.name || sid}" has no recorded charge in ${month}.`,
-          { severity: 'info', sourceId: sid, currency: resolveCurrency(sub.currency) },
-        );
-        missingSubscriptions.push(miss);
-        pushMissing(subMissing, miss);
-      }
-    }
-  }
+  const { subMissing, subSources, duplicateSubscriptions, missingSubscriptions } = checkSubscriptions({ month, subscriptions, globalMissingEvidence, conflicts, pushMissing, subChargeCounts });
 
   // 6. Customers summary.
-  const customerMissing = [];
-  const customerSources = [];
-  const openFollowUps = [];
-  if (Array.isArray(customers)) {
-    for (const c of customers) {
-      if (!c) continue;
-      customerSources.push(String(c.id || c.email || ''));
-      if (c.followUpStatus === 'open') {
-        openFollowUps.push({ id: String(c.id || ''), email: String(c.email || ''), note: String(c.note || '') });
-        customerMissing.push(evidenceItem(
-          `customer-followup:${c.id || c.email}`,
-          'customers',
-          `Open customer follow-up for ${c.email || c.id}${c.note ? `: ${c.note}` : ''}.`,
-          { severity: 'info', sourceId: String(c.id || c.email || '') },
-        ));
-        globalMissingEvidence.push(customerMissing[customerMissing.length - 1]);
-      }
-    }
-  } else {
-    const miss = evidenceItem('missing-customers', 'customers', 'Customer follow-up list was not provided.', { severity: 'info' });
-    customerMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  }
+  const { customerMissing, customerSources, openFollowUps } = checkCustomers(customers, globalMissingEvidence);
   const uniqueBuyers = buyerOrders.size;
   const repeatBuyers = [...buyerOrders.values()].filter((set) => set.size > 1).length;
 
   // 7. Submissions & Open Call.
-  const submissionsMissing = [];
-  const submissionCounts = { total: 0, submitted: 0, reviewing: 0, accepted: 0, declined: 0, awaitingReply: 0 };
-  const submissionSources = [];
-  if (Array.isArray(submissions)) {
-    for (const s of submissions) {
-      if (!s) continue;
-      submissionCounts.total += 1;
-      submissionSources.push(String(s.id || ''));
-      if (s.status === 'submitted') submissionCounts.submitted += 1;
-      else if (s.status === 'reviewing') submissionCounts.reviewing += 1;
-      else if (s.status === 'accepted') submissionCounts.accepted += 1;
-      else if (s.status === 'declined') submissionCounts.declined += 1;
-      if (s.awaitingReply) {
-        submissionCounts.awaitingReply += 1;
-        const miss = evidenceItem(`submission-awaiting:${s.id}`, 'submissions', `Submission ${s.id} (${s.authorName || 'author'}) is awaiting a reply.`, { severity: 'info', sourceId: String(s.id || '') });
-        submissionsMissing.push(miss);
-        globalMissingEvidence.push(miss);
-      }
-    }
-  } else {
-    const miss = evidenceItem('missing-submissions', 'submissions', 'Submissions feed was not provided.', { severity: 'info' });
-    submissionsMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  }
+  const { submissionsMissing, submissionCounts, submissionSources } = checkSubmissions(submissions, globalMissingEvidence);
 
-  const openCallMissing = [];
-  const openCallSources = [];
-  const activeRounds = Array.isArray(openCall?.activeRounds) ? openCall.activeRounds : (Array.isArray(openCall) ? openCall : null);
-  let openCallWaiting = 0;
-  if (!activeRounds) {
-    const miss = evidenceItem('missing-opencall', 'openCall', 'Open Call status was not provided.', { severity: 'info' });
-    openCallMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  } else {
-    for (const r of activeRounds) {
-      if (!r) continue;
-      openCallSources.push(String(r.id || r.title || ''));
-      openCallWaiting += Number(r.waiting) || 0;
-    }
-    if (openCallWaiting > 0) {
-      const miss = evidenceItem('opencall-waiting', 'openCall', `${openCallWaiting} Open Call entries are waiting for review.`, { severity: 'info', sourceId: openCallSources[0] || '' });
-      openCallMissing.push(miss);
-      globalMissingEvidence.push(miss);
-    }
-  }
+  const { openCallMissing, openCallSources, activeRounds, openCallWaiting } = checkOpenCall(openCall, globalMissingEvidence);
 
   // 8. Backups health.
-  const backupsMissing = [];
-  const backupSources = [];
-  let backupHealthy = false;
-  let backupAgeDays = null;
-  if (!backups?.latest) {
-    const miss = evidenceItem('missing-backup', 'backups', 'No backup snapshot was found for this month.', { severity: 'error' });
-    backupsMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  } else {
-    const latest = backups.latest;
-    backupSources.push(String(latest.id || latest.date || ''));
-    const latestDay = isoDay(latest.date);
-    if (latestDay) {
-      backupAgeDays = Math.max(0, Math.round((Date.parse(monthEnd) - Date.parse(latestDay)) / 86400000));
-    }
-    backupHealthy = !!latest.verified && backupAgeDays !== null && backupAgeDays <= 14;
-    if (!latest.verified) {
-      const miss = evidenceItem('unverified-backup', 'backups', `Latest backup (${latest.id || latestDay}) has not been verified.`, { severity: 'error', sourceId: String(latest.id || '') });
-      backupsMissing.push(miss);
-      globalMissingEvidence.push(miss);
-    } else if (backupAgeDays === null || backupAgeDays > 14) {
-      const miss = evidenceItem('stale-backup', 'backups', `Latest backup is ${backupAgeDays ?? 'unknown'} days old at month end.`, { severity: 'warning', sourceId: String(latest.id || '') });
-      backupsMissing.push(miss);
-      globalMissingEvidence.push(miss);
-    }
-  }
+  const { backupsMissing, backupSources, backupHealthy, backupAgeDays } = checkBackups(backups, monthEnd, globalMissingEvidence);
 
   // 9. Sync health.
-  const syncMissing = [];
-  let syncHealthy = false;
-  if (!sync) {
-    const miss = evidenceItem('missing-sync', 'sync', 'Sync health report was not provided.', { severity: 'warning' });
-    syncMissing.push(miss);
-    globalMissingEvidence.push(miss);
-  } else {
-    if (!sync.online) syncMissing.push(evidenceItem('sync-offline', 'sync', 'Device is offline; shared records may be stale.', { severity: 'warning' }));
-    if (!sync.sheetsConnected) syncMissing.push(evidenceItem('sync-sheets-disconnected', 'sync', 'Google Sheet is disconnected.', { severity: 'warning' }));
-    if ((Number(sync.failedCount) || 0) > 0) syncMissing.push(evidenceItem('sync-failed', 'sync', `${sync.failedCount} sync write(s) failed.`, { severity: 'error' }));
-    if ((Number(sync.conflictCount) || 0) > 0) syncMissing.push(evidenceItem('sync-conflicts', 'sync', `${counted(sync.conflictCount, 'change', 'changes')} made on two devices still ${Number(sync.conflictCount) === 1 ? 'needs' : 'need'} sorting out.`, { severity: 'warning' }));
-    for (const m of syncMissing) globalMissingEvidence.push(m);
-    syncHealthy = !!sync.online && !!sync.sheetsConnected && !(Number(sync.failedCount) > 0) && !(Number(sync.conflictCount) > 0);
-  }
+  const { syncMissing, syncHealthy } = checkSync(sync, globalMissingEvidence);
 
   // 10. Strict historical FX audit (never mixes currencies without exact date/pair rate).
-  const fxConverted = [];
-  const fxUnconverted = [];
-  const fxMissing = [];
-  for (const item of fxItemsToCheck) {
-    const hit = lookupHistoricalFxRate(fxRates, item.date, item.from, reportingBase);
-    if (hit) {
-      fxConverted.push({
-        ...item,
-        to: reportingBase,
-        rate: hit.rate,
-        rateSource: hit.source,
-        convertedAmount: roundCents(item.amount * hit.rate),
-        status: 'converted',
-      });
-    } else {
-      fxUnconverted.push({
-        ...item,
-        to: reportingBase,
-        rate: null,
-        convertedAmount: null,
-        status: 'missing-fx-rate',
-      });
-      const miss = evidenceItem(
-        `missing-fx:${item.sourceId}`,
-        'fx',
-        `No historical ${item.from}->${reportingBase} rate for ${item.date || 'unknown date'} (${item.sourceId}). Currency kept separate.`,
-        { severity: 'warning', sourceId: item.sourceId, currency: item.from },
-      );
-      pushMissing(fxMissing, miss);
-    }
-  }
-  const hasAnyUnconverted = fxUnconverted.length > 0;
-  const consolidatedBaseTotal = hasAnyUnconverted
-    ? null
-    : roundCents(
-      (currencies.get(reportingBase)?.grossSales.value() || 0) +
-      fxConverted.filter((x) => x.kind === 'sale').reduce((n, x) => n + x.convertedAmount, 0),
-    );
+  const { fxConverted, fxUnconverted, fxMissing, hasAnyUnconverted, consolidatedBaseTotal } = convertToBase({ fxRates, reportingBase, currencies, pushMissing, fxItemsToCheck });
 
   // 11. Finalize per-currency profit traces (strictly separated by ISO currency).
-  const profitTrace = {};
-  const stripeByCurrency = {};
-  const taxByCurrency = {};
-  const outstandingByCurrency = {};
-  for (const [cur, acc] of [...currencies.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const trace = finalizeProfitTrace(acc);
-    profitTrace[cur] = trace;
-    stripeByCurrency[cur] = {
-      currency: cur,
-      gross: trace.stripeGross,
-      fees: trace.stripeFees,
-      refunds: trace.stripeRefunds,
-      payouts: trace.stripePayouts,
-      inTransit: trace.stripeInTransit,
-      variance: trace.stripeVariance,
-      sources: trace.sourceMap.stripe,
-      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'stripe'),
-    };
-    taxByCurrency[cur] = {
-      currency: cur,
-      collected: trace.taxCollected,
-      paid: trace.taxPaid,
-      net: trace.netTax,
-      sources: uniqueStrings([...trace.sourceMap.taxCollected, ...trace.sourceMap.taxPaid]),
-      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'tax' || m.area === 'receipts'),
-    };
-    outstandingByCurrency[cur] = {
-      currency: cur,
-      receivables: trace.outstandingReceivables,
-      payables: trace.outstandingPayables,
-      authorHeldPublisherCut: trace.authorHeldPublisherCut,
-      sources: uniqueStrings([...trace.sourceMap.outstandingReceivables, ...trace.sourceMap.outstandingPayables]),
-      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'stores' || m.area === 'authors'),
-    };
-  }
+  const { profitTrace, stripeByCurrency, taxByCurrency } = traceByCurrency(currencies);
 
   const fairsList = [...fairEvents.values()].map((ev) => ({
     ...ev,
@@ -1534,6 +835,154 @@ export function runMonthEndReview({
     ...backupSources,
   ]);
 
+  const sections = sectionsOf({ month, stripe, subscriptions, sync, backups, globalMissingEvidence, salesRecords, posRecords, missingReceiptItems, authorAccounts, storeDiscrepancies, openInvoices, monthTaxItems, stripeMissing, stripeSources, websiteSummary, bigCartelSummary, subMissing, subSources, duplicateSubscriptions, missingSubscriptions, customerMissing, customerSources, openFollowUps, uniqueBuyers, repeatBuyers, submissionsMissing, submissionCounts, submissionSources, openCallMissing, openCallSources, activeRounds, openCallWaiting, backupsMissing, backupSources, backupHealthy, backupAgeDays, syncMissing, syncHealthy, profitTrace, stripeByCurrency, taxByCurrency, fairsList });
+
+  return {
+    month,
+    baseCurrency: reportingBase,
+    currenciesSeparated: true,
+    profitTrace,
+    fx: {
+      baseCurrency: reportingBase,
+      converted: fxConverted,
+      unconverted: fxUnconverted,
+      consolidatedBaseTotal,
+      status: hasAnyUnconverted ? 'incomplete-missing-rates' : 'complete',
+      missingEvidence: fxMissing,
+    },
+    sections,
+    conflicts,
+    missingEvidence: globalMissingEvidence,
+    sources: allSources,
+    conclusion: `${counted(Object.keys(profitTrace).length, 'currency', 'currencies')} checked for ${month}. ${conflicts.length ? `${counted(conflicts.length, 'thing disagrees', 'things disagree')}, and ` : ''}${globalMissingEvidence.length ? `${counted(globalMissingEvidence.length, 'record is', 'records are')} missing or could not be checked.` : 'nothing is missing.'}`,
+  };
+}
+
+/** Only the publisher may read the month. */
+function requirePublisher(session, expectedPublisherUid) {
+  if (session !== undefined || expectedPublisherUid) {
+    const access = requirePublisherReviewAccess(session, expectedPublisherUid);
+    if (!access.allowed) {
+      const err = new Error(access.message);
+      err.code = access.reason;
+      throw err;
+    }
+  }
+}
+
+/** Walks every book: sales, costs, its author, its stores and its invoices. */
+function readBooks({ month, books, states, monthStart, monthEnd, reportingBase, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, postedOrderExpenses, expensedStripeCharges, salesRecords, posRecords, fairEvents, missingReceiptItems, authorAccounts, storeDiscrepancies, openInvoices, buyerOrders, monthTaxItems, fxItemsToCheck }) {
+  for (const [bookId, book] of Object.entries(books || {})) {
+    const state = states?.[bookId];
+    if (!state || state._loadFailed) {
+      pushMissing(globalMissingEvidence, evidenceItem(
+        `missing-state:${bookId}`,
+        'books',
+        `Book "${book?.title || bookId}" did not load; excluded from month totals.`,
+        { severity: 'error', sourceId: bookId },
+      ));
+      continue;
+    }
+
+    const bookCur = getBookCurrencyCode(book);
+    const hist = Array.isArray(state.hist) ? state.hist : [];
+
+    readSales({ month, reportingBase, currencies, pushMissing, ledgerOrderNums, salesRecords, posRecords, fairEvents, buyerOrders, monthTaxItems, fxItemsToCheck, bookId, book, hist });
+
+    // Book expenses
+    readBookCosts({ month, reportingBase, currencies, pushMissing, postedOrderExpenses, expensedStripeCharges, fairEvents, missingReceiptItems, monthTaxItems, fxItemsToCheck, bookId, book, state });
+
+    // Author royalties via calcArtistEarnings (chronological delta for `month`).
+    readAuthorAccount({ month, monthStart, monthEnd, currencies, pushMissing, authorAccounts, bookId, book, state, bookCur, hist });
+
+    // Store shelf vs ledger reconciliation (never infer a sale from a discrepancy).
+    readStores({ monthEnd, conflicts, pushMissing, storeDiscrepancies, bookId, state, bookCur });
+
+    // Open invoices via invoiceAmountOwed.
+    readOpenInvoices({ currencies, openInvoices, bookId, book, state });
+  }
+}
+
+/** Orders from one place they come in, checked against the books. Nothing is counted twice. */
+function auditChannelFeed(feed, area, label, { month, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, postedOrderExpenses, salesRecords }) {
+  const missing = [];
+  const matched = [];
+  const unmatched = [];
+  const sources = [];
+  if (!feed) {
+    const miss = evidenceItem(`missing-${area}`, area, `${label} feed was not provided.`, { severity: 'warning' });
+    missing.push(miss);
+    globalMissingEvidence.push(miss);
+    return {
+      area,
+      orders: 0,
+      matchedCount: 0,
+      unmatchedOrders: [],
+      sources: [],
+      missingEvidence: missing,
+      conclusion: `${label} orders could not be verified because no feed was supplied.`,
+    };
+  }
+  const orders = (Array.isArray(feed.orders) ? feed.orders : []).filter((o) => o && inMonth(o.date, month));
+  for (const ord of orders) {
+    const srcId = String(ord.id ?? ord.num ?? '');
+    const ordKey = normOrderKey(ord.num);
+    const cur = resolveCurrency(ord.currency);
+    const acc = ensureCurrency(currencies, cur);
+    sources.push(srcId);
+
+    if (ordKey && ledgerOrderNums.has(ordKey)) {
+      matched.push({ id: srcId, num: ord.num, currency: cur, ledgerId: ledgerOrderNums.get(ordKey).id });
+      // Postage: only fold matched orders into profitTrace so unrecorded orders
+      // never mix an expense with zero ledger revenue. Unknown null taints
+      // the currency's postage metric and is never coerced to 0.
+      if (ord.postage === null) {
+        acc.postage.add(null, srcId);
+        const miss = evidenceItem(
+          `unknown-postage:${srcId}`,
+          area,
+          `${label} order ${ord.num || srcId} has an unknown postage cost.`,
+          { severity: 'warning', sourceId: srcId, currency: cur },
+        );
+        pushMissing(missing, miss);
+      } else if (isKnownNumber(ord.postage) && Number(ord.postage) > 0 && !postedOrderExpenses.has(ordKey)) {
+        acc.postage.add(Number(ord.postage), srcId);
+      }
+    } else {
+      const conflict = {
+        id: `${area}-unmatched:${srcId}`,
+        kind: `${area}-unmatched-order`,
+        currency: cur,
+        orderNum: String(ord.num || ''),
+        total: isKnownNumber(ord.total) ? roundCents(Number(ord.total)) : null,
+        postage: isKnownNumber(ord.postage) ? roundCents(Number(ord.postage)) : (ord.postage === null ? null : undefined),
+        message: `${label} order ${ord.num || srcId} is missing from book sales history.`,
+        sources: [srcId],
+      };
+      unmatched.push(conflict);
+      conflicts.push(conflict);
+      const miss = evidenceItem(conflict.id, area, conflict.message, { severity: 'warning', sourceId: srcId, currency: cur });
+      pushMissing(missing, miss);
+    }
+  }
+  const ledgerChannelCount = salesRecords.filter((r) => r.type === 'sale' && (area === 'website' ? isWebsiteSale(r) : isBigCartelSale(r))).length;
+  return {
+    area,
+    orders: orders.length,
+    ledgerSales: ledgerChannelCount,
+    matchedCount: matched.length,
+    matched,
+    unmatchedOrders: unmatched,
+    sources: uniqueStrings(sources),
+    missingEvidence: missing,
+    conclusion: unmatched.length
+      ? `${label}: ${matched.length}/${orders.length} orders matched ledger; ${unmatched.length} unmatched.`
+      : `${label}: all ${orders.length} orders matched ledger.`,
+  };
+}
+
+/** The review, one section for each part of the shop. */
+function sectionsOf({ month, stripe, subscriptions, sync, backups, globalMissingEvidence, salesRecords, posRecords, missingReceiptItems, authorAccounts, storeDiscrepancies, openInvoices, monthTaxItems, stripeMissing, stripeSources, websiteSummary, bigCartelSummary, subMissing, subSources, duplicateSubscriptions, missingSubscriptions, customerMissing, customerSources, openFollowUps, uniqueBuyers, repeatBuyers, submissionsMissing, submissionCounts, submissionSources, openCallMissing, openCallSources, activeRounds, openCallWaiting, backupsMissing, backupSources, backupHealthy, backupAgeDays, syncMissing, syncHealthy, profitTrace, stripeByCurrency, taxByCurrency, fairsList }) {
   const sections = {
     sales: {
       count: salesRecords.length,
@@ -1635,26 +1084,697 @@ export function runMonthEndReview({
       conclusion: syncHealthy ? 'Sync is online and healthy.' : 'Sync has gaps or conflicts requiring review.',
     },
   };
+  return sections;
+}
 
-  return {
-    month,
-    baseCurrency: reportingBase,
-    currenciesSeparated: true,
-    profitTrace,
-    fx: {
-      baseCurrency: reportingBase,
-      converted: fxConverted,
-      unconverted: fxUnconverted,
-      consolidatedBaseTotal,
-      status: hasAnyUnconverted ? 'incomplete-missing-rates' : 'complete',
-      missingEvidence: fxMissing,
-    },
-    sections,
-    conflicts,
-    missingEvidence: globalMissingEvidence,
-    sources: allSources,
-    conclusion: `${counted(Object.keys(profitTrace).length, 'currency', 'currencies')} checked for ${month}. ${conflicts.length ? `${counted(conflicts.length, 'thing disagrees', 'things disagree')}, and ` : ''}${globalMissingEvidence.length ? `${counted(globalMissingEvidence.length, 'record is', 'records are')} missing or could not be checked.` : 'nothing is missing.'}`,
-  };
+/** The month's sales, returns and fairs for one book. */
+function readSales({ month, reportingBase, currencies, pushMissing, ledgerOrderNums, salesRecords, posRecords, fairEvents, buyerOrders, monthTaxItems, fxItemsToCheck, bookId, book, hist }) {
+  for (const h of hist) {
+    if (!h || h.voided || h.gratuity || h.chan === 'Gratuity') continue;
+    if (!inMonth(h.date, month)) continue;
+    const srcId = String(h.id ?? h.sheetsId ?? h.num ?? `${bookId}:${h.date}`);
+    const cur = resolveCurrency(h.cur || h.currency, book);
+    const acc = ensureCurrency(currencies, cur);
+
+    if (h.num) ledgerOrderNums.set(normOrderKey(h.num), { id: srcId, bookId, cur, entry: h });
+
+    if (isReturnEntry(h)) {
+      const retRaw = h.returnedAmount !== undefined
+        ? h.returnedAmount
+        : (isKnownNumber(h.qty) && isKnownNumber(h.price)
+          ? roundCents(Math.abs(Number(h.qty)) * Number(h.price))
+          : null);
+      acc.returns.add(retRaw, srcId);
+      if (!isKnownNumber(retRaw)) {
+        pushMissing(null, evidenceItem(
+          `unknown-return:${srcId}`,
+          'sales',
+          `Return ${srcId} has no usable amount.`,
+          { severity: 'error', sourceId: srcId, currency: cur },
+        ));
+      }
+      if (h.tax !== undefined) {
+        acc.taxCollected.add(isKnownNumber(h.tax) ? Number(h.tax) : null, srcId);
+        monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'collected', amount: isKnownNumber(h.tax) ? Number(h.tax) : null });
+      }
+      salesRecords.push({ id: srcId, bookId, currency: cur, type: 'return', amount: isKnownNumber(retRaw) ? roundCents(Number(retRaw)) : null });
+      continue;
+    }
+
+    if (h.consignmentLink) continue;
+
+    const grossRaw = isKnownNumber(h.qty) && isKnownNumber(h.price)
+      ? roundCents(Number(h.qty) * Number(h.price))
+      : null;
+    const discRaw = h.discount === undefined ? 0 : (isKnownNumber(h.discount) ? roundCents(Math.max(0, Number(h.discount))) : null);
+    acc.grossSales.add(grossRaw, srcId);
+    acc.discounts.add(discRaw, srcId);
+    if (grossRaw === null) {
+      pushMissing(null, evidenceItem(
+        `unknown-sale:${srcId}`,
+        'sales',
+        `Sale ${srcId} is missing quantity or unit price.`,
+        { severity: 'error', sourceId: srcId, currency: cur },
+      ));
+    }
+    if (discRaw === null) {
+      pushMissing(null, evidenceItem(
+        `unknown-discount:${srcId}`,
+        'sales',
+        `Sale ${srcId} has an unknown discount value.`,
+        { severity: 'warning', sourceId: srcId, currency: cur },
+      ));
+    }
+    if (h.tax !== undefined) {
+      acc.taxCollected.add(isKnownNumber(h.tax) ? Number(h.tax) : null, srcId);
+      monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'collected', amount: isKnownNumber(h.tax) ? Number(h.tax) : null });
+      if (!isKnownNumber(h.tax)) {
+        pushMissing(null, evidenceItem(
+          `unknown-tax:${srcId}`,
+          'tax',
+          `Sale ${srcId} has an unknown tax amount.`,
+          { severity: 'warning', sourceId: srcId, currency: cur },
+        ));
+      }
+    }
+    if (h.printCost !== undefined && !isKnownNumber(h.printCost)) {
+      acc.printCosts.add(null, srcId);
+      pushMissing(null, evidenceItem(
+        `unknown-print-cost:${srcId}`,
+        'sales',
+        `Sale ${srcId} has an unknown print cost.`,
+        { severity: 'warning', sourceId: srcId, currency: cur },
+      ));
+    }
+
+    if (cur !== reportingBase && isKnownNumber(grossRaw)) {
+      fxItemsToCheck.push({ sourceId: srcId, date: isoDay(h.date), from: cur, amount: grossRaw, kind: 'sale' });
+    }
+
+    const saleRow = {
+      id: srcId,
+      bookId,
+      currency: cur,
+      type: 'sale',
+      chan: String(h.chan || ''),
+      qty: isKnownNumber(h.qty) ? Number(h.qty) : null,
+      gross: grossRaw,
+      discount: discRaw,
+      artistPending: !!h.artistPending,
+    };
+    salesRecords.push(saleRow);
+
+    if (isPosSale(h)) posRecords.push(saleRow);
+
+    if (isFairSale(h)) {
+      const key = `${String(h.event || 'Unnamed fair')}::${cur}`;
+      if (!fairEvents.has(key)) {
+        fairEvents.set(key, {
+          event: String(h.event || 'Unnamed fair'),
+          currency: cur,
+          copies: 0,
+          gross: 0,
+          discounts: 0,
+          boothFees: 0,
+          sources: [],
+          missingEvidence: [],
+        });
+      }
+      const ev = fairEvents.get(key);
+      ev.copies += Number(h.qty) || 0;
+      if (isKnownNumber(grossRaw)) ev.gross = roundCents(ev.gross + grossRaw);
+      if (isKnownNumber(discRaw)) ev.discounts = roundCents(ev.discounts + discRaw);
+      ev.sources.push(srcId);
+    }
+
+    const email = String(h.shipEmail || h.email || h.customerEmail || h.customer?.email || '').trim().toLowerCase();
+    if (email) {
+      if (!buyerOrders.has(email)) buyerOrders.set(email, new Set());
+      buyerOrders.get(email).add(h.num ? `${h.chan || ''}|${h.num}` : srcId);
+    }
+  }
+}
+
+/** The month's costs for one book. */
+function readBookCosts({ month, reportingBase, currencies, pushMissing, postedOrderExpenses, expensedStripeCharges, fairEvents, missingReceiptItems, monthTaxItems, fxItemsToCheck, bookId, book, state }) {
+  for (const exp of Array.isArray(state.expenses) ? state.expenses : []) {
+    if (!exp || exp.voided || exp.deleted || isGratuityExpense(exp)) continue;
+    if (!inMonth(exp.date, month)) continue;
+    const srcId = String(exp.id ?? `${bookId}:exp:${exp.date}`);
+    const cur = resolveCurrency(exp.currency || exp.origCurrency, book);
+    const acc = ensureCurrency(currencies, cur);
+    const bucket = classifyExpense(exp);
+    const amtRaw = isKnownNumber(exp.amount) ? roundCents(Number(exp.amount)) : null;
+
+    acc[bucket].add(amtRaw, srcId);
+    if (amtRaw === null) {
+      pushMissing(null, evidenceItem(
+        `unknown-expense:${srcId}`,
+        'expenses',
+        `Expense ${srcId} (${exp.desc || bucket}) has an unknown amount.`,
+        { severity: 'error', sourceId: srcId, currency: cur },
+      ));
+    }
+
+    if (bucket === 'postage') {
+      if (exp.orderNum) postedOrderExpenses.add(normOrderKey(exp.orderNum));
+      const refMatch = /^(?:shippo|canadapost|postage|chitchats):(.+)$/i.exec(String(exp.ref || ''));
+      if (refMatch) postedOrderExpenses.add(normOrderKey(refMatch[1]));
+    }
+    if (exp.stripeChargeId) expensedStripeCharges.add(String(exp.stripeChargeId));
+    if (exp.event && bucket === 'fees' && isKnownNumber(amtRaw)) {
+      const key = `${String(exp.event)}::${cur}`;
+      if (!fairEvents.has(key)) {
+        fairEvents.set(key, {
+          event: String(exp.event),
+          currency: cur,
+          copies: 0,
+          gross: 0,
+          discounts: 0,
+          boothFees: 0,
+          sources: [],
+          missingEvidence: [],
+        });
+      }
+      const ev = fairEvents.get(key);
+      ev.boothFees = roundCents(ev.boothFees + amtRaw);
+      ev.sources.push(srcId);
+    }
+
+    if (exp.tax !== undefined) {
+      acc.taxPaid.add(isKnownNumber(exp.tax) ? Number(exp.tax) : null, srcId);
+      monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'paid', amount: isKnownNumber(exp.tax) ? Number(exp.tax) : null });
+      if (!isKnownNumber(exp.tax)) {
+        pushMissing(null, evidenceItem(
+          `unknown-exp-tax:${srcId}`,
+          'tax',
+          `Expense ${srcId} has an unknown tax amount.`,
+          { severity: 'warning', sourceId: srcId, currency: cur },
+        ));
+      }
+    }
+
+    if (expenseMissingReceipt(exp)) {
+      const miss = evidenceItem(
+        `missing-receipt:${srcId}`,
+        'receipts',
+        `Expense ${srcId} (${exp.desc || 'untitled'}) is missing a receipt.`,
+        { severity: 'warning', sourceId: srcId, currency: cur },
+      );
+      missingReceiptItems.push(miss);
+      pushMissing(null, miss);
+    }
+
+    if (cur !== reportingBase && isKnownNumber(amtRaw)) {
+      fxItemsToCheck.push({ sourceId: srcId, date: isoDay(exp.date), from: cur, amount: amtRaw, kind: 'expense' });
+    }
+  }
+}
+
+/** What one book's author is owed at the end of the month. */
+function readAuthorAccount({ month, monthStart, monthEnd, currencies, pushMissing, authorAccounts, bookId, book, state, bookCur, hist }) {
+  const histThroughEnd = hist.filter((h) => h && isoDay(h.date) <= monthEnd);
+  const histBeforeStart = hist.filter((h) => h && isoDay(h.date) < monthStart);
+  const earningsEnd = calcArtistEarnings(book, { ...state, hist: histThroughEnd });
+  const earningsBefore = calcArtistEarnings(book, { ...state, hist: histBeforeStart });
+  const acc = ensureCurrency(currencies, bookCur);
+  const hasMonthSales = hist.some((h) => h && !h.voided && !h.gratuity && inMonth(h.date, month) && Number(h.qty) > 0);
+
+  if (!earningsEnd) {
+    if (book.authorId && hasMonthSales) {
+      acc.royalties.add(null, `author:${bookId}`);
+      pushMissing(null, evidenceItem(
+        `missing-tiers:${bookId}`,
+        'authors',
+        `Book "${book.title || bookId}" has an author and monthly sales but no profit tiers configured.`,
+        { severity: 'error', sourceId: bookId, currency: bookCur },
+      ));
+    }
+    authorAccounts.push({
+      bookId,
+      authorId: book.authorId || '',
+      authorName: book.authorName || '',
+      currency: bookCur,
+      monthEarned: book.authorId && hasMonthSales ? null : 0,
+      owedToArtist: null,
+      owedByArtist: null,
+      publisherCutHeldByArtist: null,
+      sources: [bookId],
+    });
+  } else {
+    const monthEarned = roundCents(earningsEnd.totalArtistEarned - (earningsBefore?.totalArtistEarned || 0));
+    const payoutsInMonth = (state.artistPayouts || []).filter((p) => p && !p.voided && inMonth(p.date, month));
+    const monthPaid = payoutsInMonth.reduce((n, p) => roundCents(n + (Number(p.amount) || 0)), 0);
+    const roySources = uniqueStrings([
+      bookId,
+      ...histThroughEnd.filter((h) => inMonth(h.date, month) && !h.voided && !h.gratuity && Number(h.qty) > 0).map((h) => h.id ?? h.num ?? h.date),
+      ...payoutsInMonth.map((p) => p.id),
+    ]);
+    acc.royalties.add(monthEarned, `royalties:${bookId}`);
+    acc.outstandingPayables.add(earningsEnd.owedToArtist, `royalty-balance:${bookId}`);
+    acc.authorHeldPublisherCut.add(earningsEnd.publisherCutHeldByArtist, `held-cut:${bookId}`);
+    authorAccounts.push({
+      bookId,
+      authorId: book.authorId || '',
+      authorName: book.authorName || '',
+      currency: bookCur,
+      monthEarned,
+      monthPaid,
+      totalArtistEarned: earningsEnd.totalArtistEarned,
+      owedToArtist: earningsEnd.owedToArtist,
+      owedByArtist: earningsEnd.owedByArtist,
+      netPayable: earningsEnd.netPayable,
+      publisherCutHeldByArtist: earningsEnd.publisherCutHeldByArtist,
+      sources: roySources,
+    });
+  }
+}
+
+/** Stores whose count doesn't add up, for one book. */
+function readStores({ monthEnd, conflicts, pushMissing, storeDiscrepancies, bookId, state, bookCur }) {
+  const byStore = new Map();
+  for (const st of Array.isArray(state.stores) ? state.stores : []) {
+    if (!st || st.id == null) continue;
+    const shelf = (Number(st.sent) || 0) - (Number(st.sold) || 0) - (Number(st.returned) || 0);
+    byStore.set(String(st.id), { id: String(st.id), name: String(st.name || st.id), shelf, ledgerShelf: 0, sources: [String(st.id)] });
+  }
+  for (const e of Array.isArray(state.ledger) ? state.ledger : []) {
+    if (!e || e.voided || !['Shipment', 'Return', 'Sale'].includes(e.type)) continue;
+    if (isIsoDay(e.date) && e.date > monthEnd) continue;
+    const st = byStore.get(String(e.storeId));
+    if (!st) continue;
+    st.ledgerShelf += (e.type === 'Shipment' ? 1 : -1) * (Number(e.qty) || 0);
+    if (e.id != null) st.sources.push(String(e.id));
+  }
+  for (const st of byStore.values()) {
+    if (st.shelf !== st.ledgerShelf) {
+      const conflict = {
+        id: `store-discrepancy:${bookId}:${st.id}`,
+        kind: 'store-shelf-discrepancy',
+        bookId,
+        storeId: st.id,
+        currency: bookCur,
+        message: `${st.name}: shelf count (${st.shelf}) differs from ledger (${st.ledgerShelf}). Not treated as a sale.`,
+        inferredSale: false,
+        sources: uniqueStrings(st.sources),
+      };
+      storeDiscrepancies.push(conflict);
+      conflicts.push(conflict);
+      pushMissing(null, evidenceItem(
+        conflict.id,
+        'stores',
+        conflict.message,
+        { severity: 'warning', sourceId: st.id, currency: bookCur },
+      ));
+    }
+  }
+}
+
+/** Invoices still waiting to be paid, for one book. */
+function readOpenInvoices({ currencies, openInvoices, bookId, book, state }) {
+  for (const inv of Array.isArray(state.invoices) ? state.invoices : []) {
+    if (!inv || ['paid', 'cancelled'].includes(inv.status)) continue;
+    const cur = resolveCurrency(inv.currencyCode || inv.currency || inv.cur, book);
+    const owed = roundCents(invoiceAmountOwed(inv));
+    const invId = String(inv.id ?? inv.num ?? '');
+    ensureCurrency(currencies, cur).outstandingReceivables.add(owed, invId);
+    openInvoices.push({
+      id: invId,
+      num: String(inv.num || ''),
+      bookId,
+      storeId: String(inv.storeId || ''),
+      status: String(inv.status || ''),
+      currency: cur,
+      owed,
+      dueDate: isoDay(inv.dueDate),
+    });
+  }
+}
+
+/** The month's costs that belong to no single book. */
+function readBusinessCosts({ month, taxCenter, reportingBase, currencies, pushMissing, missingReceiptItems, monthTaxItems, fxItemsToCheck, subChargeCounts }) {
+  const businessExpenses = Array.isArray(taxCenter?.businessExpenses) ? taxCenter.businessExpenses : [];
+  for (const exp of businessExpenses) {
+    if (!exp || exp.voided || exp.deleted || isGratuityExpense(exp)) continue;
+    if (!inMonth(exp.date, month)) continue;
+    const srcId = String(exp.id ?? `biz:${exp.date}`);
+    const cur = resolveCurrency(exp.currency || exp.origCurrency || reportingBase);
+    const acc = ensureCurrency(currencies, cur);
+    const bucket = classifyExpense(exp);
+    const amtRaw = isKnownNumber(exp.amount) ? roundCents(Number(exp.amount)) : null;
+
+    acc[bucket].add(amtRaw, srcId);
+    if (amtRaw === null) {
+      pushMissing(null, evidenceItem(
+        `unknown-biz-expense:${srcId}`,
+        'expenses',
+        `Business expense ${srcId} has an unknown amount.`,
+        { severity: 'error', sourceId: srcId, currency: cur },
+      ));
+    }
+    if (exp.tax !== undefined) {
+      acc.taxPaid.add(isKnownNumber(exp.tax) ? Number(exp.tax) : null, srcId);
+      monthTaxItems.push({ sourceId: srcId, currency: cur, kind: 'paid', amount: isKnownNumber(exp.tax) ? Number(exp.tax) : null });
+    }
+    if (expenseMissingReceipt(exp)) {
+      const miss = evidenceItem(
+        `missing-receipt:${srcId}`,
+        'receipts',
+        `Business expense ${srcId} (${exp.desc || 'untitled'}) is missing a receipt.`,
+        { severity: 'warning', sourceId: srcId, currency: cur },
+      );
+      missingReceiptItems.push(miss);
+      pushMissing(null, miss);
+    }
+    if (exp.subscriptionId) {
+      const k = String(exp.subscriptionId);
+      if (!subChargeCounts.has(k)) subChargeCounts.set(k, []);
+      subChargeCounts.get(k).push({ id: srcId, currency: cur, amount: amtRaw });
+    }
+    if (cur !== reportingBase && isKnownNumber(amtRaw)) {
+      fxItemsToCheck.push({ sourceId: srcId, date: isoDay(exp.date), from: cur, amount: amtRaw, kind: 'business-expense' });
+    }
+  }
+}
+
+/** Stripe's payments against the books. */
+function checkStripe({ month, stripe, currencies, globalMissingEvidence, conflicts, pushMissing, ledgerOrderNums, expensedStripeCharges }) {
+  const stripeMissing = [];
+  const stripeSources = [];
+  if (!stripe) {
+    stripeMissing.push(evidenceItem('missing-stripe', 'stripe', 'Stripe feed was not provided.', { severity: 'warning' }));
+    globalMissingEvidence.push(stripeMissing[0]);
+  } else {
+    for (const ch of Array.isArray(stripe.charges) ? stripe.charges : []) {
+      if (!ch || !inMonth(ch.date, month)) continue;
+      const srcId = String(ch.id || '');
+      const cur = resolveCurrency(ch.currency);
+      const acc = ensureCurrency(currencies, cur);
+      stripeSources.push(srcId);
+      acc.stripeGross.add(isKnownNumber(ch.gross) ? Number(ch.gross) : null, srcId);
+      acc.stripeFees.add(isKnownNumber(ch.fee) ? Number(ch.fee) : null, srcId);
+      if (!isKnownNumber(ch.fee)) {
+        const miss = evidenceItem(`unknown-stripe-fee:${srcId}`, 'stripe', `Stripe charge ${srcId} has an unknown processing fee.`, { severity: 'error', sourceId: srcId, currency: cur });
+        pushMissing(stripeMissing, miss);
+      }
+      // Include Stripe fee in profitTrace unless an expense row already tracks this charge.
+      if (!expensedStripeCharges.has(srcId)) {
+        acc.fees.add(isKnownNumber(ch.fee) ? Number(ch.fee) : null, srcId);
+      }
+      if (!ch.orderNum || !ledgerOrderNums.has(normOrderKey(ch.orderNum))) {
+        const conflict = {
+          id: `stripe-unmatched:${srcId}`,
+          kind: 'stripe-unmatched-charge',
+          currency: cur,
+          amount: isKnownNumber(ch.gross) ? roundCents(Number(ch.gross)) : null,
+          message: `Stripe charge ${srcId} does not match a recorded sale in ${month}.`,
+          sources: [srcId],
+        };
+        conflicts.push(conflict);
+        const miss = evidenceItem(conflict.id, 'stripe', conflict.message, { severity: 'warning', sourceId: srcId, currency: cur });
+        pushMissing(stripeMissing, miss);
+      }
+    }
+    for (const rf of Array.isArray(stripe.refunds) ? stripe.refunds : []) {
+      if (!rf || !inMonth(rf.date, month)) continue;
+      const srcId = String(rf.id || '');
+      const cur = resolveCurrency(rf.currency);
+      stripeSources.push(srcId);
+      ensureCurrency(currencies, cur).stripeRefunds.add(isKnownNumber(rf.amount) ? Number(rf.amount) : null, srcId);
+    }
+    for (const po of Array.isArray(stripe.payouts) ? stripe.payouts : []) {
+      if (!po || !inMonth(po.date, month)) continue;
+      const srcId = String(po.id || '');
+      const cur = resolveCurrency(po.currency);
+      const acc = ensureCurrency(currencies, cur);
+      stripeSources.push(srcId);
+      if (po.status === 'in_transit' || po.status === 'pending') {
+        acc.stripeInTransit.add(isKnownNumber(po.amount) ? Number(po.amount) : null, srcId);
+      } else {
+        acc.stripePayouts.add(isKnownNumber(po.amount) ? Number(po.amount) : null, srcId);
+      }
+    }
+  }
+  return { stripeMissing, stripeSources };
+}
+
+/** Subscriptions: paid twice, or not seen this month. */
+function checkSubscriptions({ month, subscriptions, globalMissingEvidence, conflicts, pushMissing, subChargeCounts }) {
+  const subMissing = [];
+  const subSources = [];
+  const duplicateSubscriptions = [];
+  const missingSubscriptions = [];
+  if (!subscriptions) {
+    const miss = evidenceItem('missing-subscriptions', 'subscriptions', 'Subscriptions list was not provided.', { severity: 'warning' });
+    subMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  } else {
+    for (const sub of subscriptions) {
+      if (!sub || sub.status !== 'active') continue;
+      const sid = String(sub.id || '');
+      subSources.push(sid);
+      const charges = subChargeCounts.get(sid) || [];
+      if (charges.length > 1) {
+        const conflict = {
+          id: `sub-duplicate:${sid}`,
+          kind: 'duplicate-subscription',
+          currency: resolveCurrency(sub.currency),
+          subscriptionId: sid,
+          message: `Subscription "${sub.name || sid}" was charged ${charges.length} times in ${month}.`,
+          sources: uniqueStrings([sid, ...charges.map((c) => c.id)]),
+        };
+        duplicateSubscriptions.push(conflict);
+        conflicts.push(conflict);
+        const miss = evidenceItem(conflict.id, 'subscriptions', conflict.message, { severity: 'warning', sourceId: sid, currency: conflict.currency });
+        pushMissing(subMissing, miss);
+      } else if (charges.length === 0) {
+        const miss = evidenceItem(
+          `sub-missing-charge:${sid}`,
+          'subscriptions',
+          `Active subscription "${sub.name || sid}" has no recorded charge in ${month}.`,
+          { severity: 'info', sourceId: sid, currency: resolveCurrency(sub.currency) },
+        );
+        missingSubscriptions.push(miss);
+        pushMissing(subMissing, miss);
+      }
+    }
+  }
+  return { subMissing, subSources, duplicateSubscriptions, missingSubscriptions };
+}
+
+/** Customers waiting for a follow-up. */
+function checkCustomers(customers, globalMissingEvidence) {
+  const customerMissing = [];
+  const customerSources = [];
+  const openFollowUps = [];
+  if (Array.isArray(customers)) {
+    for (const c of customers) {
+      if (!c) continue;
+      customerSources.push(String(c.id || c.email || ''));
+      if (c.followUpStatus === 'open') {
+        openFollowUps.push({ id: String(c.id || ''), email: String(c.email || ''), note: String(c.note || '') });
+        customerMissing.push(evidenceItem(
+          `customer-followup:${c.id || c.email}`,
+          'customers',
+          `Open customer follow-up for ${c.email || c.id}${c.note ? `: ${c.note}` : ''}.`,
+          { severity: 'info', sourceId: String(c.id || c.email || '') },
+        ));
+        globalMissingEvidence.push(customerMissing[customerMissing.length - 1]);
+      }
+    }
+  } else {
+    const miss = evidenceItem('missing-customers', 'customers', 'Customer follow-up list was not provided.', { severity: 'info' });
+    customerMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  }
+  return { customerMissing, customerSources, openFollowUps };
+}
+
+/** Submissions by where they stand. */
+function checkSubmissions(submissions, globalMissingEvidence) {
+  const submissionsMissing = [];
+  const submissionCounts = { total: 0, submitted: 0, reviewing: 0, accepted: 0, declined: 0, awaitingReply: 0 };
+  const submissionSources = [];
+  if (Array.isArray(submissions)) {
+    for (const s of submissions) {
+      if (!s) continue;
+      submissionCounts.total += 1;
+      submissionSources.push(String(s.id || ''));
+      if (s.status === 'submitted') submissionCounts.submitted += 1;
+      else if (s.status === 'reviewing') submissionCounts.reviewing += 1;
+      else if (s.status === 'accepted') submissionCounts.accepted += 1;
+      else if (s.status === 'declined') submissionCounts.declined += 1;
+      if (s.awaitingReply) {
+        submissionCounts.awaitingReply += 1;
+        const miss = evidenceItem(`submission-awaiting:${s.id}`, 'submissions', `Submission ${s.id} (${s.authorName || 'author'}) is awaiting a reply.`, { severity: 'info', sourceId: String(s.id || '') });
+        submissionsMissing.push(miss);
+        globalMissingEvidence.push(miss);
+      }
+    }
+  } else {
+    const miss = evidenceItem('missing-submissions', 'submissions', 'Submissions feed was not provided.', { severity: 'info' });
+    submissionsMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  }
+  return { submissionsMissing, submissionCounts, submissionSources };
+}
+
+/** Open call rounds still waiting for an answer. */
+function checkOpenCall(openCall, globalMissingEvidence) {
+  const openCallMissing = [];
+  const openCallSources = [];
+  const activeRounds = Array.isArray(openCall?.activeRounds) ? openCall.activeRounds : (Array.isArray(openCall) ? openCall : null);
+  let openCallWaiting = 0;
+  if (!activeRounds) {
+    const miss = evidenceItem('missing-opencall', 'openCall', 'Open Call status was not provided.', { severity: 'info' });
+    openCallMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  } else {
+    for (const r of activeRounds) {
+      if (!r) continue;
+      openCallSources.push(String(r.id || r.title || ''));
+      openCallWaiting += Number(r.waiting) || 0;
+    }
+    if (openCallWaiting > 0) {
+      const miss = evidenceItem('opencall-waiting', 'openCall', `${openCallWaiting} Open Call entries are waiting for review.`, { severity: 'info', sourceId: openCallSources[0] || '' });
+      openCallMissing.push(miss);
+      globalMissingEvidence.push(miss);
+    }
+  }
+  return { openCallMissing, openCallSources, activeRounds, openCallWaiting };
+}
+
+/** How old the latest backup is. */
+function checkBackups(backups, monthEnd, globalMissingEvidence) {
+  const backupsMissing = [];
+  const backupSources = [];
+  let backupHealthy = false;
+  let backupAgeDays = null;
+  if (!backups?.latest) {
+    const miss = evidenceItem('missing-backup', 'backups', 'No backup snapshot was found for this month.', { severity: 'error' });
+    backupsMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  } else {
+    const latest = backups.latest;
+    backupSources.push(String(latest.id || latest.date || ''));
+    const latestDay = isoDay(latest.date);
+    if (latestDay) {
+      backupAgeDays = Math.max(0, Math.round((Date.parse(monthEnd) - Date.parse(latestDay)) / 86400000));
+    }
+    backupHealthy = !!latest.verified && backupAgeDays !== null && backupAgeDays <= 14;
+    if (!latest.verified) {
+      const miss = evidenceItem('unverified-backup', 'backups', `Latest backup (${latest.id || latestDay}) has not been verified.`, { severity: 'error', sourceId: String(latest.id || '') });
+      backupsMissing.push(miss);
+      globalMissingEvidence.push(miss);
+    } else if (backupAgeDays === null || backupAgeDays > 14) {
+      const miss = evidenceItem('stale-backup', 'backups', `Latest backup is ${backupAgeDays ?? 'unknown'} days old at month end.`, { severity: 'warning', sourceId: String(latest.id || '') });
+      backupsMissing.push(miss);
+      globalMissingEvidence.push(miss);
+    }
+  }
+  return { backupsMissing, backupSources, backupHealthy, backupAgeDays };
+}
+
+/** Whether everything has been saved to the cloud. */
+function checkSync(sync, globalMissingEvidence) {
+  const syncMissing = [];
+  let syncHealthy = false;
+  if (!sync) {
+    const miss = evidenceItem('missing-sync', 'sync', 'Sync health report was not provided.', { severity: 'warning' });
+    syncMissing.push(miss);
+    globalMissingEvidence.push(miss);
+  } else {
+    if (!sync.online) syncMissing.push(evidenceItem('sync-offline', 'sync', 'Device is offline; shared records may be stale.', { severity: 'warning' }));
+    if (!sync.sheetsConnected) syncMissing.push(evidenceItem('sync-sheets-disconnected', 'sync', 'Google Sheet is disconnected.', { severity: 'warning' }));
+    if ((Number(sync.failedCount) || 0) > 0) syncMissing.push(evidenceItem('sync-failed', 'sync', `${sync.failedCount} sync write(s) failed.`, { severity: 'error' }));
+    if ((Number(sync.conflictCount) || 0) > 0) syncMissing.push(evidenceItem('sync-conflicts', 'sync', `${counted(sync.conflictCount, 'change', 'changes')} made on two devices still ${Number(sync.conflictCount) === 1 ? 'needs' : 'need'} sorting out.`, { severity: 'warning' }));
+    for (const m of syncMissing) globalMissingEvidence.push(m);
+    syncHealthy = !!sync.online && !!sync.sheetsConnected && !(Number(sync.failedCount) > 0) && !(Number(sync.conflictCount) > 0);
+  }
+  return { syncMissing, syncHealthy };
+}
+
+/** Everything in another currency, turned into the shop's own. */
+function convertToBase({ fxRates, reportingBase, currencies, pushMissing, fxItemsToCheck }) {
+  const fxConverted = [];
+  const fxUnconverted = [];
+  const fxMissing = [];
+  for (const item of fxItemsToCheck) {
+    const hit = lookupHistoricalFxRate(fxRates, item.date, item.from, reportingBase);
+    if (hit) {
+      fxConverted.push({
+        ...item,
+        to: reportingBase,
+        rate: hit.rate,
+        rateSource: hit.source,
+        convertedAmount: roundCents(item.amount * hit.rate),
+        status: 'converted',
+      });
+    } else {
+      fxUnconverted.push({
+        ...item,
+        to: reportingBase,
+        rate: null,
+        convertedAmount: null,
+        status: 'missing-fx-rate',
+      });
+      const miss = evidenceItem(
+        `missing-fx:${item.sourceId}`,
+        'fx',
+        `No historical ${item.from}->${reportingBase} rate for ${item.date || 'unknown date'} (${item.sourceId}). Currency kept separate.`,
+        { severity: 'warning', sourceId: item.sourceId, currency: item.from },
+      );
+      pushMissing(fxMissing, miss);
+    }
+  }
+  const hasAnyUnconverted = fxUnconverted.length > 0;
+  const consolidatedBaseTotal = hasAnyUnconverted
+    ? null
+    : roundCents(
+      (currencies.get(reportingBase)?.grossSales.value() || 0) +
+      fxConverted.filter((x) => x.kind === 'sale').reduce((n, x) => n + x.convertedAmount, 0),
+    );
+  return { fxConverted, fxUnconverted, fxMissing, hasAnyUnconverted, consolidatedBaseTotal };
+}
+
+/** The month's profit in each currency, with where each figure came from. */
+function traceByCurrency(currencies) {
+  const profitTrace = {};
+  const stripeByCurrency = {};
+  const taxByCurrency = {};
+  const outstandingByCurrency = {};
+  for (const [cur, acc] of [...currencies.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const trace = finalizeProfitTrace(acc);
+    profitTrace[cur] = trace;
+    stripeByCurrency[cur] = {
+      currency: cur,
+      gross: trace.stripeGross,
+      fees: trace.stripeFees,
+      refunds: trace.stripeRefunds,
+      payouts: trace.stripePayouts,
+      inTransit: trace.stripeInTransit,
+      variance: trace.stripeVariance,
+      sources: trace.sourceMap.stripe,
+      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'stripe'),
+    };
+    taxByCurrency[cur] = {
+      currency: cur,
+      collected: trace.taxCollected,
+      paid: trace.taxPaid,
+      net: trace.netTax,
+      sources: uniqueStrings([...trace.sourceMap.taxCollected, ...trace.sourceMap.taxPaid]),
+      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'tax' || m.area === 'receipts'),
+    };
+    outstandingByCurrency[cur] = {
+      currency: cur,
+      receivables: trace.outstandingReceivables,
+      payables: trace.outstandingPayables,
+      authorHeldPublisherCut: trace.authorHeldPublisherCut,
+      sources: uniqueStrings([...trace.sourceMap.outstandingReceivables, ...trace.sourceMap.outstandingPayables]),
+      missingEvidence: trace.missingEvidence.filter((m) => m.area === 'stores' || m.area === 'authors'),
+    };
+  }
+  return { profitTrace, stripeByCurrency, taxByCurrency };
 }
 
 const DEFAULT_RECONCILE_FIELDS = [
@@ -1804,7 +1924,7 @@ export function createMetricsTracker() {
       duplicatesPrevented.push({ id: key, area: String(area), kind: String(kind), sourceId: String(sourceId), at });
       return true;
     },
-    recordUnresolved({ id, area = 'overview', reason = '', blocking = false, at = new Date().toISOString() } = {}) {
+    recordUnresolved(/** @type {{ id?: any, area?: string, reason?: string, blocking?: boolean, at?: any }} */ { id, area = 'overview', reason = '', blocking = false, at = new Date().toISOString() } = {}) {
       const key = String(id || `task-${unresolved.size + 1}`);
       unresolved.set(key, { id: key, area: String(area), reason: String(reason), blocking: !!blocking, at });
       return key;

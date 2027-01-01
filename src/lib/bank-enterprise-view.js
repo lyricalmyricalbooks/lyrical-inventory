@@ -143,7 +143,7 @@ export function renderAccountChips({
  * Search, sort, optional Group shops toggle, and collapsible Filters panel
  * (direction, status, min/max $, Reset, Export CSV, Audit log).
  */
-export function renderEnterpriseToolbar({
+export function renderEnterpriseToolbar(/** @type {{ filters?: Record<string, any>, sort?: Record<string, any>, auditCount?: number, showAudit?: boolean, filtersOpen?: boolean, groupShops?: boolean, showGroupToggle?: boolean, hidePersonal?: boolean, showHidePersonal?: boolean, accountChips?: string }} */ {
   filters = {},
   sort = { col: 'date', dir: 'desc' },
   auditCount = 0,
@@ -456,7 +456,7 @@ export function renderRegisterView({
  * Full Statement-Cycle Reconciliation Workspace with live $0.00 balance equation,
  * discrepancy diagnostics, period lock guard, CSV/print export, and history.
  */
-export function renderReconcileView({
+export function renderReconcileView(/** @type {{ accounts?: any[], activeRecon?: Record<string, any>, reconRows?: any[], reconSummary?: Record<string, any>, diagnostics?: any[], history?: any[], reconFilters?: Record<string, any>, currency?: string }} */ {
   accounts = [],
   activeRecon = {},
   reconRows = [],
@@ -595,7 +595,7 @@ export function renderReconcileView({
 /**
  * Priority multi-condition rules engine UI + percentage split template builder + Test preview.
  */
-export function renderEnterpriseRulesView({
+export function renderEnterpriseRulesView(/** @type {{ rules?: any[], draft?: Record<string, any>, preview?: any, categories?: any[], books?: Record<string, any>, currency?: string }} */ {
   rules = [],
   draft = {},
   preview = null,
@@ -739,7 +739,7 @@ export function renderEnterpriseRulesView({
 /**
  * 3-tab Transaction Inspector Drawer: Details / Multi-Split / Find Match.
  */
-export function renderInspectorDrawer({
+export function renderInspectorDrawer(/** @type {{ line?: any, tab?: string, isLocked?: boolean, lockRecon?: any, details?: Record<string, any>, splitDraft?: any[], matchQuery?: string, matchCandidates?: any[], selectedMatchIds?: Set<any>, categories?: any[], books?: Record<string, any>, currency?: string, isMoneyIn?: boolean }} */ {
   line,
   tab = 'details',
   isLocked = false,

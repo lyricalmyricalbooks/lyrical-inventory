@@ -73,7 +73,7 @@ const each = (list, change, entries) => {
  * entries() → what recordEntries and changeRecords check against, stage(steps) → what was put in Approvals, layOut(input) → a bigger job planned, in words for the AI, askWebsite
  * (website.js's ask), before(name, args) }.
  */
-export function questionTools({ tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
+export function questionTools(/** @type {{ tools?: any, mayPrepare?: boolean, website?: boolean, shop?: any, entries?: any, stage?: any, layOut?: any, askWebsite?: any, before?: any }} */ { tools, mayPrepare = false, website = false, shop, entries, stage, layOut, askWebsite, before }) {
   const offered = [...tools, ...(shop ? [shopTool, entries ? jobsOnly : workTool] : []), ...(entries ? [lookUpTool, entriesTool, changesTool, bankTool, settingsTool, pressTool, ...STEP_TOOLS] : []), ...(website ? [...websiteTools, websiteHelperTool] : []), ...(website && layOut ? [jobTool] : [])]
     .filter((t) => mayPrepare || !PREPARES.has(t.name));
   let prepared = 0;

@@ -39,11 +39,14 @@ export function chooseOldLayout(old) {
   return follow();
 }
 
+/** From the old layout's More menu. */
+function openPhoneApp() { return chooseOldLayout(false); }
+
 /** Called each time the publisher's or an author's frame is shown; the same screen size can change afterwards. */
 export function startPhoneApp() {
   if (!watching) {
     watching = true;
-    exposeToPage({ openPhoneApp: () => chooseOldLayout(false) });
+    exposeToPage({ openPhoneApp });
     window.matchMedia?.(PHONE)?.addEventListener?.('change', () => { void follow(); });
   }
   void follow();

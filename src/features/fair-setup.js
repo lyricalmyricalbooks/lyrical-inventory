@@ -321,7 +321,7 @@ function afterHtml(plan) {
   const table = rows.length ? `<table><thead><tr><th scope="col">Book</th><th scope="col">Packed</th><th scope="col">Sold</th><th scope="col">Should be left</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${escapeHtml(r.title)}${r.over ? `<small>${r.packed ? `${r.over} more sold than packed` : 'Sold but not on the packing list'}</small>` : ''}</th><td>${r.packed || '–'}</td><td>${r.sold ?? '–'}</td><td><b>${r.sold == null ? 'Count it' : r.packed ? r.left : '–'}</b></td></tr>`).join('')}</tbody></table>` : '<p>Nothing was packed or sold for these days.</p>';
   const cash = roundCents(plan.float + (sales.cash[plan.currency] || 0));
   const others = Object.entries(sales.cash).filter(([c, n]) => c !== plan.currency && n);
-  const taken = Object.entries(sales.totals).filter(([, n]) => n).sort(([a], [b]) => (b === plan.currency) - (a === plan.currency));
+  const taken = Object.entries(sales.totals).filter(([, n]) => n).sort(([a], [b]) => Number(b === plan.currency) - Number(a === plan.currency));
   const counting = canCount(plan) && rows.length > 0;
   const list = counting
     ? `<div class="fs-head"><div><h3>Count what came home</h3><p>${plural(left, 'copy', 'copies')} should be in the boxes. Type what you really have.</p></div><button type="button" class="btn" id="fs-rest" data-action="fair.countRest">${restWords(back)}</button></div><div class="fs-list">${rows.map((r) => countRowHtml(r, plan)).join('')}</div>`
@@ -805,7 +805,7 @@ function switchPOSSubTab(name) {
 }
 
 /** Open the page; `packing` ({ bookId: copies }) comes from the assistant's list. */
-function openFairKitModal({ packing } = {}) {
+function openFairKitModal(/** @type {{ packing?: any }} */ { packing } = {}) {
   switchTab('pos');
   if (packing) {
     // A list made now is for the fair ahead, not for one that is over.

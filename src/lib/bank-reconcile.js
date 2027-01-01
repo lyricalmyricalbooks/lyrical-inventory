@@ -457,7 +457,7 @@ export function reopenReconciliation(recon, reason = '', { now = Date.now() } = 
 /**
  * Prepend an entry to the immutable Bank Check audit trail (capped at 500 items).
  * @param {any[]} auditLog
- * @param {{ action: string, summary: string, account?: string, lineId?: string, reconId?: string, detail?: string, at?: number }} entry
+ * @param {{ id?: string, action: string, summary: string, account?: string, lineId?: string, reconId?: string, detail?: string, at?: number }} entry
  * @returns {any[]}
  */
 export function appendAuditEntry(auditLog = [], entry) {

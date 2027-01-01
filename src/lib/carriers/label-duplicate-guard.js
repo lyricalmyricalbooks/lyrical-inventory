@@ -19,7 +19,7 @@ import { WEBSITE_SHIPPED_STATES } from '../website-link.js';
  *
  * `fromWebsite` is set when the shop's website already bought a label for the
  * order or sent it — a label bought here then makes a second parcel.
- * @returns {{ tracking: string, shippedDate: string, fromWebsite: boolean, labels: Array<{ desc: string, amount: number, currency: string, date: string }> } | null}
+ * @returns {{ tracking: string, shippedDate: string, fromWebsite: boolean, websiteShipped: boolean, labels: Array<{ desc: string, amount: number, currency: string, date: string }> } | null}
  */
 export function findExistingLabel(orderNumber, { hist = [], expenses = [] } = {}) {
   const wanted = normalizeShippingOrderNumber(orderNumber);

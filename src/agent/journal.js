@@ -1,3 +1,4 @@
+// The assistant's own records: written on this device first, then sent to the cloud.
 import { cloud } from '../data/cloud.js';
 import { openDatabase } from '../data/device.js';
 
@@ -27,7 +28,7 @@ export function journal(uid, authorized, desk = cloud.desk) {
         }
         store.put(record);
       };
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => resolve(undefined);
       tx.onabort = () => reject(Error('Work changed in another tab. Reload before continuing.'));
     });
     records.set(record.id, record);

@@ -30,7 +30,7 @@ function notNow() {
   for (const { id } of books()) {
     for (const st of states[id].stores || []) {
       const key = String(st?.name || '').trim().toLowerCase();
-      if (Number.isFinite(st?.boxNotNow)) out[key] = Math.max(st.boxNotNow, out[key] ?? 0);
+      if (Number.isFinite(st?.boxNotNow)) out[key] = Math.max(Number(st.boxNotNow), out[key] ?? 0);
     }
   }
   return out;

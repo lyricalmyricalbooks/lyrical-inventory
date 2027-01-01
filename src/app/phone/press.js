@@ -25,7 +25,7 @@ import { openEditBookField, openTodoItem } from '../../features/todo-actions.js'
 import { forceSync } from '../load-books.js';
 import { chooseOldLayout } from '../phone-door.js';
 import { logout } from '../sign-in.js';
-import { applyOne, cancelOrder, fetchOrders, restoreOrder, unapplyOne } from '../../features/website-orders.js';
+import { applyOne, cancelOrder, emailOrders, fetchOrders, restoreOrder, unapplyOne } from '../../features/website-orders.js';
 import { runStorageCheck } from '../../features/website-link.js';
 import { REASONS } from './books.js';
 import { inBook, quietly } from './frame.js';
@@ -230,6 +230,7 @@ export function phoneAddShop() {
 /** An order found in the email goes into its book, as Apply does on the desktop page. @param {string} id */
 export function phoneEmailOrder(id) {
   applyOne(id);
+  if (emailOrders().found.some((o) => String(o.id) === id)) return; // the app has said why it couldn't
   document.getElementById('toast')?.classList.remove('show');
   closeSheet(() => { redraw(); saved('In the books', () => unapplyOne(id)); });
 }

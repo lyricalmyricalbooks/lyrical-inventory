@@ -52,7 +52,6 @@ async function sendTestDeviceNotification() {
 }
 
 // The notifications panel's copies of the two switches, and its test button.
-// main.js registers them at start-up.
 const deviceNewsActions = {
   'notify.switch': (el) => toggleDeviceNotify(el.dataset.deviceNotify, el.checked, showToast),
   'notify.test': () => sendTestDeviceNotification(),
@@ -115,6 +114,7 @@ function noteRaisedStripeSale(chargeId) {
 /**
  * Record one Stripe payment as a sale if it is safe to, and say what happened.
  * Returns null when there is nothing worth telling the publisher about.
+ * @returns {Promise<Record<string, any> | null>}
  */
 async function autoRecordStripeSale(payment, rawClassification, { raise = true } = {}) {
   if (!stripeSaleAutoEnabled()) return null;

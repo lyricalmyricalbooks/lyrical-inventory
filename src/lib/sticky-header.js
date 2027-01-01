@@ -65,6 +65,7 @@ export function applyStickyOffset(px, target = typeof document !== 'undefined' ?
  * @param {Element|null} [options.header]  Defaults to `.app-header`.
  * @param {HTMLElement|null} [options.target]  Element the property is set on.
  * @param {Window} [options.view]
+ * @param {Document} [options.document]
  * @returns {() => void} Teardown that stops observing.
  *
  * @example

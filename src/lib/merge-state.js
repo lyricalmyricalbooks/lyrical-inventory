@@ -50,7 +50,7 @@ export const ID_KEYED_PARTS = new Set([
 
 // Metadata fields recomputed from hist/ledger by recomputeAfters(). Merging
 // them row-by-row is meaningless — they're outputs, not inputs — so the merge
-// carries local values through and main.js recomputes once the merge lands.
+// carries local values through and core/recompute.js recomputes once the merge lands.
 export const DERIVED_METADATA_KEYS = new Set(['stock', 'sold', 'revenue', 'chStats']);
 
 // Monotonic counters: never take "the other side's" value, take the highest so

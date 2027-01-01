@@ -1,3 +1,4 @@
+// Chit Chats: prices, labels, refunds and the cost each label adds.
 import { postToScript } from '../../data/sheet-script.js';
 import { resolveListShipmentsEndpoint, resolveShipmentEndpoint, isChitChatsEndpoint } from './chitchats-endpoints.js';
 import { getSavedSheetsUrl } from '../sheets-url.js';
@@ -189,7 +190,7 @@ export async function getChitChatsShipment({ clientId, token, isTest = false, sh
 }
 // Lost responses never replay a charge: intent is persisted before PATCH,
 // recovery uses GET only, including after a reload or timeout.
-export async function buyChitChatsLabel({ clientId, token, isTest = false, shipmentId, postageType, resume = false,
+export async function buyChitChatsLabel(/** @type {{ clientId?: any, token?: any, isTest?: boolean, shipmentId?: any, postageType?: any, resume?: boolean, onIntent?: any, request?: any, attempts?: number, wait?: (...args: any[]) => any }} */ { clientId, token, isTest = false, shipmentId, postageType, resume = false,
   onIntent, request = executeChitChatsProxy, attempts = 8, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   if (!resume) {
     if (!postageType || !onIntent) throw new Error('A saved purchase intent and selected service are required.');

@@ -392,7 +392,7 @@ export async function uploadReceiptToCloud(file, subfolderName = 'General', { on
  *
  * @param {File} file
  * @param {string} [subfolderName]
- * @param {object | null} [meta]
+ * @param {Record<string, any> | null} [meta]
  * @param {{onProgress?: (progress: {bytesTransferred: number, totalBytes: number}) => void}} [opts]
  */
 export async function saveReceiptBestEffort(file, subfolderName = 'General', meta = null, { onProgress } = {}) {

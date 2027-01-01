@@ -1,3 +1,4 @@
+// The cards that wait for a yes, and the form for a cost.
 import { escapeHtml } from '../../lib/html.js';
 import { areas } from '../planner.js';
 import { workflows } from '../work.js';
@@ -28,7 +29,7 @@ const defaultOptions = (esc) => (items, value) =>
     .map(([k, v]) => `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`)
     .join('');
 
-export function renderEvidenceCard(r, { btn, esc, line, card } = {}) {
+export function renderEvidenceCard(r, /** @type {{ btn?: any, esc?: any, line?: any, card?: any }} */ { btn, esc, line, card } = {}) {
   const safeEsc = typeof esc === 'function' ? esc : defaultEsc;
   const safeBtn = typeof btn === 'function' ? btn : defaultBtn(safeEsc);
   const safeLine = typeof line === 'function' ? line : defaultLine(safeEsc);
@@ -71,7 +72,7 @@ export function renderEvidenceCard(r, { btn, esc, line, card } = {}) {
     : '';
 }
 
-export function renderExpenseForm({ draft = {}, books = {}, categories = [], today = '', btn, esc } = {}) {
+export function renderExpenseForm(/** @type {{ draft?: Record<string, any>, books?: Record<string, any>, categories?: any[], today?: string, btn?: any, esc?: any }} */ { draft = {}, books = {}, categories = [], today = '', btn, esc } = {}) {
   const safeEsc = typeof esc === 'function' ? esc : defaultEsc;
   const safeBtn = typeof btn === 'function' ? btn : defaultBtn(safeEsc);
   const opts = defaultOptions(safeEsc);

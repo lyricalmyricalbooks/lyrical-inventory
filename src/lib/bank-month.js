@@ -63,12 +63,12 @@ export function missingReceipts(done, noReceipt = {}) {
  * @param {any} o.deposits  sortDeposits() for the month
  * @param {{ ready: any[], waiting: any[], ask: any[] }} o.plan  planReview() of the charges nothing below claims
  * @param {{ combos: any[], parts: any[], refunds: any[] }} o.extra
- * @param {Record<string, any>} [o.depositAnswers]
- * @param {Record<string, any>} [o.noReceipt]
+ * @param {object} [o.depositAnswers]
+ * @param {object} [o.noReceipt]
  * @param {Set<string>} [o.locked]  lines in a locked statement
  * @param {Set<string>} [o.copies]
  * @param {(account: string) => string} [o.matchedThrough]  the last statement date matched for an account
- * @param {{ verdicts: Map<string, { auto: boolean, why: string }>, done: any[] } | null} [o.auto]
+ * @param {{ verdicts: Map<string, { auto: boolean, why: string, author?: string, books?: any }>, done: any[] } | null} [o.auto]
  *   What the app may do by itself (lib/bank-auto.js). With it, `yes` holds only
  *   those, the rest it is sure of go to `tell.sure`, and each question says why.
  * @param {string} [o.today]
@@ -195,8 +195,8 @@ export const firstTaxMonth = (today = new Date()) => `${today.getFullYear() - (t
  * @param {any[]} o.lines
  * @param {any} o.charges  sortCharges() over every month asked about
  * @param {Record<string, number>} [o.openDeposits]  month → deposits with no answer
- * @param {Record<string, any>} [o.noReceipt]
- * @param {Record<string, any>} [o.reconciliations]
+ * @param {object} [o.noReceipt]
+ * @param {object} [o.reconciliations]
  * @param {Date} [o.now]
  */
 export function unfinishedMonths({ lines, charges, openDeposits = {}, noReceipt = {}, reconciliations = {}, now = new Date() }) {

@@ -576,7 +576,7 @@ function yearFix(e, now) {
 }
 
 /** Dates that can't be right: missing, in the future, or far from when the row was typed in. */
-export function findOddDates(expenses, { today } = {}) {
+export function findOddDates(expenses, /** @type {{ today?: string }} */ { today } = {}) {
   const now = dayNumber(today);
   const out = [];
   for (const e of expenses) {
@@ -717,7 +717,7 @@ const REFUND_WINDOW_DAYS = 45;
  * e-transfers and moves between accounts are left out (two $100 withdrawals
  * are two withdrawals).
  *
- * @param {object[]} lines  bank charges as the Bank check holds them
+ * @param {Record<string, any>[]} lines  bank charges as the Bank check holds them
  */
 export function findBankDoubleCharges(lines = []) {
   const usable = (lines || []).filter(l => l && Number.isFinite(dayNumber(l.date)) && Number.isFinite(Number(l.amount)));
@@ -777,7 +777,7 @@ export function findBankDoubleCharges(lines = []) {
  *  - a bill the bank takes on a steady cycle (not set up as a subscription)
  *    whose newest charge moved from what it has always been.
  */
-export function findPriceJumps({ lines = [], subscriptions = [], expenses = [] } = {}) {
+export function findPriceJumps(/** @type {{ lines?: any[], subscriptions?: any[], expenses?: any[] }} */ { lines = [], subscriptions = [], expenses = [] } = {}) {
   const out = [];
   const linked = new Set();
   for (const raw of subscriptions || []) {
@@ -884,7 +884,7 @@ const stripeKey = (h) => (str(h.sheetsId).startsWith('stripe-') ? str(h.sheetsId
  * each other. Five customers buying the same book at a fair have different
  * till numbers or minutes, so they never raise anything.
  */
-export function findSaleSlips({ states = {}, books = {} } = {}) {
+export function findSaleSlips(/** @type {{ states?: Record<string, import('../types/ledger').BookState>, books?: Record<string, any> }} */ { states = {}, books = {} } = {}) {
   const out = [];
   for (const [bookId, state] of Object.entries(states || {})) {
     const book = books?.[bookId] || {};
@@ -1011,7 +1011,7 @@ function quantile(sorted, share) {
  * three months get a card each (the receipt is still easy to find); older ones
  * share one card so a long backlog doesn't bury everything else.
  */
-export function findMissingReceipts(expenses, { today, base = 'CAD', min = RECEIPT_MIN } = {}) {
+export function findMissingReceipts(expenses, /** @type {{ today?: string, base?: string, min?: any }} */ { today, base = 'CAD', min = RECEIPT_MIN } = {}) {
   const now = dayNumber(today);
   const missing = habitRows(expenses, today, base)
     .filter(({ e, value }) => value >= min
@@ -1061,7 +1061,7 @@ export function findMissingReceipts(expenses, { today, base = 'CAD', min = RECEI
  * can look like this and be right, so it is only ever "worth a look".
  * Shops with a steady price are left to findAmountSlips, which can say more.
  */
-export function findUnusualAmounts(expenses, { today, base = 'CAD' } = {}) {
+export function findUnusualAmounts(expenses, /** @type {{ today?: string, base?: string }} */ { today, base = 'CAD' } = {}) {
   const now = dayNumber(today);
   const all = expenses
     .filter(e => !e.amountUnknown && Number(e.amount) > 0 && !isSubscriptionLine(e))
@@ -1081,9 +1081,11 @@ export function findUnusualAmounts(expenses, { today, base = 'CAD' } = {}) {
       // Judged only against what came before it, as the owner saw it at the time.
       const before = list.filter(o => o !== item && o.day <= item.day).map(o => o.value);
       if (before.length < 5) continue;
-      const usual = median(before);
+      // The quick half first: working out the usual means sorting every earlier cost.
       const top = Math.max(...before);
-      if (!(item.value >= usual * 3 && item.value >= top * 1.5)) continue;
+      if (!(item.value >= top * 1.5)) continue;
+      const usual = median(before);
+      if (!(item.value >= usual * 3)) continue;
       const e = item.e;
       const c = charged(e, e._cur);
       const shop = str(e.vendor) || str(e.desc) || 'this shop';
@@ -1106,7 +1108,7 @@ export function findUnusualAmounts(expenses, { today, base = 'CAD' } = {}) {
  * at least NEW_SHOP_MIN and bigger than nine in ten of the year's costs.
  * Usually a new supplier, sometimes a charge that isn't yours.
  */
-export function findNewShopCharges(expenses, { today, base = 'CAD' } = {}) {
+export function findNewShopCharges(expenses, /** @type {{ today?: string, base?: string }} */ { today, base = 'CAD' } = {}) {
   const now = dayNumber(today);
   const seen = new Map();
   for (const e of expenses) {
@@ -1232,8 +1234,8 @@ export function findMissingRates(expenses, base = 'CAD') {
  * Every check over every live expense (business costs and each book's), most
  * urgent first.
  *
- * @param {object} ctx  { taxCenter, states, books, today: 'YYYY-MM-DD', bankLines?: object[] }
- * @returns {{ findings: object[], counts: Record<string, number>, checked: number }}
+ * @param {Record<string, any>} ctx  { taxCenter, states, books, today: 'YYYY-MM-DD', bankLines?: object[] }
+ * @returns {{ findings: Record<string, any>[], counts: Record<string, number>, checked: number, quieted: number }}
  */
 export function runLedgerChecks(ctx = {}) {
   const base = upper(ctx.taxCenter?.settings?.baseCurrency) || 'CAD';

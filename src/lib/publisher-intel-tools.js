@@ -8,7 +8,7 @@
 // wrong, and nobody would know which. Wrapping the same functions the screens
 // use means an answer here and the screen it came from cannot drift apart.
 //
-// This module is a leaf: it imports only from src/lib, never from main.js or a
+// This module is a leaf: it imports only from src/lib, never from a
 // feature. Anything it needs from up there (the cross-book ledger builder, the
 // trips rollup, recognised revenue) arrives on `ctx`, injected by
 // src/features/intel.js. That is what makes the whole tool surface testable
@@ -543,6 +543,7 @@ function queryCatalog(args = {}, ctx = {}) {
     const cur = getBookCurrencyCode(book);
     const breakdown = inventoryBreakdown(s, book);
     const stock = deriveStockBreakdown(s, book);
+    /** @type {Record<string, any>} */
     const row = {
       bookId, title: str(book.title), author: str(book.author), isbn: str(book.isbn),
       currency: cur,

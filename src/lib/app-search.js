@@ -78,7 +78,7 @@ function sub(parts) {
  *  - orders        [{ orderId, number, href }]             website orders the app holds
  *  - websiteSearch { text, href } | null                   always, once something is typed
  */
-export function searchEverything(query, { appBooks = [], shopBooks = [], orders = [], pages = [], customers = [], admin } = {}) {
+export function searchEverything(query, /** @type {{ appBooks?: any[], shopBooks?: any[], orders?: any[], pages?: any[], customers?: any[], admin?: any }} */ { appBooks = [], shopBooks = [], orders = [], pages = [], customers = [], admin } = {}) {
   const text = cleanQuery(query);
   const q = foldText(text);
   const empty = { query: text, pages: [], customers: [], appBooks: [], websiteBooks: [], orders: [], websiteSearch: null };

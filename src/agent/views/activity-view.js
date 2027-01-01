@@ -1,3 +1,4 @@
+// The list of what the assistant did, and its filters.
 import { INVOICE_KINDS } from './home-view.js';
 import { escapeHtml } from '../../lib/html.js';
 import { BOOK_EXPENSE_OP_TYPE, recoveryActionsForOp } from '../expense-op.js';

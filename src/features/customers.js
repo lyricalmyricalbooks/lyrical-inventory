@@ -2,21 +2,9 @@
 // the opt-out (suppression) list, the curated mailing list, and in-app email
 // campaigns (drafts, test sends, the paced send loop and its retry list).
 //
-// Lifted out of src/main.js as one unit. Everything it needs from the app is
-// imported explicitly below. main.js and this module import from each other
-// (as do this module and features/opencall.js); that cycle is fine because
-// nothing here reads an imported name at module-evaluation time — the
-// top-level statements are constants, empty state and one window assignment,
-// and every other export is a hoisted function declaration called later, from
-// a click handler or from main.js after start-up.
-//
 // MAILING_LIST and _customerSuppress are exported as live bindings for the
-// backup writer in main.js to read. An importer cannot reassign them, so the
+// backup writer (backups.js) to read. An importer cannot reassign them, so the
 // backup restore goes through _setMailingList / _setCustomerSuppress instead.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { dayLeafHtml, personHtml, renderCustomerTiles } from './bento.js';
 import { BOOKS, BOOK_LIST, states } from '../core/store.js';
 import { codeToSymbol } from './pos.js';
@@ -494,6 +482,7 @@ export function buildCustomerList() {
     }
   });
 
+  /** @type {any[] & { _noEmail?: number }} */
   const list = Array.from(map.values());
   // ⚡ Bolt Optimization: Use string comparison instead of localeCompare for sorting ISO "YYYY-MM-DD" dates
   list.sort((a, b) => {
@@ -1533,6 +1522,6 @@ export function exportCustomersCSV() {
   showToast(`✓ Exported ${list.length} customer${list.length === 1 ? '' : 's'}`);
 }
 
-// Backup restore (restoreSystemBackup in main.js) replaces these two wholesale.
+// Backup restore (restoreSystemBackup in backups.js) replaces these two wholesale.
 export function _setMailingList(value) { MAILING_LIST = value; }
 export function _setCustomerSuppress(value) { _customerSuppress = value; }

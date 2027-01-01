@@ -59,6 +59,7 @@ function checked(e, patch, facts) {
   const { blocks } = checkTitle(resolveTitle({ ...e.record, ...patch }, e.book, e.count), { book: e.book, usedIsbns });
   return { wrong: blocks.find((b) => Object.hasOwn(patch, b.field) && patch[b.field]?.length), missing: blocks };
 }
+/** @type {(e: Record<string, any>, f: string) => any} */
 const valueNow = (e, f) => (f === 'people' ? parsePeople(e.record.people) : f === 'leaveOut' ? !!e.record.leaveOut : String(e.record[f] ?? '').trim());
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const open = (e) => e.diffs.filter((d) => !d.kept);

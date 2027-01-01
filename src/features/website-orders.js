@@ -9,17 +9,6 @@
 // commitRecoveredWebsiteOrder is applyOne's ledger half for an order the scan
 // never saw. The scan memory (applied / cancelled numbers, last scan) and the
 // cross-book applied-order cache live here too.
-//
-// Lifted out of src/main.js verbatim. The scanned order list (`orders`) moved
-// with it, because fetchOrders is what reassigns it; main.js imports and
-// re-exports the live binding. The applied-order cache moved for the same
-// reason: main.js forgets it through invalidateAppliedIds(). Nothing here runs
-// at module-evaluation time, which is what makes the main.js <-> feature
-// import cycle safe.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { askScript } from '../data/sheet-script.js';
 import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';

@@ -637,7 +637,7 @@ function getRecentShippingOrders() {
   orders.sort((a, b) => {
     const da = a.date ? new Date(a.date) : new Date(0);
     const db = b.date ? new Date(b.date) : new Date(0);
-    return db - da;
+    return Number(db) - Number(da);
   });
   return orders;
 }

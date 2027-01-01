@@ -1,3 +1,4 @@
+// The goals list, and the form that adds or changes one.
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
 
@@ -43,7 +44,7 @@ function defaultCard(safeEsc) {
 }
 
 /** Pure renderer for creating or editing a standing goal (`#ag-goal`). */
-export function renderGoalForm({
+export function renderGoalForm(/** @type {{ edit?: any, books?: Record<string, any>, areas?: Record<string, any>, esc?: any, options?: any, field?: any, btn?: any }} */ {
   edit = null,
   books = {},
   areas = {},
@@ -87,7 +88,7 @@ export function renderGoalForm({
 }
 
 /** Pure renderer for the standing Goals tab. */
-export function renderGoalsView({
+export function renderGoalsView(/** @type {{ edit?: any, goals?: any[], books?: Record<string, any>, areas?: Record<string, any>, esc?: any, options?: any, field?: any, btn?: any, card?: any }} */ {
   edit = null,
   goals = [],
   books = {},

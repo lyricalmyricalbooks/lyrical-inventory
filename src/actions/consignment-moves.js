@@ -40,7 +40,7 @@ function addShop(bookId, { name, rate = 40, ...fields }) {
 }
 
 /** Copies leave stock for a shop's shelf. */
-function shipToStore(bookId, storeId, { qty, rate, date, notes = '', id = Date.now() }) {
+function shipToStore(bookId, storeId, /** @type {{ qty?: number, rate?: any, date?: string, notes?: string, id?: any }} */ { qty, rate, date, notes = '', id = Date.now() }) {
   return changeBook(bookId, 'Copies sent to a shop', (s, book) => {
     const st = shopOf(s, storeId);
     const useRate = Number.isFinite(rate) ? rate : st.rate;
@@ -163,7 +163,7 @@ function voidStoreEntry(bookId, e, { undo = false, marks = {} } = {}) {
   });
 }
 
-/** Put a shop entry right. @param {string} bookId @param {any} e @param {object} fields see editStoreEntry */
+/** Put a shop entry right. @param {string} bookId @param {any} e @param {Record<string, any>} fields see editStoreEntry */
 function correctStoreEntry(bookId, e, fields) {
   return changeBook(bookId, 'Shop entry corrected', (s, book) => {
     if (!Array.isArray(s.ledger) || !s.ledger.includes(e)) throw new Error('Unknown ledger row');
@@ -178,7 +178,7 @@ function correctStoreEntry(bookId, e, fields) {
  * `{ invoiceNum }` when the sale sits on an invoice (which is never rewritten), `{ unlinked }` for an old row the Sheet
  * can't find.
  */
-function editStoreEntry(s, book, e, { date, notes, qty, rate, price } = {}) {
+function editStoreEntry(s, book, e, /** @type {{ date?: string, notes?: string, qty?: number, rate?: any, price?: number }} */ { date, notes, qty, rate, price } = {}) {
   // The mirror is found FIRST: for a legacy pair whose sheetsIds were split, the only join left is the row's shape
   // (shop, date, copies, due), which is about to change.
   const mirror = histMirrorForLedger(s, e);

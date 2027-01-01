@@ -10,6 +10,7 @@ import { registerSalesForDay } from './fair-mode.js';
 import { roundCents } from './money.js';
 
 /** What a first fair needs besides books. The owner's own list replaces it. */
+/** @type {Array<[string, string[]]>} */
 export const DEFAULT_CHECKLIST = [
   ['For selling', ['Card reader, charged', 'Phone charger and power bank', 'Cash float', 'Bags']],
   ['For the table', ['Tablecloth', 'Book stands', 'Tape and scissors', 'Banner']],

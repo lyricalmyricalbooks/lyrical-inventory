@@ -42,6 +42,7 @@ export async function fetchStripePaymentsForReconcile(maxPages = 3, { since = 0 
   if (!/^(rk|sk)_/.test(key)) throw new Error("That doesn't look like a Stripe key (expected rk_… or sk_…).");
   await _reconPersistKey(key);
 
+  /** @type {any[] & { truncated?: boolean }} */
   const out = [];
   let starting_after = null;
   for (let page = 0; page < maxPages; page++) {
@@ -162,7 +163,7 @@ function _reconFindInvoice(num) {
 // A caller checking a whole list without recording anything in between may
 // pass `logged` from _reconLoggedPayments(), so each payment doesn't re-walk
 // every book's history (and re-parse every row's date).
-export function _reconLikelyAlreadyLogged(p, { near = false, logged = _reconLoggedPayments(), bookIds = null } = {}) {
+export function _reconLikelyAlreadyLogged(p, /** @type {{ near?: boolean, logged?: any, bookIds?: any }} */ { near = false, logged = _reconLoggedPayments(), bookIds = null } = {}) {
   const target = Math.round(p.amount * 100);
   const slack = near ? target * 0.1 : 0;
   const only = Array.isArray(bookIds) && bookIds.filter(Boolean).length ? new Set(bookIds) : null;
@@ -207,7 +208,7 @@ function websiteOrderInBooks(orderId) {
 // a whole list without recording anything in between may pass the memory and
 // recorded-charge set (and logged payments) it built once, so each payment
 // doesn't re-read storage and re-scan every book's history.
-export function classifyStripePayment(p, { mem = getReconMemory(), recordedIds = _reconRecordedChargeIds(), logged } = {}) {
+export function classifyStripePayment(p, /** @type {{ mem?: any, recordedIds?: any, logged?: any }} */ { mem = getReconMemory(), recordedIds = _reconRecordedChargeIds(), logged } = {}) {
 
   if (mem.dismissed[p.id]) return { kind: 'dismissed' };
   if ((mem.recorded[p.id] || recordedIds.has(p.id)) && !_reconIsReopened(p.id, mem)) {
@@ -298,7 +299,7 @@ export function resolveStripeRate(payment, bookCurrency, options) {
 }
 
 // Shared price/payment derivation so the single + bulk record paths stay in lockstep.
-export function _reconApplyPaymentToBook(p, bookId, qty, { chan = '', notes = 'Stripe direct', auto = false, num = '', amount, currency, rate, rateSource = '', rateDate = '' } = {}) {
+export function _reconApplyPaymentToBook(p, bookId, qty, /** @type {{ chan?: string, notes?: string, auto?: boolean, num?: string, amount?: any, currency?: string, rate?: any, rateSource?: string, rateDate?: string }} */ { chan = '', notes = 'Stripe direct', auto = false, num = '', amount, currency, rate, rateSource = '', rateDate = '' } = {}) {
   const bk = BOOKS[bookId];
   if (!bk) throw new Error('Unknown book');
   const bookCur = normalizeCurrencyCode(getBookCurrencyCode(bk), 'CAD');
@@ -313,6 +314,7 @@ export function _reconApplyPaymentToBook(p, bookId, qty, { chan = '', notes = 'S
   // Keep the per-copy figure precise enough that a quantity greater than one
   // still adds back to the actual converted payment when the total is rounded.
   const price = convertedTotal / qty;
+  /** @type {import('../types/ledger').Payment & Record<string, any>} */
   const payment = withSaleFee({
     currency: paidCurrency,
     amount: roundCents(paidAmount),

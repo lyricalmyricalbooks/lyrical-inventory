@@ -140,8 +140,9 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
     const tallyCells = Array.from({ length: cols }, () => '<td class="tally"></td>').join('');
     if (includeNotes) {
       const priceCells = Array.from({ length: cols }, () => '<td class="price-paid"></td>').join('');
-      return `
-        <tr>
+      return `<tbody>
+        <tr class="gap"><td colspan="${cols + 2}"></td></tr>
+        <tr class="book-row">
           <td class="title" rowspan="2">
             <div class="title-name">${escapeHtml(title)}</div>
             ${author ? `<div class="title-meta">${escapeHtml(author)}</div>` : ''}
@@ -153,10 +154,11 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
         <tr class="price-row">
           ${priceCells}
         </tr>
-      `;
+      </tbody>`;
     }
-    return `
-      <tr>
+    return `<tbody>
+      <tr class="gap"><td colspan="${cols + 2}"></td></tr>
+      <tr class="book-row only">
         <td class="title">
           <div class="title-name">${escapeHtml(title)}</div>
           ${author ? `<div class="title-meta">${escapeHtml(author)}</div>` : ''}
@@ -165,7 +167,7 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
         ${tallyCells}
         <td class="total"></td>
       </tr>
-    `;
+    </tbody>`;
   }).join('');
 
   const numBooks = selectedBooks.length;
@@ -179,14 +181,19 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
   // a long one flows onto extra pages (header repeats) instead of overflowing.
   const { tallyRowHeight: effectiveTallyRowHeight, priceRowHeight: effectivePriceRowHeight } =
     computeTallyRowHeights(numBooks, { includeNotes, thHeight });
+  // The space between books comes out of each book's writing room, so a sheet
+  // that fitted on one page still does.
+  const gap = numBooks > 10 ? 3 : 7;
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
     <title>Book Sales Tracker${eventName ? ' — ' + escapeHtml(eventName) : ''}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
       @page { size: letter landscape; margin: 0.4in; }
       * { box-sizing: border-box; }
-      html, body { background: #fff; color: #17130f; margin: 0; padding: 0; }
+      html, body { background: #fff; color: #1f1e1b; margin: 0; padding: 0; }
       body {
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
         font-family: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
         padding: 0.2in;
         min-height: calc(100vh - 0.4in);
@@ -194,38 +201,44 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
         flex-direction: column;
         justify-content: flex-start;
       }
-      .header { text-align: center; margin-bottom: 14px; border-bottom: 2px solid #17130f; padding-bottom: 8px; }
-      .header h1 { margin: 0; font-family: "Anton", Impact, sans-serif; font-size: 26pt; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
+      .header { position: relative; text-align: center; margin-bottom: 10px; padding: 10px 190px; border-radius: 18px; background: #1f1e1b; color: #fff; }
+      .header h1 { margin: 0; font-size: 26pt; font-weight: 800; letter-spacing: -.02em; }
+      .header span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%) rotate(-4deg); padding: 3px 10px; background: #ffcca2; color: #1f1e1b; font-size: 11pt; font-weight: 600; }
       .meta { display: flex; gap: ${metaGap}; margin-bottom: 12px; font-size: ${metaFontSize}; }
-      .meta-row { flex: 1; display: flex; align-items: baseline; gap: 8px; border-bottom: 1.5px solid #17130f; padding-bottom: 4px; min-height: 1.4em; }
+      .meta-row { flex: 1; display: flex; align-items: baseline; gap: 8px; border: 1.5px solid #1f1e1b; border-radius: 12px; padding: 8px 14px; min-height: 1.4em; }
       .meta-row .label { font-weight: 800; }
       .meta-row:first-child { flex: 1.6; }
       .meta-row .value { flex: 1; min-width: 0; font-weight: 500; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-      th, td { border: 1.2px solid #17130f; padding: 0; }
-      thead th { background: #e8e1d6; font-size: ${thFontSize}; font-weight: 800; text-align: center; height: ${thHeight}px; padding: 4px; text-transform: uppercase; letter-spacing: .04em; }
-      thead th.title-col { text-align: left; padding-left: 10px; width: 22%; }
-      thead th.total-col { background: #e6b4a8; width: 80px; }
+      table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+      th, td { border: 0; border-right: 1.5px dashed #a9a498; padding: 0; }
+      thead th { background: #efede8; border-top: 1.5px solid #1f1e1b; border-bottom: 1.5px solid #1f1e1b; font-size: ${thFontSize}; font-weight: 800; text-align: center; height: ${thHeight}px; padding: 4px; }
+      thead th.title-col { text-align: left; padding-left: 12px; width: 22%; border-left: 1.5px solid #1f1e1b; border-radius: 14px 0 0 14px; }
+      thead th.total-col { background: #ffe3cc; width: 80px; border-right: 1.5px solid #1f1e1b; border-radius: 0 14px 14px 0; }
+      tr.gap td { height: ${gap}px; border: 0; }
+      tr.book-row td { border-top: 1.5px solid #1f1e1b; }
+      tr.only td, td.title, td.total, tr.price-row td { border-bottom: 1.5px solid #1f1e1b; }
+      td.title { border-left: 1.5px solid #1f1e1b; border-radius: 14px 0 0 14px; }
+      td.total { border-right: 1.5px solid #1f1e1b; border-radius: 0 14px 14px 0; }
       td.title { padding: 8px 10px; vertical-align: middle; }
-      td.title .title-name { font-family: "Anton", Impact, sans-serif; font-weight: 700; font-size: ${titleFontSize}; line-height: 1.2; text-transform: uppercase; letter-spacing: .02em; }
+      td.title .title-name { font-weight: 800; font-size: ${titleFontSize}; line-height: 1.2; letter-spacing: -.01em; }
       td.title .title-meta { font-size: ${authorFontSize}; color: #555; margin-top: 2px; }
       td.title .title-packed { font-size: ${packedFontSize}; font-weight: 700; color: #654400; margin-top: 2px; }
       thead { display: table-header-group; }
-      tbody tr { break-inside: avoid; page-break-inside: avoid; }
-      td.tally { background: #fff; height: ${effectiveTallyRowHeight}px; }
-      td.total { background: #f4ded8; height: ${effectiveTallyRowHeight}px; }
+      tbody { break-inside: avoid; page-break-inside: avoid; }
+      td.tally { background: #fff; height: ${effectiveTallyRowHeight - gap}px; }
+      td.total { background: #ffe3cc; height: ${effectiveTallyRowHeight - gap}px; }
       td.price-paid { background: #fafafa; height: ${effectivePriceRowHeight}px; font-size: 9pt; color: #666; text-align: center; vertical-align: middle; }
       tr.price-row td.price-paid::before { content: "${escapeHtml(currencySymbol)} ___"; color: #bbb; font-size: 8pt; }
       tfoot td { border: none; padding-top: 14px; }
       .grand-row { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: ${grandMarginTop}; }
       .grand-label { font-size: ${grandLabelFontSize}; font-weight: 800; }
-      .grand-box { width: ${grandBoxW}; height: ${grandBoxH}; border: 2px solid #17130f; background: #f4ded8; }
+      .grand-box { width: ${grandBoxW}; height: ${grandBoxH}; border: 2px solid #1f1e1b; border-radius: 14px; background: #ffe3cc; }
       @media print {
         body { padding: 0; min-height: 100%; }
       }
     </style>
     </head><body>
-      <div class="header"><h1>Book Sales Tracker</h1></div>
+      <div class="header"><h1>Book Sales Tracker</h1><span>Lyricalmyrical Books</span></div>
       <div class="meta">
         <div class="meta-row"><span class="label">Event:</span><span class="value">${eventName ? escapeHtml(eventName) : '&nbsp;'}</span></div>
         <div class="meta-row"><span class="label">Date:</span><span class="value">${dateLabel ? escapeHtml(dateLabel) : '&nbsp;'}</span></div>
@@ -239,7 +252,7 @@ function tallySheetHtml({ name, start, end, cols = 10, currency, includePrices: 
             <th class="total-col">TOTAL</th>
           </tr>
         </thead>
-        <tbody>${bookRows}</tbody>
+        ${bookRows}
       </table>
       <div class="grand-row">
         <div class="grand-label">GRAND TOTAL</div>
@@ -266,148 +279,134 @@ function computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage) {
     cardNumMargin: '8px',
     qrFrameSize: '140px',
     qrRenderSize: 120,
-    cornerBracketSize: '6px',
-    cornerBracketWidth: '1px',
     titleFontSize: '1.05rem',
     authorFontSize: '0.68rem',
-    priceThFontSize: '0.5rem',
     priceTdPadding: '4px 0',
     priceCurFontSize: '0.58rem',
     priceValFontSize: '0.8rem',
     urlFontSize: '0.48rem',
   };
 
-  if (count === 1) {
-    // Single QR showcase / stall sign poster
-    Object.assign(sizes, {
-      headerPadding: '32px 32px 18px',
-      brandFontSize: '2.6rem',
-      taglineFontSize: '0.72rem',
-      cardPadding: '44px 36px 36px',
-      cardMaxWidth: '580px',
-      cardNumSize: '0.72rem',
-      cardNumMargin: '14px',
-      qrFrameSize: '280px',
-      qrRenderSize: 250,
-      cornerBracketSize: '12px',
-      cornerBracketWidth: '2px',
-      titleFontSize: '2.1rem',
-      authorFontSize: '0.95rem',
-      priceThFontSize: '0.65rem',
-      priceTdPadding: '8px 4px',
-      priceCurFontSize: '0.82rem',
-      priceValFontSize: '1.35rem',
-      urlFontSize: '0.56rem',
-    });
-  } else if (count === 2 || (rowCount === 1 && effectiveCols === 2)) {
-    // Pair of books in a single row
-    Object.assign(sizes, {
-      headerPadding: '24px 24px 14px',
-      brandFontSize: '2.2rem',
-      taglineFontSize: '0.65rem',
-      cardPadding: '30px 22px 24px',
-      cardNumSize: '0.62rem',
-      cardNumMargin: '10px',
-      qrFrameSize: '210px',
-      qrRenderSize: 185,
-      cornerBracketSize: '10px',
-      cornerBracketWidth: '1.5px',
-      titleFontSize: '1.5rem',
-      authorFontSize: '0.82rem',
-      priceThFontSize: '0.58rem',
-      priceTdPadding: '6px 2px',
-      priceCurFontSize: '0.72rem',
-      priceValFontSize: '1.1rem',
-      urlFontSize: '0.5rem',
-    });
-  } else if (count === 3 || (rowCount === 1 && effectiveCols === 3)) {
-    // Trio in a single row
-    Object.assign(sizes, {
-      headerPadding: '20px 20px 12px',
-      brandFontSize: '2.0rem',
-      taglineFontSize: '0.62rem',
-      cardPadding: '22px 18px 18px',
-      cardNumSize: '0.55rem',
-      cardNumMargin: '8px',
-      qrFrameSize: '160px',
-      qrRenderSize: 140,
-      cornerBracketSize: '8px',
-      cornerBracketWidth: '1.2px',
-      titleFontSize: '1.25rem',
-      authorFontSize: '0.72rem',
-      priceThFontSize: '0.54rem',
-      priceTdPadding: '5px 0',
-      priceCurFontSize: '0.65rem',
-      priceValFontSize: '0.98rem',
-      urlFontSize: '0.48rem',
-    });
-  } else if (rowCount === 2) {
-    // 2 rows (4-6 books)
-    Object.assign(sizes, {
-      headerPadding: '16px 20px 10px',
-      brandFontSize: '1.9rem',
-      taglineFontSize: '0.6rem',
-      cardPadding: '16px 14px 14px',
-      cardNumSize: '0.5rem',
-      cardNumMargin: '6px',
-      qrFrameSize: '126px',
-      qrRenderSize: 108,
-      cornerBracketSize: '7px',
-      cornerBracketWidth: '1px',
-      titleFontSize: '1.05rem',
-      authorFontSize: '0.65rem',
-      priceThFontSize: '0.5rem',
-      priceTdPadding: '3px 0',
-      priceCurFontSize: '0.58rem',
-      priceValFontSize: '0.85rem',
-      urlFontSize: '0.46rem',
-    });
-  } else if (rowCount === 3) {
-    // 3 rows (7-9 books)
-    Object.assign(sizes, {
-      headerPadding: '12px 16px 8px',
-      brandFontSize: '1.7rem',
-      taglineFontSize: '0.55rem',
-      cardPadding: '10px 8px 8px',
-      cardNumSize: '0.48rem',
-      cardNumMargin: '4px',
-      qrFrameSize: '96px',
-      qrRenderSize: 80,
-      cornerBracketSize: '6px',
-      cornerBracketWidth: '1px',
-      titleFontSize: '0.9rem',
-      authorFontSize: '0.58rem',
-      priceThFontSize: '0.48rem',
-      priceTdPadding: '2px 0',
-      priceCurFontSize: '0.54rem',
-      priceValFontSize: '0.78rem',
-      urlFontSize: '0.44rem',
-    });
-  } else {
-    // 4+ rows (10+ books or dense fit-one-page)
-    Object.assign(sizes, {
-      headerPadding: '8px 14px 4px',
-      brandFontSize: '1.5rem',
-      taglineFontSize: '0.52rem',
-      cardPadding: '8px 6px 6px',
-      cardNumSize: '0.45rem',
-      cardNumMargin: '3px',
-      qrFrameSize: '78px',
-      qrRenderSize: 64,
-      cornerBracketSize: '5px',
-      cornerBracketWidth: '1px',
-      titleFontSize: '0.8rem',
-      authorFontSize: '0.52rem',
-      priceThFontSize: '0.46rem',
-      priceTdPadding: '1px 0',
-      priceCurFontSize: '0.5rem',
-      priceValFontSize: '0.72rem',
-      urlFontSize: '0.42rem',
-    });
-  }
+  Object.assign(sizes, QR_SHEET_SIZES[qrSheetShape(count, rowCount, effectiveCols)]);
 
   return sizes;
 }
+
+/** Which row of QR_SHEET_SIZES fits this many codes. */
+function qrSheetShape(count, rowCount, effectiveCols) {
+  if (count === 1) return 'one';
+  if (count === 2 || (rowCount === 1 && effectiveCols === 2)) return 'pair';
+  if (count === 3 || (rowCount === 1 && effectiveCols === 3)) return 'trio';
+  if (rowCount === 2) return 'twoRows';
+  if (rowCount === 3) return 'threeRows';
+  return 'more';
+}
+
+const QR_SHEET_SIZES = {
+  // Single QR showcase / stall sign poster
+  one: {
+    headerPadding: '32px 32px 18px',
+    brandFontSize: '2.6rem',
+    taglineFontSize: '0.72rem',
+    cardPadding: '44px 36px 36px',
+    cardMaxWidth: '580px',
+    cardNumSize: '0.72rem',
+    cardNumMargin: '14px',
+    qrFrameSize: '280px',
+    qrRenderSize: 250,
+    titleFontSize: '2.1rem',
+    authorFontSize: '0.95rem',
+    priceTdPadding: '8px 4px',
+    priceCurFontSize: '0.82rem',
+    priceValFontSize: '1.35rem',
+    urlFontSize: '0.56rem',
+  },
+  // Pair of books in a single row
+  pair: {
+    headerPadding: '24px 24px 14px',
+    brandFontSize: '2.2rem',
+    taglineFontSize: '0.65rem',
+    cardPadding: '30px 22px 24px',
+    cardNumSize: '0.62rem',
+    cardNumMargin: '10px',
+    qrFrameSize: '210px',
+    qrRenderSize: 185,
+    titleFontSize: '1.5rem',
+    authorFontSize: '0.82rem',
+    priceTdPadding: '6px 2px',
+    priceCurFontSize: '0.72rem',
+    priceValFontSize: '1.1rem',
+    urlFontSize: '0.5rem',
+  },
+  // Trio in a single row
+  trio: {
+    headerPadding: '20px 20px 12px',
+    brandFontSize: '2.0rem',
+    taglineFontSize: '0.62rem',
+    cardPadding: '22px 18px 18px',
+    cardNumSize: '0.55rem',
+    cardNumMargin: '8px',
+    qrFrameSize: '160px',
+    qrRenderSize: 140,
+    titleFontSize: '1.25rem',
+    authorFontSize: '0.72rem',
+    priceTdPadding: '5px 0',
+    priceCurFontSize: '0.65rem',
+    priceValFontSize: '0.98rem',
+    urlFontSize: '0.48rem',
+  },
+  // 2 rows (4-6 books)
+  twoRows: {
+    headerPadding: '16px 20px 10px',
+    brandFontSize: '1.9rem',
+    taglineFontSize: '0.6rem',
+    cardPadding: '16px 14px 14px',
+    cardNumSize: '0.5rem',
+    cardNumMargin: '6px',
+    qrFrameSize: '126px',
+    qrRenderSize: 108,
+    titleFontSize: '1.05rem',
+    authorFontSize: '0.65rem',
+    priceTdPadding: '3px 0',
+    priceCurFontSize: '0.58rem',
+    priceValFontSize: '0.85rem',
+    urlFontSize: '0.46rem',
+  },
+  // 3 rows (7-9 books)
+  threeRows: {
+    headerPadding: '12px 16px 8px',
+    brandFontSize: '1.7rem',
+    taglineFontSize: '0.55rem',
+    cardPadding: '10px 8px 8px',
+    cardNumSize: '0.48rem',
+    cardNumMargin: '4px',
+    qrFrameSize: '96px',
+    qrRenderSize: 80,
+    titleFontSize: '0.9rem',
+    authorFontSize: '0.58rem',
+    priceTdPadding: '2px 0',
+    priceCurFontSize: '0.54rem',
+    priceValFontSize: '0.78rem',
+    urlFontSize: '0.44rem',
+  },
+  // 4+ rows (10+ books or dense fit-one-page)
+  more: {
+    headerPadding: '8px 14px 4px',
+    brandFontSize: '1.5rem',
+    taglineFontSize: '0.52rem',
+    cardPadding: '8px 6px 6px',
+    cardNumSize: '0.45rem',
+    cardNumMargin: '3px',
+    qrFrameSize: '78px',
+    qrRenderSize: 64,
+    titleFontSize: '0.8rem',
+    authorFontSize: '0.52rem',
+    priceTdPadding: '1px 0',
+    priceCurFontSize: '0.5rem',
+    priceValFontSize: '0.72rem',
+    urlFontSize: '0.42rem',
+  },
+};
 
 // What each card charges and shows. A door price needs its own payment link,
 // made once and kept with the plan (`links`), so printing twice doesn't make a
@@ -473,8 +472,8 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
 
   const {
     headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin,
-    cornerBracketSize, cornerBracketWidth, titleFontSize, authorFontSize,
-    priceThFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize,
+    titleFontSize, authorFontSize,
+    priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize,
   } = computeQrSheetLayoutSizes(count, rowCount, effectiveCols, fitOnePage);
   // The code itself grows or shrinks to the space each card actually gets on
   // the page, rather than jumping between a few fixed sizes.
@@ -487,6 +486,15 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
   });
   const qrFrameSize = `${frameSize}px`;
 
+  const cardsHtml = payCardsHtml(booksData, qrRenderSize);
+
+  const html = payCodesPage({ fitOnePage, dateLine, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml });
+
+  return html;
+}
+
+/** One card for each book. */
+function payCardsHtml(booksData, qrRenderSize) {
   const cardsHtml = booksData.map((book, i) => {
     const priceRows = book.prices.map((p) => `
       <tr${p.base ? ' class="base-price"' : ''}>
@@ -512,28 +520,30 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
       </div>
     `;
   }).join('');
+  return cardsHtml;
+}
 
+/** The sheet to print. */
+function payCodesPage({ fitOnePage, dateLine, effectiveCols, headerPadding, brandFontSize, taglineFontSize, cardPadding, cardMaxWidth, cardNumSize, cardNumMargin, titleFontSize, authorFontSize, priceTdPadding, priceCurFontSize, priceValFontSize, urlFontSize, qrFrameSize, cardsHtml }) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>Lyricalmyrical Books — Payment QR Codes</title>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink: #17130f;
-    --paper: #f5f0e7;
-    --rule: #c9c0b3;
+    --ink: #1f1e1b;
+    --soft: #efede8;
+    --second: #67635b;
     --accent: #d84a3a;
-    --accent-light: #f4ded8;
-    --blue-light: #dce8ee;
-    --mono: "DM Mono", monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%;
     min-height: 100vh;
-    background: var(--paper);
+    background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
     font-family: "Archivo", Arial, sans-serif;
     font-weight: 400;
     color: var(--ink);
@@ -544,12 +554,12 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
     justify-content: space-between;
   }
 
-  .header { text-align: center; padding: ${headerPadding}; border-bottom: 2px solid var(--ink); flex-shrink: 0; }
+  .header { text-align: center; margin: 12px; padding: ${headerPadding}; border-radius: 22px; background: var(--ink); color: #fff; flex-shrink: 0; }
   .header::before { content: ''; display: block; width: 32px; height: 4px; background: var(--accent); margin: 0 auto 10px; }
-  .brand { font-family: Anton, Impact, sans-serif; font-size: ${brandFontSize}; font-weight: 400; letter-spacing: 0.06em; line-height: 1; text-transform: uppercase; }
+  .brand { font-size: ${brandFontSize}; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
   .brand em { font-style: normal; }
-  .tagline { margin-top: 6px; font-size: ${taglineFontSize}; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink); }
-  .date-line { margin-top: 4px; font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.12em; text-transform: uppercase; color: #62594f; }
+  .tagline { margin-top: 6px; font-size: ${taglineFontSize}; font-weight: 700; }
+  .date-line { margin-top: 4px; font-size: 0.65rem; }
 
   .page-main {
     flex: 1 1 auto;
@@ -566,50 +576,38 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
     justify-content: center;
     align-items: stretch;
     width: 100%;
+    gap: 10px;
+    padding: 0 10px;
     ${cardMaxWidth !== 'none' ? `max-width: ${cardMaxWidth};` : ''}
   }
 
   .card {
-    width: calc(100% / ${effectiveCols});
+    width: calc((100% - ${(effectiveCols - 1) * 10}px) / ${effectiveCols});
     padding: ${cardPadding};
     border: 2px solid var(--ink);
-    border-right-width: 0;
-    border-bottom-width: 0;
-    background: var(--paper);
-    display: flex; flex-direction: column; align-items: center; position: relative;
+    border-radius: 26px;
+    display: flex; flex-direction: column; align-items: center;
     page-break-inside: avoid; break-inside: avoid;
-    ${count <= 2 ? 'box-shadow: 6px 6px 0 var(--ink);' : ''}
   }
-  .card:nth-child(${effectiveCols}n) { border-right-width: 2px; }
-  .card:nth-last-child(-n + ${effectiveCols}) { border-bottom-width: 2px; }
-  .card::before, .card::after { content: ''; position: absolute; width: ${cornerBracketSize}; height: ${cornerBracketSize}; border-color: var(--accent); border-style: solid; opacity: 1; }
-  .card::before { top: 6px; left: 6px; border-width: ${cornerBracketWidth} 0 0 ${cornerBracketWidth}; }
-  .card::after  { bottom: 6px; right: 6px; border-width: 0 ${cornerBracketWidth} ${cornerBracketWidth} 0; }
 
-  .card-num { font-family: var(--mono); font-size: ${cardNumSize}; letter-spacing: 0.16em; color: #a32e24; text-transform: uppercase; margin-bottom: ${cardNumMargin}; font-weight: 500; }
+  .card-num { font-size: ${cardNumSize}; font-weight: 600; background: #ffcca2; border-radius: 999px; padding: 3px 14px; transform: rotate(-4deg); margin-bottom: ${cardNumMargin}; }
 
-  .qr-frame { width: ${qrFrameSize}; height: ${qrFrameSize}; padding: 6px; background: #fff; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; margin-bottom: 10px; flex-shrink: 0; }
+  .qr-frame { width: ${qrFrameSize}; height: ${qrFrameSize}; padding: 10px; background: var(--soft); border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; flex-shrink: 0; }
 
-  .card-title { font-family: Anton, Impact, sans-serif; font-size: ${titleFontSize}; font-style: normal; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; text-align: center; line-height: 1.15; margin-bottom: 4px; }
-  .card-author { font-size: ${authorFontSize}; color: #51483f; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; text-align: center; }
+  .card-title { font-size: ${titleFontSize}; font-weight: 700; letter-spacing: -.02em; text-align: center; line-height: 1.15; margin-bottom: 4px; }
+  .card-author { font-size: ${authorFontSize}; color: var(--second); margin-bottom: 8px; text-align: center; }
 
-  .prices { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-  .prices thead tr { border-bottom: 2px solid var(--ink); }
-  .prices thead th { font-size: ${priceThFontSize}; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #51483f; padding: 0 0 3px; text-align: left; }
-  .prices thead th:last-child { text-align: right; }
-  .prices tbody tr { border-bottom: 1px solid var(--rule); }
-  .prices tbody tr:last-child { border-bottom: none; }
-  .prices tbody td { font-size: ${priceCurFontSize}; padding: ${priceTdPadding}; color: var(--ink); letter-spacing: 0.04em; }
-  .prices tbody td:first-child { color: #a32e24; font-size: ${priceCurFontSize}; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
-  .prices tbody td:last-child { text-align: right; font-family: var(--mono); font-size: ${priceValFontSize}; font-variant-numeric: tabular-nums; }
-  .prices .base-price td:first-child { color: var(--ink); }
+  .prices { width: 100%; border-collapse: separate; border-spacing: 0 3px; margin-bottom: 4px; }
+  .prices thead { display: none; }
+  .prices tbody td { background: var(--soft); font-size: ${priceCurFontSize}; font-weight: 700; padding: ${priceTdPadding}; }
+  .prices tbody td:first-child { padding-left: 16px; border-radius: 999px 0 0 999px; }
+  .prices tbody td:last-child { padding-right: 16px; border-radius: 0 999px 999px 0; text-align: right; font-size: ${priceValFontSize}; font-variant-numeric: tabular-nums; }
 
-  .card-url { font-family: var(--mono); font-size: ${urlFontSize}; color: #62594f; word-break: break-all; text-align: center; margin-top: 4px; line-height: 1.4; }
+  .card-url { font-size: ${urlFontSize}; color: var(--second); word-break: break-all; text-align: center; margin-top: 4px; line-height: 1.4; }
 
   .footer { border-top: 2px solid var(--ink); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; margin-top: auto; }
-  .footer-brand { font-family: Anton, Impact, sans-serif; font-size: 0.78rem; text-transform: uppercase; color: var(--ink); letter-spacing: 0.08em; }
-  .footer-note { font-size: 0.55rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #51483f; }
-
+  .footer-brand { font-size: 0.85rem; font-weight: 700; }
+  .footer-note { font-size: 0.62rem; font-weight: 600; color: var(--second); }
 
   @media print {
     @page { size: portrait; margin: ${fitOnePage ? '0.1in' : '0.25in'}; }
@@ -642,7 +640,6 @@ function payCodesHtml({ cards: booksData, cols = 3, fitOnePage = true, dateLine 
 
 </body>
 </html>`;
-
   return html;
 }
 

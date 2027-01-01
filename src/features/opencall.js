@@ -1,20 +1,6 @@
 // Open Call — the submissions pipeline for a call for contributors:
 // intake, per-stage email templates and sends, reply scanning, the review
 // inbox, and the bulk send/remove tools.
-//
-// Lifted out of src/main.js as one unit. The pure rules already lived in
-// lib/opencall.js; this is the UI and orchestration around them, which is why
-// it stayed behind — it reaches into the DOM and into shared app state.
-//
-// Everything it needs from the app is imported explicitly below, so the
-// coupling is now 22 names rather than "all of main.js". main.js and this
-// module import from each other; that cycle is fine because nothing here runs
-// at module-evaluation time — every export is a hoisted function declaration
-// called later, from a click handler or from main.js after start-up.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { askScript, tellScript } from '../data/sheet-script.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
@@ -258,6 +244,17 @@ function renderOcBulkModalContent(retryMode = false) {
 
   // Get eligible contributors — resend mode shows already-sent ones too
   let eligible = [];
+  const whoAndWhatResult = whoAndWhat({ retryMode, proj, stage, resendMode, eligible });
+  const { notReady, listHtml, tmpl, dl, previewSub, previewBody } = whoAndWhatResult;
+  ({ eligible } = whoAndWhatResult);
+
+  drawBulkWindow({ modal, stage, eligible, notReady, listHtml, tmpl, dl, previewSub, previewBody });
+  // Ticked-rows mode starts with only some boxes checked — sync the count/button.
+  if (_ocBulkPreselect && eligible.length) ocBulkUpdateCount();
+}
+
+/** Who can be picked, and a look at the email. */
+function whoAndWhat({ retryMode, proj, stage, resendMode, eligible }) {
   if (retryMode && _ocBulkFailedIds.length > 0) {
     // ⚡ Bolt Optimization: Replace O(N) Array.includes with O(1) Set.has inside filter loop
     const failedSet = new Set(_ocBulkFailedIds);
@@ -305,7 +302,11 @@ function renderOcBulkModalContent(retryMode = false) {
     .replace(/\{\{creditName\}\}/g, 'Alex Mercer')
     .replace(/\{\{project\}\}/g, proj.title)
     .replace(/\{\{date\}\}/g, dl) : '';
+  return { notReady, listHtml, tmpl, dl, previewSub, previewBody, eligible };
+}
 
+/** Draws the window. */
+function drawBulkWindow({ modal, stage, eligible, notReady, listHtml, tmpl, dl, previewSub, previewBody }) {
   draw(modal, `
     <div class="card" style="width:94%;max-width:660px;max-height:90vh;overflow-y:auto;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-tile);padding:24px;box-shadow:var(--os-modal-shadow);position:relative;" ${on.click('$stop')}>
       <button type="button" class="modal-close-btn" ${on.click('closeOcBulkModal')} style="position:absolute;top:15px;right:15px;" aria-label="Close dialog" title="Close (Esc)">✕</button>
@@ -399,8 +400,6 @@ function renderOcBulkModalContent(retryMode = false) {
         <button class="btn gold" id="oc-bulk-send-btn" ${on.click('sendOcBulkEmails', false)} ${eligible.length > 0 ? '' : 'disabled'}>✉ Send ${eligible.length > 0 ? eligible.length + ' Email' + (eligible.length !== 1 ? 's' : '') : 'Emails'}</button>
       </div>
     </div>`);
-  // Ticked-rows mode starts with only some boxes checked — sync the count/button.
-  if (_ocBulkPreselect && eligible.length) ocBulkUpdateCount();
 }
 
 function ocBulkSelectAll(checked) {
@@ -490,6 +489,59 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
   // blank merge-field warning so it's one decision, not a mid-send surprise.
   // The dialog is danger-styled so the safe (Cancel) button takes focus, and
   // the Simulate dry-run skips this entirely since it delivers nothing.
+  if (await askToSend({ proj, stage, tmpl, simulate, selectedRecs })) return;
+
+  // Show progress UI
+  $('oc-bulk-progress-container').style.display = 'block';
+  draw($('oc-bulk-actions'), `
+    <button class="btn" id="oc-bulk-cancel-btn" ${on.click('cancelOcBulkSend')} style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
+  `);
+
+  const consoleEl = $('oc-bulk-console');
+  draw(consoleEl, simulate
+    ? `<div style="color:#fbbf24;margin-bottom:4px;">[SIMULATION] Starting dry run · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''}</div>`
+    : `<div style="color:#6b8cff;margin-bottom:4px;">Starting bulk send · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''} · ${delayMs > 0 ? delayMs / 1000 + 's delay' : 'no delay'}${replyTo ? ' · reply-to: ' + escapeHtml(replyTo) : ''}</div>`);
+
+  // Append each line (insertAdjacentHTML) rather than `innerHTML +=`, which
+  // re-read and rebuilt the whole log once per recipient.
+  _ocBulkSendingActive = true;
+  _ocBulkFailedIds = [];
+  let successCount = 0;
+  let failCount = 0;
+
+  ({ successCount, failCount } = await sendEach({ proj, stage, tmpl, replyTo, delayMs, simulate, selectedRecs, consoleEl, successCount, failCount }));
+
+  _ocBulkSendingActive = false;
+
+  // Finish summary
+  $('oc-bulk-progress-text').textContent = simulate
+    ? `Simulation Done · ✓ ${successCount} simulated · 0 failed`
+    : `Done · ✓ ${successCount} sent · ${failCount > 0 ? '✕ ' + failCount + ' failed' : '0 failed'}`;
+
+  if (simulate) {
+    consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#fbbf24;border-top:1px solid #2a2a2a;margin-top:6px;padding-top:6px;">Simulation Finished · ${successCount} emails simulated. No emails were sent.</div>`);
+  } else {
+    consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#6b8cff;border-top:1px solid #2a2a2a;margin-top:6px;padding-top:6px;">Finished · ${successCount} succeeded · ${failCount} failed</div>`);
+  }
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+
+  if (!simulate) {
+    await _persistOpenCalls();
+    renderOpenCall();
+  }
+
+  // Show done actions — with retry button if there were failures (and not in simulation)
+  const retryBtn = (_ocBulkFailedIds.length > 0 && !simulate)
+    ? `<button class="btn" ${on.click('sendOcBulkEmails', true)} style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
+    : '';
+  draw($('oc-bulk-actions'), `
+    ${retryBtn}
+    <button class="btn gold" ${on.click('closeOcBulkModal')}>Done</button>
+  `);
+}
+
+/** Asks before real emails go out. True when the answer was no. */
+async function askToSend({ proj, stage, tmpl, simulate, selectedRecs }) {
   if (!simulate) {
     const dl = $('oc-bulk-deadline')?.value || '';
     const tmplText = (tmpl.subject || '') + '\n' + (tmpl.body || '');
@@ -526,27 +578,13 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
       cancelLabel: 'Cancel',
       danger: true
     });
-    if (!proceed) return;
+    if (!proceed) return true;
   }
+  return false;
+}
 
-  // Show progress UI
-  $('oc-bulk-progress-container').style.display = 'block';
-  draw($('oc-bulk-actions'), `
-    <button class="btn" id="oc-bulk-cancel-btn" ${on.click('cancelOcBulkSend')} style="background:rgba(239,68,68,0.1);color:var(--os-text-bad);border-color:rgba(239,68,68,0.3);">✕ Cancel</button>
-  `);
-
-  const consoleEl = $('oc-bulk-console');
-  draw(consoleEl, simulate
-    ? `<div style="color:#fbbf24;margin-bottom:4px;">[SIMULATION] Starting dry run · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''}</div>`
-    : `<div style="color:#6b8cff;margin-bottom:4px;">Starting bulk send · ${selectedRecs.length} recipient${selectedRecs.length !== 1 ? 's' : ''} · ${delayMs > 0 ? delayMs / 1000 + 's delay' : 'no delay'}${replyTo ? ' · reply-to: ' + escapeHtml(replyTo) : ''}</div>`);
-
-  // Append each line (insertAdjacentHTML) rather than `innerHTML +=`, which
-  // re-read and rebuilt the whole log once per recipient.
-  _ocBulkSendingActive = true;
-  _ocBulkFailedIds = [];
-  let successCount = 0;
-  let failCount = 0;
-
+/** Sends the email to each person in turn. */
+async function sendEach({ proj, stage, tmpl, replyTo, delayMs, simulate, selectedRecs, consoleEl, successCount, failCount }) {
   for (let i = 0; i < selectedRecs.length; i++) {
     if (!_ocBulkSendingActive) {
       consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#fbbf24;">[CANCELLED] Stopped after ${i} of ${selectedRecs.length}.</div>`);
@@ -593,34 +631,7 @@ async function sendOcBulkEmails(_retryFailedOnly = false) {
       await new Promise(res => setTimeout(res, actualDelay));
     }
   }
-
-  _ocBulkSendingActive = false;
-
-  // Finish summary
-  $('oc-bulk-progress-text').textContent = simulate
-    ? `Simulation Done · ✓ ${successCount} simulated · 0 failed`
-    : `Done · ✓ ${successCount} sent · ${failCount > 0 ? '✕ ' + failCount + ' failed' : '0 failed'}`;
-
-  if (simulate) {
-    consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#fbbf24;border-top:1px solid #2a2a2a;margin-top:6px;padding-top:6px;">Simulation Finished · ${successCount} emails simulated. No emails were sent.</div>`);
-  } else {
-    consoleEl.insertAdjacentHTML('beforeend', `<div style="color:#6b8cff;border-top:1px solid #2a2a2a;margin-top:6px;padding-top:6px;">Finished · ${successCount} succeeded · ${failCount} failed</div>`);
-  }
-  consoleEl.scrollTop = consoleEl.scrollHeight;
-
-  if (!simulate) {
-    await _persistOpenCalls();
-    renderOpenCall();
-  }
-
-  // Show done actions — with retry button if there were failures (and not in simulation)
-  const retryBtn = (_ocBulkFailedIds.length > 0 && !simulate)
-    ? `<button class="btn" ${on.click('sendOcBulkEmails', true)} style="background:rgba(239,68,68,0.08);color:var(--os-text-bad);border-color:rgba(239,68,68,0.25);">↩ Retry ${_ocBulkFailedIds.length} Failed</button>`
-    : '';
-  draw($('oc-bulk-actions'), `
-    ${retryBtn}
-    <button class="btn gold" ${on.click('closeOcBulkModal')}>Done</button>
-  `);
+  return { successCount, failCount };
 }
 
 function cancelOcBulkSend() {
@@ -2750,10 +2761,10 @@ async function _persistOpenCalls() {
 }
 
 // Older builds kept a book's open-call contributors on the book itself. Move
-// any still there into their own project. Runs on the books main.js has just
+// any still there into their own project. Runs on the books the app has just
 // loaded (loadAllBooks), so it costs no reads of its own: it used to re-read
 // every book from Firestore on every start, before the books themselves loaded.
-async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async () => {}) {
+async function migrateLegacyOpenCalls(bookStates = {}, saveBook = async (/** @type {string} */ _bookId) => {}) {
   let migrated = false;
   const promises = Object.keys(BOOKS).map(async (bid) => {
     const book = BOOKS[bid];
@@ -2980,7 +2991,7 @@ async function handleOcCsvFile(file) {
     try {
       let text;
       if (isExcel) {
-        const wb = xlsx.read(new Uint8Array(e.target.result), { type: 'array' });
+        const wb = xlsx.read(new Uint8Array(/** @type {ArrayBuffer} */ (e.target.result)), { type: 'array' });
         text = xlsx.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]);
       } else {
         text = e.target.result;

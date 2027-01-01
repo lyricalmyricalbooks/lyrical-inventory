@@ -1,3 +1,4 @@
+// The small pieces the assistant's pages share: badges, before-and-after lists, empty pages.
 import { escapeHtml } from '../lib/html.js';
 
 const STATUS_MAP = {
@@ -174,7 +175,7 @@ export function humanizeFields(obj) {
   return flattenFields(obj).map(({ label, value }) => ({ label, value }));
 }
 
-export function diffBlockHtml({ before, after, labelMap = {}, currency = '', moneyKeys = null } = {}) {
+export function diffBlockHtml(/** @type {{ before?: any, after?: any, labelMap?: Record<string, any>, currency?: string, moneyKeys?: any }} */ { before, after, labelMap = {}, currency = '', moneyKeys = null } = {}) {
   const safeCurrency = String(currency ?? '').trim();
   const moneyKeySet =
     moneyKeys instanceof Set

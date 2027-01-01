@@ -6,7 +6,7 @@ import { sheetsUrl } from './sheet-address.js';
 /**
  * Ask Gmail for something, through our own server or the owner's Sheet script.
  * @param {string} cloudOp
- * @param {object} cloudPayload
+ * @param {Record<string, any>} cloudPayload
  * @param {string} querySuffix
  * @param {{signal?: AbortSignal}} [opts]
  */

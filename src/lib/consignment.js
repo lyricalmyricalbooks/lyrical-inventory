@@ -10,7 +10,7 @@
 //
 // Kept DOM- and Firestore-free so the fragile join logic — which has to survive
 // legacy rows whose sheetsId was backfilled independently — can be unit-tested
-// without a browser. main.js imports these and owns the rendering / sync glue.
+// without a browser. The bookshop screens import these and own the rendering / sync glue.
 
 import { getBookCurrencyCode, normalizeCurrencyCode, roundCents } from './money.js';
 
@@ -273,8 +273,8 @@ export function consignmentSyncPayload(book, e) {
  * catalogue-wide inventory numbers (sent, sold, outstanding) and associated book titles.
  *
  * @param {Record<string, import('../types/ledger').BookState>} states - State map keyed by bookId
- * @param {Array<{id: string, title: string}>} bookList - List of book definitions
- * @returns {Array<object>} Sorted list of unique consignment stores
+ * @param {Array<{id: string, title?: string}>} bookList - List of book definitions
+ * @returns {Array<Record<string, any>>} Sorted list of unique consignment stores
  */
 export function collectUniqueConsignmentStores(states, bookList) {
   if (!states || typeof states !== 'object') return [];

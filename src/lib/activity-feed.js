@@ -82,7 +82,7 @@ function copies(qty) {
  * One normalized event. `text` is already written for the shop owner — the
  * renderer only wraps it in markup.
  */
-function event({ book, date, recordedAt, tie, kind, icon, text, amount = null, tone = null }) {
+function event(/** @type {{ book?: import('../types/ledger').Book, date?: string, recordedAt?: any, tie?: any, kind?: any, icon?: any, text?: string, amount?: any, tone?: any }} */ { book, date, recordedAt, tie, kind, icon, text, amount = null, tone = null }) {
   // A calendar day is not an instant. Only real datetimes may say "minutes ago".
   const exact = value => typeof value === 'number' || (typeof value === 'string' && /T\d{2}:\d{2}/.test(value))
     ? activityTimestamp(value) : 0;

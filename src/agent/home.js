@@ -17,13 +17,8 @@ const JUST_NOW = 3600000;
 const el = (id) => document.getElementById(id);
 const wide = () => window.matchMedia?.('(min-width: 1024px)').matches !== false;
 
-/**
- * host: { uid, esc, patch(node, html), listen, records(), needs(), ready(), resting(), busyWith() (a card is being
- * checked), linked() (the website answers), planned(job, words), plans(), fixHtml, intel(), warn, clearError, ask, teach(id, wanted), forget(id) }.
- */
-export function createHome(host) {
-  const { esc, patch, listen } = host;
-  const shared = host.shared || sharedDesk(host.uid);
+/** The home screen's tiles, still empty. */
+function buildHome(esc) {
   const desk = document.createElement('section');
   desk.className = 'ag-desk';
   desk.hidden = true;
@@ -42,6 +37,17 @@ export function createHome(host) {
     <div class="ag-side"><section class="ag-tile ag-yes" data-part="yes" aria-label="Needs your yes"></section><section class="ag-tile ag-open" data-part="jobs" aria-label="Open jobs"></section><section class="ag-tile ag-rules" data-part="rules" aria-label="Your rules"></section></div>
     <section class="ag-tile ag-record" aria-label="Record">${renderFind({ esc })}<div class="ag-record-scroll" data-part="record"></div></section>
     <section class="ag-tile ag-detail" data-part="detail" aria-label="One entry"></section>`;
+  return desk;
+}
+
+/**
+ * host: { uid, esc, patch(node, html), listen, records(), needs(), ready(), resting(), busyWith() (a card is being
+ * checked), linked() (the website answers), planned(job, words), plans(), fixHtml, intel(), warn, clearError, ask, teach(id, wanted), forget(id) }.
+ */
+export function createHome(host) {
+  const { esc, patch, listen } = host;
+  const shared = host.shared || sharedDesk(host.uid);
+  const desk = buildHome(esc);
   const part = (name) => desk.querySelector(`[data-part="${name}"]`);
   const slot = (name) => desk.querySelector(`[data-slot="${name}"]`);
 
@@ -444,7 +450,7 @@ export function createHome(host) {
     addRule,
     markWrong,
     /** Back to the chat, on the conversation when one was just asked for. */
-    toChat({ talk } = {}) {
+    toChat(/** @type {{ talk?: any }} */ { talk } = {}) {
       view = 'chat';
       if (talk !== undefined) talking = talk;
     },

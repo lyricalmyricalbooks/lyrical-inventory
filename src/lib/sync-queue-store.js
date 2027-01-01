@@ -1,7 +1,7 @@
 /**
  * sync-queue-store.js — safe load/persist for the offline sales queue.
  *
- * When a sale or edit can't reach the cloud, `queueSync()` in main.js parks the
+ * When a sale or edit can't reach the cloud, `queueSync()` (core/waiting-changes.js) parks the
  * latest state of that book in a queue that is mirrored to localStorage, so the
  * change survives the app being closed before signal returns. Two things about
  * device storage make a bare `JSON.parse(getItem())` / `setItem()` pair unsafe:
@@ -15,7 +15,7 @@
  *
  * Both functions here never throw. Storage is passed in (anything with the Web
  * Storage getItem/setItem/removeItem shape) so the behaviour is unit-testable
- * without a browser. Same precedent as persistSheetsQueue() in main.js.
+ * without a browser. Same precedent as persistSheetsQueue() in core/sheet-queue.js.
  */
 
 export const SYNC_QUEUE_KEY = 'lm-sync-queue';

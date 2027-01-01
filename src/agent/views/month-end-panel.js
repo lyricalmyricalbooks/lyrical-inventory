@@ -1,3 +1,4 @@
+// The month-end review on the assistant's page.
 import { escapeHtml } from '../../lib/html.js';
 import { emptyStateHtml, statusBadge } from '../ui-primitives.js';
 import { buildLiveMonthEndFeeds } from '../month-end-live-feeds.js';
@@ -116,7 +117,7 @@ function renderFeedCoverageHtml(feedCoverage) {
 
 export function renderMonthEndPanel(
   review,
-  { esc = escapeHtml, btn, feedCoverage = [], authorSubmissionsPending = 0, selectedMonth = '' } = {},
+  /** @type {{ esc?: any, btn?: any, feedCoverage?: any[], authorSubmissionsPending?: number, selectedMonth?: string }} */ { esc = escapeHtml, btn, feedCoverage = [], authorSubmissionsPending = 0, selectedMonth = '' } = {},
 ) {
   if (!review || typeof review !== 'object') {
     return emptyStateHtml(
@@ -148,64 +149,7 @@ export function renderMonthEndPanel(
     headlineBadge = statusBadge('unknown', 'Needs review');
   }
 
-  const conflictsHtml = conflicts.length
-    ? `<div class="ag-card">
-        <div class="ag-line"><h3>Conflicts to resolve</h3>${statusBadge('blocked', `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}`)}</div>
-        <ul>${conflicts
-          .map((item) => {
-            if (typeof item === 'string') return `<li>${safeEsc(item)}</li>`;
-            const text = item?.reason || item?.message || item?.summary || item?.detail || item?.id || 'Conflict detected';
-            const srcList = Array.isArray(item?.sources)
-              ? item.sources.filter((s) => s != null && String(s).trim() !== '')
-              : [];
-            const src = item?.sourceId ? ` (${item.sourceId})` : srcList.length ? ` (${srcList.join(', ')})` : '';
-            return `<li>${safeEsc(text + src)}</li>`;
-          })
-          .join('')}</ul>
-      </div>`
-    : '';
-
-  const fxNoticeHtml =
-    unconverted.length > 0 || fx.status === 'incomplete-missing-rates'
-      ? `<div class="ag-card">
-          <div class="ag-line"><h3>FX separation</h3>${statusBadge('unknown', 'Missing historical FX rate')}</div>
-          <p>Currencies kept separate — no combined total shown until historical FX rates are supplied for every foreign-currency record.</p>
-          ${unconverted.length ? `<ul>${unconverted.map((item) => `<li>${safeEsc(item?.from || item?.currency || 'Foreign')} ${safeEsc(item?.sourceId || '')}${item?.date ? ` · ${safeEsc(item.date)}` : ''}</li>`).join('')}</ul>` : ''}
-        </div>`
-      : fx.status === 'complete' &&
-          fx.consolidatedBaseTotal !== null &&
-          fx.consolidatedBaseTotal !== undefined &&
-          fx.consolidatedBaseTotal !== '' &&
-          Number.isFinite(Number(fx.consolidatedBaseTotal))
-        ? `<div class="ag-stat"><span>Consolidated ${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} total (gross sales)</span><strong>${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} ${safeEsc(formatMoney(fx.consolidatedBaseTotal))}</strong></div>`
-        : '';
-
-  const traceEntries = Object.entries(review.profitTrace || {}).filter(([, t]) => t && typeof t === 'object');
-  const tracesHtml = traceEntries.length
-    ? traceEntries
-        .map(([cur, trace]) => {
-          const isUnconverted = unconvertedCurrencies.has(cur);
-          const traceBadge =
-            trace.status === 'complete'
-              ? statusBadge('verified', 'Complete')
-              : statusBadge('unknown', 'Unknown values');
-          const fxBadge = isUnconverted ? statusBadge('unknown', 'Missing historical FX rate') : '';
-          const rows = TRACE_FIELDS.filter(([key]) => Object.prototype.hasOwnProperty.call(trace, key) && trace[key] !== undefined)
-            .map(([key, label]) => {
-              const val = trace[key];
-              const display = val === null ? 'Unknown' : `${cur} ${formatMoney(val)}`;
-              return `<div class="ag-stat"><span>${safeEsc(label)}</span><strong>${safeEsc(display)}</strong></div>`;
-            })
-            .join('');
-          return `<article class="ag-card" data-me-currency="${safeEsc(cur)}">
-            <div class="ag-line"><h3>${safeEsc(cur)} profit trace</h3>${traceBadge}${fxBadge}</div>
-            ${rows}
-            ${renderMissingEvidenceList(trace.missingEvidence, safeEsc)}
-            ${renderSourceFold(trace.sources, safeEsc, `me-src-${cur}`, 'Source records')}
-          </article>`;
-        })
-        .join('')
-    : emptyStateHtml('No currency activity', 'No dated sales, expenses, or invoices were recorded for this month.');
+  const { conflictsHtml, fxNoticeHtml, tracesHtml } = noticesAndTraces({ review, safeEsc, conflicts, fx, unconverted, unconvertedCurrencies });
 
   const sectionEntries = Object.entries(review.sections || {}).filter(([, sec]) => sec && typeof sec === 'object');
   const renderedAreas = new Set(sectionEntries.map(([key]) => key));
@@ -275,6 +219,69 @@ export function renderMonthEndPanel(
   </section>`;
 }
 
+/** What doesn't agree, what wasn't converted, and how the profit was worked out. */
+function noticesAndTraces({ review, safeEsc, conflicts, fx, unconverted, unconvertedCurrencies }) {
+  const conflictsHtml = conflicts.length
+    ? `<div class="ag-card">
+        <div class="ag-line"><h3>Conflicts to resolve</h3>${statusBadge('blocked', `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}`)}</div>
+        <ul>${conflicts
+          .map((item) => {
+            if (typeof item === 'string') return `<li>${safeEsc(item)}</li>`;
+            const text = item?.reason || item?.message || item?.summary || item?.detail || item?.id || 'Conflict detected';
+            const srcList = Array.isArray(item?.sources)
+              ? item.sources.filter((s) => s != null && String(s).trim() !== '')
+              : [];
+            const src = item?.sourceId ? ` (${item.sourceId})` : srcList.length ? ` (${srcList.join(', ')})` : '';
+            return `<li>${safeEsc(text + src)}</li>`;
+          })
+          .join('')}</ul>
+      </div>`
+    : '';
+
+  const fxNoticeHtml =
+    unconverted.length > 0 || fx.status === 'incomplete-missing-rates'
+      ? `<div class="ag-card">
+          <div class="ag-line"><h3>FX separation</h3>${statusBadge('unknown', 'Missing historical FX rate')}</div>
+          <p>Currencies kept separate — no combined total shown until historical FX rates are supplied for every foreign-currency record.</p>
+          ${unconverted.length ? `<ul>${unconverted.map((item) => `<li>${safeEsc(item?.from || item?.currency || 'Foreign')} ${safeEsc(item?.sourceId || '')}${item?.date ? ` · ${safeEsc(item.date)}` : ''}</li>`).join('')}</ul>` : ''}
+        </div>`
+      : fx.status === 'complete' &&
+          fx.consolidatedBaseTotal !== null &&
+          fx.consolidatedBaseTotal !== undefined &&
+          fx.consolidatedBaseTotal !== '' &&
+          Number.isFinite(Number(fx.consolidatedBaseTotal))
+        ? `<div class="ag-stat"><span>Consolidated ${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} total (gross sales)</span><strong>${safeEsc(fx.baseCurrency || review.baseCurrency || 'CAD')} ${safeEsc(formatMoney(fx.consolidatedBaseTotal))}</strong></div>`
+        : '';
+
+  const traceEntries = Object.entries(review.profitTrace || {}).filter(([, t]) => t && typeof t === 'object');
+  const tracesHtml = traceEntries.length
+    ? traceEntries
+        .map(([cur, trace]) => {
+          const isUnconverted = unconvertedCurrencies.has(cur);
+          const traceBadge =
+            trace.status === 'complete'
+              ? statusBadge('verified', 'Complete')
+              : statusBadge('unknown', 'Unknown values');
+          const fxBadge = isUnconverted ? statusBadge('unknown', 'Missing historical FX rate') : '';
+          const rows = TRACE_FIELDS.filter(([key]) => Object.prototype.hasOwnProperty.call(trace, key) && trace[key] !== undefined)
+            .map(([key, label]) => {
+              const val = trace[key];
+              const display = val === null ? 'Unknown' : `${cur} ${formatMoney(val)}`;
+              return `<div class="ag-stat"><span>${safeEsc(label)}</span><strong>${safeEsc(display)}</strong></div>`;
+            })
+            .join('');
+          return `<article class="ag-card" data-me-currency="${safeEsc(cur)}">
+            <div class="ag-line"><h3>${safeEsc(cur)} profit trace</h3>${traceBadge}${fxBadge}</div>
+            ${rows}
+            ${renderMissingEvidenceList(trace.missingEvidence, safeEsc)}
+            ${renderSourceFold(trace.sources, safeEsc, `me-src-${cur}`, 'Source records')}
+          </article>`;
+        })
+        .join('')
+    : emptyStateHtml('No currency activity', 'No dated sales, expenses, or invoices were recorded for this month.');
+  return { conflictsHtml, fxNoticeHtml, tracesHtml };
+}
+
 export async function loadAndRenderMonthEndPanel({
   context = {},
   runReviewFn = null,
@@ -283,6 +290,7 @@ export async function loadAndRenderMonthEndPanel({
   expectedPublisherUid = '',
   esc = escapeHtml,
 } = {}) {
+  /** @type {Record<string, any>} */
   const ctx = context || {};
   const input = ctx.input || {};
   const rawFeeds = typeof ctx.monthEndFeeds === 'function' ? ctx.monthEndFeeds() : ctx.monthEndFeeds || null;

@@ -1,5 +1,5 @@
 // Open-call pipeline — pure helpers (no DOM, no Firebase) so they can be
-// unit-tested in isolation. The UI layer in main.js imports these.
+// unit-tested in isolation. The screen is features/opencall.js.
 
 import { splitDelimitedRecords } from './csv.js';
 
@@ -20,6 +20,7 @@ export function ocNextAction(contributor) {
 }
 
 // A fresh contributor with every stage flag cleared.
+/** @returns {Record<string, any>} */
 export function newContributor({ name = '', email = '', photo = '', photos = [], createdAt = '', creditName = '', notes = '' } = {}) {
   const flags = {};
   OC_STAGES.forEach(st => { flags[st.key] = false; });
@@ -315,7 +316,7 @@ export function ocNudgeTemplateKey(contributor) {
 
 // Things that will make the next email fail or go astray. `isSuppressed` is
 // injected (it lives with the mailing list) so this stays pure.
-export function ocProblems(contributor, isSuppressed = () => false) {
+export function ocProblems(contributor, isSuppressed = (/** @type {string} */ _email) => false) {
   const c = contributor || {};
   const out = [];
   if (!c.email) out.push('noEmail');
@@ -329,7 +330,7 @@ export function ocProblems(contributor, isSuppressed = () => false) {
 // Whose move is it? 'you' when the next step is an email the owner sends,
 // 'artist' while we wait on a reply, 'blocked' when no email can go out (no
 // address, bounced, unsubscribed), 'done' once every stage is ticked.
-export function ocWhoseMove(contributor, isSuppressed = () => false) {
+export function ocWhoseMove(contributor, isSuppressed = (/** @type {string} */ _email) => false) {
   const c = contributor || {};
   const stage = ocCurrentStage(c);
   if (stage === 'complete') return 'done';
@@ -353,7 +354,7 @@ export function ocStageStates(contributor) {
 // that stage is their next step; 'complete'; 'you' = an email of ours is
 // next; 'waiting' = waiting on the artist; 'nudge' = reminder due;
 // 'problems' = anything ocProblems() flags.
-export function ocMatchesFilter(contributor, filter, { now = Date.now(), isSuppressed } = {}) {
+export function ocMatchesFilter(contributor, filter, /** @type {{ now?: any, isSuppressed?: any }} */ { now = Date.now(), isSuppressed } = {}) {
   if (!filter) return true;
   if (filter === 'nudge') return ocNudgeDue(contributor, now);
   if (filter === 'problems') return ocProblems(contributor, isSuppressed).length > 0;
@@ -363,7 +364,7 @@ export function ocMatchesFilter(contributor, filter, { now = Date.now(), isSuppr
 }
 
 // Count for every filter view in one pass.
-export function ocFilterCounts(contributors, { now = Date.now(), isSuppressed } = {}) {
+export function ocFilterCounts(contributors, /** @type {{ now?: any, isSuppressed?: any }} */ { now = Date.now(), isSuppressed } = {}) {
   const counts = { '': 0, complete: 0, you: 0, waiting: 0, nudge: 0, problems: 0 };
   OC_STAGES.forEach(st => { counts[st.key] = 0; });
   (contributors || []).forEach(c => {
@@ -424,7 +425,7 @@ export function ocSortContributors(list, sortBy, now = Date.now()) {
 // 'cmykSent', 'preorderSent'), a reminder ('nudgeCredit' / 'nudgeFiles') once
 // one is due, or null when nothing is ours to send (waiting, finished, or no
 // working address).
-export function ocNextEmailKey(contributor, { now = Date.now(), isSuppressed = () => false } = {}) {
+export function ocNextEmailKey(contributor, /** @type {{ now?: any, isSuppressed?: (...args: any[]) => any }} */ { now = Date.now(), isSuppressed = () => false } = {}) {
   const c = contributor || {};
   const who = ocWhoseMove(c, isSuppressed);
   if (who === 'you') return ocCurrentStage(c);

@@ -34,8 +34,8 @@ let _wired = false;
 let _active = -1;
 // The buyers, gathered once each time the window opens.
 let _customers = [];
-// Business expenses come from main.js, handed in at start so this window
-// doesn't reach into it for them.
+// Business expenses are handed in at start so this window
+// doesn't reach into the Tax Centre for them.
 let _moneySources = () => ({ businessExpenses: [] });
 
 const $ = (id) => document.getElementById(id);
@@ -273,7 +273,7 @@ function openAppSearch(text = '') {
 }
 
 /** The top-bar button and the keyboard shortcuts. Once. */
-function startAppSearch({ moneySources } = {}) {
+function startAppSearch(/** @type {{ moneySources?: any }} */ { moneySources } = {}) {
   if (typeof document === 'undefined') return;
   if (typeof moneySources === 'function') _moneySources = moneySources;
   registerActions({ 'search.open': () => openAppSearch(''), 'search.close': () => close() });

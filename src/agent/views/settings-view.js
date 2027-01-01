@@ -1,3 +1,4 @@
+// The assistant's settings page.
 import { escapeHtml } from '../../lib/html.js';
 import { needsRight } from '../practice-result.js';
 import { statusBadge } from '../ui-primitives.js';
@@ -25,7 +26,7 @@ function missesHtml(misses, esc) {
 }
 
 /** The practice on a made-up shop. Until it passes, the assistant only answers. */
-function practiceCard(p, practising, { esc, btn, card }) {
+function practiceCard(p, practising, /** @type {{ esc?: any, btn?: any, card?: any }} */ { esc, btn, card }) {
   if (practising) {
     return card(
       'Practice',
@@ -69,7 +70,7 @@ function hushedCard(hushed, { esc, btn, card }) {
  * The two switches, side by side: exactly what stops, and what carries on. A server that doesn't know its switch yet
  * (or can't be reached) shows none, never a guess.
  */
-function switchesHtml({ meter, site }, esc) {
+function switchesHtml(/** @type {{ meter?: any, site?: any }} */ { meter, site }, esc) {
   const one = (id, name, off, on, stops) => `<div class="ag-switch-tile" data-on="${!off}">
       <div class="ag-switch-head"><h3 id="ag-switch-${id}">${esc(name)}</h3><button type="button" class="ag-switch" role="switch" aria-checked="${!off}" aria-labelledby="ag-switch-${id}" data-agent="ai-switch" data-key="${id}"><span></span></button></div>
       <p><strong>${off ? 'Off.' : 'On.'}</strong> ${esc(off ? 'It uses no AI and costs nothing.' : on)}</p>

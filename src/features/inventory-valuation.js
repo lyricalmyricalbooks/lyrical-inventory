@@ -2,17 +2,6 @@
 // retail value of every unsold copy, on hand and out on consignment), its CSV
 // and printable versions, and the inventory adjustment form that records a
 // write-off or a section 10 write-down against the Tax Centre.
-//
-// Lifted out of src/main.js as one unit, verbatim. Everything it needs from the
-// app is imported explicitly below. main.js and this module import from each
-// other; that cycle is fine because nothing here runs at module-evaluation
-// time — the only top-level statement besides function declarations is the
-// adjustment form's mode, a plain string — and every export is called later,
-// from a click handler or from main.js after start-up.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { BOOKS, BOOK_LIST, states, activeBook, defaultState } from '../core/store.js';
 import { posCadRate } from './pos.js';
 import { makeEventId } from '../core/sheet-queue.js';
@@ -71,129 +60,142 @@ function calculateInventoryValuationData() {
 
     // Read real-time consignment balances from s.stores (outstanding copies)
     const storesList = Array.isArray(s.stores) ? s.stores : [];
-    const storeBreakdown = storesList
-      .map(st => ({
-        storeName: st.name || st.storeName || st.store || 'Partner Store',
-        onHand: Math.max(0, parseInt(st.outstanding || (st.qty != null && st.sold != null ? st.qty - st.sold : 0), 10))
-      }))
-      .filter(x => x.onHand > 0);
+    const valueOfBookResult = valueOfBook({ totalMarginSum, marginCount, book, s, stockOnHand, storesList });
+    const { storeBreakdown, stockConsigned, totalUnsold, publisherStockOnHand, totalSold, printRun, compsDamaged, cur, fxRate, fxMissing, listPrice, unitCost, unitMargin, unitMarginPct, onHandCostNative, consignedCostNative, totalCostNative, onHandRetailNative, consignedRetailNative, totalRetailNative, onHandCostCAD, consignedCostCAD, totalCostCAD, onHandRetailCAD, consignedRetailCAD, totalRetailCAD, potentialGrossProfitCAD } = valueOfBookResult;
+    ({ totalMarginSum, marginCount } = valueOfBookResult);
 
-    // ⚡ Bolt: Imperative loops instead of .reduce() avoid array allocations in rendering functions
-  let stockConsigned = 0;
-    for (const st of storeBreakdown) {
-      stockConsigned += st.onHand;
-    }
-
-    const totalUnsold = stockOnHand + stockConsigned;
-    const publisherStockOnHand = deriveStockBreakdown(s, book).publisherOnHand;
-
-    // ⚡ Bolt: Imperative loops instead of .reduce() avoid array allocations in rendering functions
-  let totalSold = 0;
-    if (s.hist) {
-      for (const h of s.hist) {
-        // Consignment sales are mirrored here and counted via the stores below; voided and gratuity rows are not sales.
-        if (h.consignmentLink || h.voided || h.gratuity) continue;
-        totalSold += (parseInt(h.qty, 10) || 0);
-      }
-    }
-    for (const l of storesList) {
-      totalSold += (parseInt(l.sold, 10) || 0);
-    }
-
-    const printRun = parseInt(book.maxPrint || book.totalPrinted || 0, 10) || (totalUnsold + totalSold);
-    const compsDamaged = Math.max(0, printRun - totalUnsold - totalSold);
-
-    const cur = getBookCurrencyCode(book);
-    const isCAD = cur === 'CAD';
-    // A live rate when one has been fetched, else the register's saved (or
-    // seed) rate. Counting euros as dollars one-for-one overstated nothing
-    // visibly and booked write-offs at 1.0000. A currency with no rate at all
-    // is left out of the CAD totals and can't be written off until it has one.
-    const fxRate = isCAD ? 1 : (_fxRateCache[`${cur}_CAD`] || posCadRate(cur) || 0);
-    const fxMissing = !isCAD && !fxRate;
-
-    const listPrice = parseFloat(book.listPrice || 0);
-    const unitCost = unitCostOf(book, printRun).cost;
-
-    const unitMargin = Math.max(0, listPrice - unitCost);
-    const unitMarginPct = listPrice > 0 ? (unitMargin / listPrice) * 100 : 0;
-
-    if (listPrice > 0) {
-      totalMarginSum += unitMarginPct * totalUnsold;
-      marginCount += totalUnsold;
-    }
-
-    const onHandCostNative = stockOnHand * unitCost;
-    const consignedCostNative = stockConsigned * unitCost;
-    const totalCostNative = totalUnsold * unitCost;
-
-    const onHandRetailNative = stockOnHand * listPrice;
-    const consignedRetailNative = stockConsigned * listPrice;
-    const totalRetailNative = totalUnsold * listPrice;
-
-    const onHandCostCAD = onHandCostNative * fxRate;
-    const consignedCostCAD = consignedCostNative * fxRate;
-    const totalCostCAD = totalCostNative * fxRate;
-
-    const onHandRetailCAD = onHandRetailNative * fxRate;
-    const consignedRetailCAD = consignedRetailNative * fxRate;
-    const totalRetailCAD = totalRetailNative * fxRate;
-
-    const potentialGrossProfitCAD = totalRetailCAD - totalCostCAD;
-
-    items.push({
-      id: book.id,
-      title: book.title || 'Untitled',
-      isbn: book.isbn || '—',
-      format: book.format || 'Paperback',
-      printRun,
-      stockOnHand,
-      publisherStockOnHand,
-      stockConsigned,
-      totalUnsold,
-      totalSold,
-      compsDamaged,
-      currency: cur,
-      fxRate,
-      fxMissing,
-      listPrice,
-      unitCost,
-      unitMargin,
-      unitMarginPct,
-      onHandCostNative,
-      consignedCostNative,
-      totalCostNative,
-      onHandRetailNative,
-      consignedRetailNative,
-      totalRetailNative,
-      onHandCostCAD,
-      consignedCostCAD,
-      totalCostCAD,
-      onHandRetailCAD,
-      consignedRetailCAD,
-      totalRetailCAD,
-      potentialGrossProfitCAD,
-      storeBreakdown
-    });
-
-    totals.totalTitles++;
-    totals.totalPrintRun += printRun;
-    totals.totalStockOnHand += stockOnHand;
-    totals.totalStockConsigned += stockConsigned;
-    totals.totalUnsoldUnits += totalUnsold;
-    totals.totalSoldUnits += totalSold;
-    totals.totalOnHandCostCAD += onHandCostCAD;
-    totals.totalConsignedCostCAD += consignedCostCAD;
-    totals.totalAssetValueCostCAD += totalCostCAD;
-    totals.totalOnHandRetailCAD += onHandRetailCAD;
-    totals.totalConsignedRetailCAD += consignedRetailCAD;
-    totals.totalAssetValueRetailCAD += totalRetailCAD;
-    totals.totalPotentialGrossProfitCAD += potentialGrossProfitCAD;
+    addToTotals({ items, totals, book, stockOnHand, storeBreakdown, stockConsigned, totalUnsold, publisherStockOnHand, totalSold, printRun, compsDamaged, cur, fxRate, fxMissing, listPrice, unitCost, unitMargin, unitMarginPct, onHandCostNative, consignedCostNative, totalCostNative, onHandRetailNative, consignedRetailNative, totalRetailNative, onHandCostCAD, consignedCostCAD, totalCostCAD, onHandRetailCAD, consignedRetailCAD, totalRetailCAD, potentialGrossProfitCAD });
   });
 
   totals.weightedAvgMarginPct = marginCount > 0 ? (totalMarginSum / marginCount) : 0;
 
   return { items, totals };
+}
+
+/** One book's copies, and what they are worth. */
+function valueOfBook({ totalMarginSum, marginCount, book, s, stockOnHand, storesList }) {
+  const storeBreakdown = storesList
+    .map(st => ({
+      storeName: st.name || st.storeName || st.store || 'Partner Store',
+      onHand: Math.max(0, parseInt(st.outstanding || (st.qty != null && st.sold != null ? Number(st.qty) - Number(st.sold) : 0), 10))
+    }))
+    .filter(x => x.onHand > 0);
+
+  // ⚡ Bolt: Imperative loops instead of .reduce() avoid array allocations in rendering functions
+let stockConsigned = 0;
+  for (const st of storeBreakdown) {
+    stockConsigned += st.onHand;
+  }
+
+  const totalUnsold = stockOnHand + stockConsigned;
+  const publisherStockOnHand = deriveStockBreakdown(s, book).publisherOnHand;
+
+  // ⚡ Bolt: Imperative loops instead of .reduce() avoid array allocations in rendering functions
+let totalSold = 0;
+  if (s.hist) {
+    for (const h of s.hist) {
+      // Consignment sales are mirrored here and counted via the stores below; voided and gratuity rows are not sales.
+      if (h.consignmentLink || h.voided || h.gratuity) continue;
+      totalSold += (parseInt(h.qty, 10) || 0);
+    }
+  }
+  for (const l of storesList) {
+    totalSold += (parseInt(l.sold, 10) || 0);
+  }
+
+  const printRun = parseInt(book.maxPrint || book.totalPrinted || 0, 10) || (totalUnsold + totalSold);
+  const compsDamaged = Math.max(0, printRun - totalUnsold - totalSold);
+
+  const cur = getBookCurrencyCode(book);
+  const isCAD = cur === 'CAD';
+  // A live rate when one has been fetched, else the register's saved (or
+  // seed) rate. Counting euros as dollars one-for-one overstated nothing
+  // visibly and booked write-offs at 1.0000. A currency with no rate at all
+  // is left out of the CAD totals and can't be written off until it has one.
+  const fxRate = isCAD ? 1 : (_fxRateCache[`${cur}_CAD`] || posCadRate(cur) || 0);
+  const fxMissing = !isCAD && !fxRate;
+
+  const listPrice = parseFloat(book.listPrice || 0);
+  const unitCost = unitCostOf(book, printRun).cost;
+
+  const unitMargin = Math.max(0, listPrice - unitCost);
+  const unitMarginPct = listPrice > 0 ? (unitMargin / listPrice) * 100 : 0;
+
+  if (listPrice > 0) {
+    totalMarginSum += unitMarginPct * totalUnsold;
+    marginCount += totalUnsold;
+  }
+
+  const onHandCostNative = stockOnHand * unitCost;
+  const consignedCostNative = stockConsigned * unitCost;
+  const totalCostNative = totalUnsold * unitCost;
+
+  const onHandRetailNative = stockOnHand * listPrice;
+  const consignedRetailNative = stockConsigned * listPrice;
+  const totalRetailNative = totalUnsold * listPrice;
+
+  const onHandCostCAD = onHandCostNative * fxRate;
+  const consignedCostCAD = consignedCostNative * fxRate;
+  const totalCostCAD = totalCostNative * fxRate;
+
+  const onHandRetailCAD = onHandRetailNative * fxRate;
+  const consignedRetailCAD = consignedRetailNative * fxRate;
+  const totalRetailCAD = totalRetailNative * fxRate;
+
+  const potentialGrossProfitCAD = totalRetailCAD - totalCostCAD;
+  return { storeBreakdown, stockConsigned, totalUnsold, publisherStockOnHand, totalSold, printRun, compsDamaged, cur, fxRate, fxMissing, listPrice, unitCost, unitMargin, unitMarginPct, onHandCostNative, consignedCostNative, totalCostNative, onHandRetailNative, consignedRetailNative, totalRetailNative, onHandCostCAD, consignedCostCAD, totalCostCAD, onHandRetailCAD, consignedRetailCAD, totalRetailCAD, potentialGrossProfitCAD, totalMarginSum, marginCount };
+}
+
+/** Adds one book to the totals. */
+function addToTotals({ items, totals, book, stockOnHand, storeBreakdown, stockConsigned, totalUnsold, publisherStockOnHand, totalSold, printRun, compsDamaged, cur, fxRate, fxMissing, listPrice, unitCost, unitMargin, unitMarginPct, onHandCostNative, consignedCostNative, totalCostNative, onHandRetailNative, consignedRetailNative, totalRetailNative, onHandCostCAD, consignedCostCAD, totalCostCAD, onHandRetailCAD, consignedRetailCAD, totalRetailCAD, potentialGrossProfitCAD }) {
+  items.push({
+    id: book.id,
+    title: book.title || 'Untitled',
+    isbn: book.isbn || '—',
+    format: book.format || 'Paperback',
+    printRun,
+    stockOnHand,
+    publisherStockOnHand,
+    stockConsigned,
+    totalUnsold,
+    totalSold,
+    compsDamaged,
+    currency: cur,
+    fxRate,
+    fxMissing,
+    listPrice,
+    unitCost,
+    unitMargin,
+    unitMarginPct,
+    onHandCostNative,
+    consignedCostNative,
+    totalCostNative,
+    onHandRetailNative,
+    consignedRetailNative,
+    totalRetailNative,
+    onHandCostCAD,
+    consignedCostCAD,
+    totalCostCAD,
+    onHandRetailCAD,
+    consignedRetailCAD,
+    totalRetailCAD,
+    potentialGrossProfitCAD,
+    storeBreakdown
+  });
+
+  totals.totalTitles++;
+  totals.totalPrintRun += printRun;
+  totals.totalStockOnHand += stockOnHand;
+  totals.totalStockConsigned += stockConsigned;
+  totals.totalUnsoldUnits += totalUnsold;
+  totals.totalSoldUnits += totalSold;
+  totals.totalOnHandCostCAD += onHandCostCAD;
+  totals.totalConsignedCostCAD += consignedCostCAD;
+  totals.totalAssetValueCostCAD += totalCostCAD;
+  totals.totalOnHandRetailCAD += onHandRetailCAD;
+  totals.totalConsignedRetailCAD += consignedRetailCAD;
+  totals.totalAssetValueRetailCAD += totalRetailCAD;
+  totals.totalPotentialGrossProfitCAD += potentialGrossProfitCAD;
 }
 
 let _inventoryAdjustmentMode = 'valuation';
@@ -295,7 +297,7 @@ function recalcWriteOffValue() {
 }
 
 /** Take written-off copies out of a book's stock, under the same id as their Tax Centre record. */
-async function takeOffStock(bookId, record, { quantity, reason, notes, fair }) {
+async function takeOffStock(bookId, record, /** @type {{ quantity?: any, reason?: string, notes?: string, fair?: any }} */ { quantity, reason, notes, fair }) {
   states[bookId] ||= defaultState(BOOKS[bookId]);
   await changeBook(bookId, 'Copies written off', (s, book) => {
     const disposal = recordInventoryDisposal(s, { id: record.id, date: record.date, qty: quantity, reason, notes, fair, sheetsId: makeEventId() });
@@ -408,7 +410,6 @@ function leftOutNote(items) {
   return titles.length ? `Not in the CAD totals (no exchange rate yet): ${titles.join(', ')}` : '';
 }
 const cad = value => `$${value.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const cadMoney = (item, value, suffix = '') => (item.fxMissing ? 'no rate yet' : `$${value.toFixed(2)}${suffix}`);
 
 function downloadInventoryValuationCSV() {
   const { items, totals } = calculateInventoryValuationData();

@@ -83,7 +83,7 @@ export function collectVerifiableShipments(orders) {
  * an unreachable gateway as a missing parcel would send someone chasing a
  * shipment that is fine, so the two never share a bucket.
  */
-export function classifyTrackingResult({ result, error } = {}) {
+export function classifyTrackingResult(/** @type {{ result?: any, error?: any }} */ { result, error } = {}) {
   if (result && result.found) {
     return { status: 'verified', detail: result.status || 'Found at Canada Post' };
   }

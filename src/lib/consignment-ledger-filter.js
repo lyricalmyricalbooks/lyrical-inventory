@@ -19,7 +19,7 @@
  * copy: it goes out, it sells, or it comes back.
  *
  * `key` matches the `type` string minted by the send/sale/return paths in
- * main.js. The labels are deliberately the shop owner's words rather than the
+ * actions/consignment-moves.js. The labels are deliberately the shop owner's words rather than the
  * stored ones — "Shipment" is what the record is called, "Sent out" is what
  * happened.
  */

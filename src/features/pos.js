@@ -4,20 +4,8 @@
 // the receipt, and Fair Mode's one-tap charge, undo, today's sales and the
 // end-of-day summary.
 //
-// Lifted out of src/main.js as one unit, verbatim apart from three things:
-// the inline handlers became plain function declarations (main.js puts them
-// on window), and the two keyboard-shortcut listeners and the saved exchange
-// rates, which used to be set up as main.js evaluated, are now set up by
-// initPos(), which main.js calls at that same point in start-up. With those
-// gone, nothing here runs at module-evaluation time, which is what makes the
-// main.js <-> feature import cycle safe.
-//
 // posCart is exported as a live binding for pos-books.js; only this module
 // reassigns it.
-//
-// eslint's no-undef (an error, checked in CI) is what keeps the import list
-// honest: an identifier that isn't imported fails the build rather than
-// throwing at click time.
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { BOOKS, states, activeBook } from '../core/store.js';
@@ -94,7 +82,7 @@ function _getPosDefaultCurrency() {
   const firstBook = Object.values(posBooksMap())[0];
   return firstBook ? currencyToCode(firstBook.currency) : 'EUR';
 }
-// Seeded in initPos(): the default reads the catalog, which main.js fills first.
+// Seeded in initPos(): the default reads the catalog, which is filled first.
 let posTransactionCurrency = 'EUR';
 // True while the currency comes from the fair kit's fair rather than this device.
 let posFollowsFair = false;
@@ -759,7 +747,7 @@ async function fairVoidSale(saleNum) {
     let took = 0;
     for (const id of guestIds) took += removeRegisterSale(posExtraBooks[id], saleNum);
     if (took) {
-      undone = true;
+      undone += took;
       try { await saveCatalogWithDeletions(); } catch (e) { console.warn('POS-only void save failed', e); }
     }
   }
@@ -1420,7 +1408,7 @@ function repaintAfterSale() {
  * buildPOSCartRows(). Also used after a fair for a sale nobody rang up, which
  * brings the fair's own `date`. Returns whether a comp got its marketing expense.
  */
-function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
+function recordRegisterLine(row, /** @type {{ method?: any, currency?: string, saleNum?: any, comp?: any, date?: string, fair?: string }} */ { method, currency, saleNum, comp = isCompMethod(method), date, fair = '' }) {
   const { book, qty } = row;
   // basePrice = native-currency unit price (what flows into revenue, ledger, and Sheets)
   const basePrice = comp ? 0 : row.sourceUnit;
@@ -1610,8 +1598,7 @@ function posPrintReceipt() {
   win.print();
 }
 
-// Called once by main.js, at the point in start-up where this code used to run
-// inline: loads this device's saved exchange rates and installs the register's
+// Called once at start-up: loads this device's saved exchange rates and installs the register's
 // keyboard shortcuts.
 function initPos() {
   posTransactionCurrency = _getPosDefaultCurrency();

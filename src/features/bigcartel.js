@@ -2,19 +2,10 @@
 // order sync, order-to-catalog matching, the address preview and copy tools,
 // and the shipping-paid sync back into the ledger.
 //
-// The third feature lifted out of src/main.js, after Open Call and Shipping.
-// Functions moved verbatim; no logic changed.
-//
-// This module owns the four shipping-named functions the Shipping extraction
-// deliberately left behind — prefillShippingFromBigCartelOrder,
+// Four shipping-named functions live here on purpose: prefillShippingFromBigCartelOrder,
 // hydrateShippingDestinationPhone, syncBigCartelShippingPaid and
 // triggerBigCartelShippingSync. They read the storefront's API and cache, so
-// they belong to the storefront, not to shipping. Shipping now imports the
-// handful it needs from here rather than from main.js.
-//
-// Cycles with both main.js and shipping.js. Safe for the reason asserted in
-// tests/features-boundary.test.js: nothing here runs at module-evaluation
-// time, so no import is read before it is initialised.
+// they belong to the storefront, not to shipping.
 import { tellScript } from '../data/sheet-script.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
@@ -167,38 +158,7 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
   const buyerObj = attr.buyer || {};
   const billingAddrObj = attr.billing_address || {};
 
-  const nameParts = [
-    attr.shipping_name,
-    shippingAddrObj.name,
-    shippingAddrObj.recipient_name,
-    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
-    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
-    attr.customer_name,
-    attr.buyer_name,
-    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
-    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
-    customerObj.name,
-    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
-    buyerObj.name,
-    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
-    attr.billing_name,
-    billingAddrObj.name,
-    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
-    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
-    attr.name,
-    incName
-  ].filter(Boolean);
-
-  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
-
-  const phoneParts = [
-    pickPhone(attr),
-    pickPhone(shippingAddrObj),
-    pickPhone(buyerObj),
-    pickPhone(customerObj),
-    pickPhone(billingAddrObj),
-    incPhone
-  ].filter(Boolean);
+  const { recipientName, phoneParts } = nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj });
 
   const recipientPhone = (phoneParts[0] || '').toString().trim();
 
@@ -249,6 +209,43 @@ function extractBigCartelAddress(orderOrAttr = {}, orderId = '', included = []) 
     // instead of quietly presenting as a US address.
     countryRaw: rawCountry,
   };
+}
+
+/** Who it goes to, and their phone number. */
+function nameAndPhone({ attr, pickPhone, incName, incPhone, shippingAddrObj, customerObj, buyerObj, billingAddrObj }) {
+  const nameParts = [
+    attr.shipping_name,
+    shippingAddrObj.name,
+    shippingAddrObj.recipient_name,
+    (attr.shipping_first_name || attr.shipping_last_name) ? `${attr.shipping_first_name || ''} ${attr.shipping_last_name || ''}`.trim() : '',
+    (shippingAddrObj.first_name || shippingAddrObj.last_name) ? `${shippingAddrObj.first_name || ''} ${shippingAddrObj.last_name || ''}`.trim() : '',
+    attr.customer_name,
+    attr.buyer_name,
+    (attr.buyer_first_name || attr.buyer_last_name) ? `${attr.buyer_first_name || ''} ${attr.buyer_last_name || ''}`.trim() : '',
+    (attr.customer_first_name || attr.customer_last_name) ? `${attr.customer_first_name || ''} ${attr.customer_last_name || ''}`.trim() : '',
+    customerObj.name,
+    (customerObj.first_name || customerObj.last_name) ? `${customerObj.first_name || ''} ${customerObj.last_name || ''}`.trim() : '',
+    buyerObj.name,
+    (buyerObj.first_name || buyerObj.last_name) ? `${buyerObj.first_name || ''} ${buyerObj.last_name || ''}`.trim() : '',
+    attr.billing_name,
+    billingAddrObj.name,
+    (attr.billing_first_name || attr.billing_last_name) ? `${attr.billing_first_name || ''} ${attr.billing_last_name || ''}`.trim() : '',
+    (attr.first_name || attr.last_name) ? `${attr.first_name || ''} ${attr.last_name || ''}`.trim() : '',
+    attr.name,
+    incName
+  ].filter(Boolean);
+
+  const recipientName = (nameParts[0] || attr.buyer_email || attr.customer_email || attr.email || 'Customer').trim();
+
+  const phoneParts = [
+    pickPhone(attr),
+    pickPhone(shippingAddrObj),
+    pickPhone(buyerObj),
+    pickPhone(customerObj),
+    pickPhone(billingAddrObj),
+    incPhone
+  ].filter(Boolean);
+  return { recipientName, phoneParts };
 }
 
 let bigCartelConfig = null;
@@ -1469,7 +1466,7 @@ async function hydrateShippingDestinationPhone(orderId) {
 // is the comparison that turns that knowledge into a fix.
 //
 // Everything here is a thin shell around src/lib/bigcartel-ledger-gap.js, which
-// holds the rules, and around commitRecoveredWebsiteOrder() in main.js, which
+// holds the rules, and around commitRecoveredWebsiteOrder() in website-orders.js, which
 // already owns writing a website order to the ledger. No new ledger-mutation
 // code lives here on purpose.
 
@@ -2332,7 +2329,7 @@ function findGap(orderId) {
 /**
  * Add one storefront order to the ledger.
  *
- * The write itself is commitRecoveredWebsiteOrder() in main.js — the same
+ * The write itself is commitRecoveredWebsiteOrder() in website-orders.js — the same
  * function the shipping worklist's recovery uses, which already handles the
  * stock decrement, the channel stats, the history row, the applied-numbers
  * memory that stops a later Gmail scan double-applying, the Sheets rows, the
@@ -2550,7 +2547,7 @@ async function renumberPlaceholderOrder(placeholderNum, realNum) {
     }
     syncToSheets({
       type: 'order', book: book.title, date: entry.date, num: entry.num, chan: 'Website',
-      qty: entry.qty, price: entry.price, total: entry.qty * entry.price, stockAfter: entry.after,
+      qty: entry.qty, price: entry.price, total: Number(entry.qty) * Number(entry.price), stockAfter: entry.after,
       notes: entry.notes, sheetsId: entry.sheetsId, currency: getBookCurrencyCode(book),
     });
     if (entry.shippingPaid > 0) {

@@ -1,3 +1,4 @@
+// When a book has earned back what it cost to make, and the profit tiers that move with that cost.
 import { fmt } from './money.js';
 
 /**

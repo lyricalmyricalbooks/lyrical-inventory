@@ -235,7 +235,7 @@ const sameConflict = (e, bookId, c) =>
  *
  * @param {Storage | null} storage
  * @param {{ bookId?: string, bookTitle?: string, cur?: string, conflicts?: any[], now?: number }} [found]
- * @returns {{ added: object[], entries: object[], unsaved?: number }} what was recorded, the full stored list,
+ * @returns {{ added: Record<string, any>[], entries: Record<string, any>[], unsaved?: number }} what was recorded, the full stored list,
  *   and how many conflicts could not be stored (device storage full)
  */
 export function recordConflicts(storage, { bookId, bookTitle = '', cur = '', conflicts = [], now = Date.now() } = {}) {
@@ -394,7 +394,7 @@ const FIELD_LABELS = {
 // a symbol that would misstate them.
 const MONEY_FIELDS = new Set(['price', 'amount', 'amountDue', 'total', 'amountOwed']);
 // Customer-paid shipping is always CAD, whatever the book sells in (see the
-// ledger-auditor skill) — so it is labelled CAD, never the book's currency.
+// docs/money-rules.md) — so it is labelled CAD, never the book's currency.
 const CAD_MONEY_FIELDS = new Set(['shippingPaid', 'customerShipping']);
 // Nested fields (a sale's `payment`) mean something different from the
 // top-level field of the same name — `rate` there is an exchange rate, not a
@@ -529,9 +529,9 @@ export function formatConflictWhen(at) {
 }
 
 // ── REVIEW SCREEN MARKUP ────────────────────────────────────────────────────
-// Built here rather than in main.js so the exact words and structure the owner
+// Built here so the exact words and structure the owner
 // sees are testable. Buttons call keepSyncConflict / restoreSyncConflict
-// (wired in main.js).
+// (features/sync-review.js).
 
 const partOf = (entry) => { const loc = conflictLocation(entry); return loc.kind === 'value' ? '' : loc.list; };
 

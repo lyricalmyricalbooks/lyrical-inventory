@@ -7,7 +7,7 @@
 // This module holds every judgement about that follow-up: whether an invoice is
 // owed one, what it should say, and when it is a decent hour to send it. It is
 // DOM-free and Firestore-free so all of it can be tested directly, and so the
-// sweep in main.js is left doing nothing but the sending.
+// sweep in features/payment-reminders.js is left doing nothing but the sending.
 //
 // Two rules shape the whole thing, because the output is real email to real
 // customers rather than a number on a screen:
@@ -104,7 +104,7 @@ export function invoiceReminderState(inv) {
  * Ordered so the answer is the most useful one: a paid invoice reports `paid`
  * rather than `no-email`, because that is what the owner would want to hear.
  */
-export function reminderBlockReason(inv, { today, days, now = Date.now() } = {}) {
+export function reminderBlockReason(inv, /** @type {{ today?: string, days?: any, now?: any }} */ { today, days, now = Date.now() } = {}) {
   if (!inv) return 'no-invoice';
   const status = str(inv.status) || 'draft';
   if (status === 'paid') return 'paid';
@@ -150,7 +150,7 @@ export function daysLate(inv, today) {
  * unpaid invoice at once — and because a mistake that sends five emails is
  * recoverable in a way that one sending fifty is not.
  */
-export function dueForReminder(invoices, { today, days, max = 5 } = {}) {
+export function dueForReminder(invoices, /** @type {{ today?: string, days?: any, max?: number }} */ { today, days, max = 5 } = {}) {
   const out = [];
   for (const inv of (invoices || [])) {
     if (!reminderBlockReason(inv, { today, days })) out.push(inv);
@@ -240,7 +240,7 @@ function greetingName(inv) {
  * one can fail (a canvas-rendering edge case), and the email must never claim
  * an attachment that isn't there.
  */
-export function buildReminderEmail(inv, { settings, payLink = '', publisher = '', amountLabel = '', attached = true } = {}) {
+export function buildReminderEmail(inv, /** @type {{ settings?: any, payLink?: string, publisher?: string, amountLabel?: string, attached?: boolean }} */ { settings, payLink = '', publisher = '', amountLabel = '', attached = true } = {}) {
   const cfg = settings && settings.days !== undefined ? settings : reminderSettings(settings);
   const num = str(inv && inv.num) || 'your invoice';
   const who = greetingName(inv);
@@ -346,7 +346,7 @@ export function nextDay(iso) {
  * midnight — and the warning cannot drift from what the sweep will actually do,
  * which is the whole reason both go through one function.
  */
-export function dueForReminderTomorrow(invoices, { today, days, now = Date.now() } = {}) {
+export function dueForReminderTomorrow(invoices, /** @type {{ today?: string, days?: any, now?: any }} */ { today, days, now = Date.now() } = {}) {
   const tomorrowNow = now + 24 * 60 * 60 * 1000;
   const tomorrow = nextDay(today);
   if (!tomorrow) return [];
@@ -378,7 +378,7 @@ export function describeReminderNotice({ count = 0 } = {}) {
  * feature — which is exactly when there may be nothing late on file to build it
  * from. Dated past the threshold so it reads like a real reminder.
  */
-export function sampleReminderInvoice({ today, days = REMINDER_DEFAULTS.days } = {}) {
+export function sampleReminderInvoice(/** @type {{ today?: string, days?: any }} */ { today, days = REMINDER_DEFAULTS.days } = {}) {
   const due = isIsoDate(today)
     ? new Date(Date.parse(`${str(today)}T00:00:00Z`) - (Number(days) + 3) * 86400000).toISOString().slice(0, 10)
     : '';

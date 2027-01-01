@@ -1,11 +1,6 @@
----
-name: backend-architect
-description: Backend & Cloud Integrations Architect procedure. Manages Firebase Firestore data schemas, offline-first IndexedDB sync queues, Google Apps Script webhook parity, Stripe/Shippo API integrations, and serverless security rules.
----
+# Offline saving, Sheet script and access rules
 
-# Backend & Cloud Architecture Procedure (`/backend-architect`)
-
-Use this skill when modifying database mutations, sync queues, Google Apps Script webhook integration, Stripe/Shippo API handlers, or role-based security rules.
+Read this when modifying database mutations, sync queues, Google Apps Script webhook integration, Stripe/Shippo API handlers, or role-based security rules.
 
 ---
 

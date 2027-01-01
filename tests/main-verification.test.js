@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { APP_PATHS, FEATURE_PATHS, LIB_PATHS, CORE_PATHS } from './helpers/extract-decl.js';
+import { APP_PATHS, FEATURE_PATHS, LIB_PATHS, CORE_PATHS, extractDecl } from './helpers/extract-decl.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,8 +36,7 @@ describe('main.js window binding verification', () => {
     expect(fs.existsSync(mainJsPath)).toBe(true);
 
     // Find the startPageNames block
-    const blockMatch = appSource.match(/function startPageNames\(\)\s*\{([\s\S]+?)\n\}/);
-    expect(blockMatch).not.toBeNull();
+    const blockMatch = [null, extractDecl('startPageNames')];
 
     // Extract inside exposeToPage({ ... })
     const exposedNames = [...blockMatch[1].matchAll(/exposeToPage\(\{([\s\S]+?)\}\)/g)]

@@ -1,3 +1,4 @@
+// Receipts found in Gmail: the search, the list to check, and filing them as costs.
 import { draw } from '../lib/draw.js';
 import { escapeHtml as esc } from '../lib/html.js';
 import { emailDay, emailSenderName as senderName, receiptQuery, normalizeFoundReceipt, receiptProblems, receiptReviewStatus, receiptReviewReasons, receiptDuplicate, receiptMoney, receiptSkipReason, receiptWaitReason, RECEIPT_STATUSES } from '../lib/receipt-finder.js';
@@ -296,7 +297,37 @@ async function mountReceiptFinder(element, dependencies) {
   host.removeEventListener('click', onClick);
   host.removeEventListener('change', onChange);
   host.removeEventListener('toggle', onToggle, true);
-  host.innerHTML = `
+  host.innerHTML = finderPage();
+  host.addEventListener('click', onClick);
+  host.addEventListener('change', onChange);
+  host.addEventListener('toggle', onToggle, true);
+  const accountPill = document.getElementById('email-account-pill');
+  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
+    accountPill.dataset.rfConnectWired = '1';
+    accountPill.addEventListener('click', () => {
+      if (!busy && active()) toggleConnection().catch(report);
+    });
+  }
+  host.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const row = event.target.closest?.('details[data-draft][open]');
+    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
+  });
+  host.querySelector('[data-result-search]').addEventListener('input', event => {
+    resultQuery = event.target.value.toLowerCase(); render();
+  });
+  // Enter in any search field runs the search, as it would anywhere else.
+  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
+  }));
+  // Typing an exact date means the quick period no longer describes the search.
+  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
+  render();
+}
+
+/** The page before anything is found. */
+function finderPage() {
+  return `
     <div class="rf" data-rf data-rf-view="${view}">
     <header class="rf-head">
       <div class="rf-head-text">
@@ -413,31 +444,6 @@ async function mountReceiptFinder(element, dependencies) {
       </div>
     </div>
     </div>`;
-  host.addEventListener('click', onClick);
-  host.addEventListener('change', onChange);
-  host.addEventListener('toggle', onToggle, true);
-  const accountPill = document.getElementById('email-account-pill');
-  if (accountPill && accountPill.dataset.rfConnectWired !== '1') {
-    accountPill.dataset.rfConnectWired = '1';
-    accountPill.addEventListener('click', () => {
-      if (!busy && active()) toggleConnection().catch(report);
-    });
-  }
-  host.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    const row = event.target.closest?.('details[data-draft][open]');
-    if (row?.querySelector(':scope > .finder-review:popover-open')) { row.open = false; row.querySelector('summary')?.focus(); }
-  });
-  host.querySelector('[data-result-search]').addEventListener('input', event => {
-    resultQuery = event.target.value.toLowerCase(); render();
-  });
-  // Enter in any search field runs the search, as it would anywhere else.
-  host.querySelectorAll('#finder-query, #finder-sender').forEach(input => input.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); scan(false).catch(report); }
-  }));
-  // Typing an exact date means the quick period no longer describes the search.
-  host.querySelectorAll('#finder-from, #finder-to').forEach(input => input.addEventListener('input', () => markPeriod('custom')));
-  render();
 }
 
 function report(error) {
@@ -1462,6 +1468,7 @@ async function runSetupCheck() {
       announce('App AI keys are saved and ready to scan.');
       return;
     }
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     // Settings being present is not the same as them working. When the
     // deployment can prove it, make it actually call Gemini once — a key Google
@@ -1521,6 +1528,7 @@ async function ensureServiceReady() {
   if (isCloudRoute('receiptAi')) {
     if (serviceReadyFor === 'cloud-ai') return endpoint;
     announce('Checking your Cloud receipt reading service…');
+    /** @type {Record<string, any>} */
     let result = await checkReceiptFinderService({ endpoint });
     if (result.level === 'ready' && result.report?.capabilities?.receiptSelfTest) {
       result = describeAiTest(await testReceiptAiService({ endpoint }));
@@ -1540,6 +1548,7 @@ async function ensureServiceReady() {
   if (!endpoint) throw new Error('Connect your Google Sheet first — the finder reads receipts through that same script.');
   if (serviceReadyFor === endpoint || serviceReadyFor === 'app-ai') return endpoint;
   announce('Checking your receipt reading service…');
+  /** @type {Record<string, any>} */
   let result = await checkReceiptFinderService({ endpoint });
   // Prove the key before spending a single Gmail read on it. Checking only that
   // the setting exists is what let a scan work through a mailbox failing every

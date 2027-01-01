@@ -1,3 +1,4 @@
+// Emails the owner said are not receipts, remembered on this device.
 import { getLocalStorage } from '../data/device.js';
 
 const STORAGE_KEY = 'lm-dismissed-email-receipts-v1';

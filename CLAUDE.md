@@ -11,32 +11,34 @@ The one guide for every AI helper working on the shop's inventory app. Edit rule
 npm ci                 # install (Node 24 per .nvmrc; npm, package-lock.json)
 npm run dev            # Vite dev server
 npm test               # Vitest, once (tests/*.test.js); npm run test:watch to watch
-npm run test:rules     # who can read and write what, against the real rules engines (needs Java; CI runs it when a rules file changes)
+npm run test:rules     # who can read and write what, against the real rules engines (needs Java)
 npm run lint           # ESLint over src
 npm run lint:contrast  # colour-contrast ratchet (scripts/contrast-baseline.json)
 npm run lint:tokens    # design-token ratchet (scripts/token-baseline.json)
 npm run lint:buttons   # every button is in scripts/every-button.map.mjs
 npm run check:styles   # computed-style snapshot: --out=before.json, change CSS, --compare=before.json
-npm run typecheck      # tsc over all of src (JSDoc types) as a ratchet: scripts/types-baseline.json only goes down (--update after fixing, --list <file> to see what is left)
+npm run typecheck      # tsc over all of src (JSDoc types, record shapes in src/types/); nothing may be reported
+npm run map            # writes docs/code-map.md again, after adding, moving or renaming a file
 npm run build          # Vite production build; npm run check:size checks the bundle budget
-npm run e2e            # browser walk-throughs: fair day, website order, offline sale, a long day left open, a slow start, speed (scripts/e2e/)
+npm run e2e            # browser walk-throughs: fair day, website order, offline sale, two phones, ten years of sales, a long day, a slow start, speed (scripts/e2e/)
 npm run shots          # phone screenshots (scripts/phone-shots/)
 ```
 
 On Windows PowerShell, use `npm.cmd` if scripts are blocked.
 
-CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
-can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. There is also a weekly
-"Calendar check" (`scripts/check-staleness.mjs`) that warns when Node or the CDN-loaded Firebase SDK goes stale.
+CI (`.github/workflows/ci.yml`) runs lint, lint:contrast, lint:tokens, lint:buttons, typecheck, test, build and check:size on every PR, and e2e when a changed file
+can affect the app (its `changes` job). `ready to merge` is green when all of them passed; a skipped e2e counts as passed. A weekly
+"Calendar check" (`scripts/check-staleness.mjs`) warns when Node or the Firebase SDK goes stale.
 `deploy.yml` publishes `main` to GitHub Pages once CI has passed on it, so a red `main` is not live. It can fail silently ("artifact not found"), so check it after merging.
 
 ## Layout
 
 ```
 index.html              App shell (single page, offline PWA)
+docs/code-map.md        Every file in src/ and what it is for, in a line each. Look here first
 src/main.js             Starts the app; nothing imports it
 src/app/                Joins it up: pages, sign-in, names buttons may call
-src/actions/            What may be done to a book (a sale, a void...), through changeBook
+src/actions/            What may be done to a book (a sale, a void...)
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or job (pos, invoices, shipping...)
 src/lib/                Shared helpers (cents.js for money, csv, carriers/...)
@@ -52,6 +54,7 @@ firestore.rules, database.rules.json, storage.rules   Security rules
 ```
 
 ## Where sales come from
+- **Phone app:** [docs/phone-app.md](docs/phone-app.md).
 - **Website (the shop's own backend):** the shop's website (a separate repo and Firebase project) writes each paid order, refund and dispatch into `websiteOrders/{orderId}` in this app's Firestore. The app records it through the normal ledger save and publishes `websiteStockFeed/{bookId}` back. This app is the master stock count and never takes or refunds payments. Contract: [docs/website-link.md](docs/website-link.md); wiring in `src/features/website-link.js`, pure rules in `src/lib/website-link.js`.
 - **Stripe:** no webhooks. The browser polls Stripe while the app is open. Ledger rows are keyed `stripe-<chargeId>` (split `-2`, re-record `-rN`) and the merge dedupes on that key. Build on the Payments inbox (Needs you / Ready / Done), not new add-on cards.
 - **Gmail order scan** (`src/features/website-orders.js`) is the older email-based path.
@@ -79,6 +82,8 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. Other code is refused (`scripts/page-policy.mjs`).
 > - **Layout:** `lib` < `data` < `core` < `actions` < `features` < `app`, no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
 > - **Changing a book:** only with `changeBook` (`src/actions/change-book.js`), never by hand plus `saveState`.
+> - **Drawing:** `draw(el, html)` (`src/lib/draw.js`), not `innerHTML`: it replaces only what changed.
+> - **Size:** a file stays under 1,000 lines and a function under 150. The older big files have limits that only go down (`tests/code-size.test.js`): split, don't raise.
 
 > [!WARNING]
 > **Apps Script ↔ client copy must stay in sync.** Whenever [Code.gs](apps-script/Code.gs) changes, copy it **verbatim** (no HTML-escaping) into [gas-code.txt](public/gas-code.txt) — the "Connect your Google Sheet" tab lazy-fetches that file via `loadGasCode()` in [sheets-bridge.js](src/features/sheets-bridge.js). Don't re-embed the script inline in [index.html](index.html). `npm test` fails if the two files differ.
@@ -94,14 +99,12 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 
 ## Pull Requests
 - When asked for "a new pull request", "new PR", or similar: **create it immediately** from the current branch.
-- Do NOT investigate merge status, git history, or ask clarifying questions.
+- Don't look into merge status or git history first, or ask questions.
 - **Exception — merged branch:** if the current branch's PR is already merged, treat the request as fresh work: restart the branch from the latest default branch (`git fetch origin <default> && git checkout -B <branch> origin/<default>`) before pushing. Never stack new commits onto merged history.
-- Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. CI also runs `lint:contrast`, `build`, `check:size` and `e2e`: run `lint:contrast` for style changes, and `build` + `check:size` when the change touches build config or entry points.
+- Before pushing, run `npm test`, `npm run lint` and `npm run typecheck`; fix failures before opening the PR rather than after. Add `lint:contrast` and `lint:tokens` for style changes, and `build` + `check:size` for build config or entry points.
 - **The server keeps copies of a few `src/lib/` files** (listed in `scripts/sync-functions-shared.mjs`). After editing one, run `node scripts/sync-functions-shared.mjs`; if it now imports another file, add that file to the list. CI checks this, `npm test` doesn't.
-- Action: push the branch with `git push -u origin <branch>`, then create the PR (GitHub MCP or `gh`).
 - **When to merge:** wait for the check named `ready to merge`, then merge (pinned to the head SHA) if there is no conflict. Never merge while it is red, pending or missing.
 - When `stuck-pulls.yml` comments on your PR, fix it then; one awaiting the owner's yes stays unmerged.
-- Use a descriptive PR title based on the feature/fix being implemented.
 - **After a PR is merged, start the next change on a brand-new branch and open a new PR** — never push commits onto a merged branch to revive it.
 
 ## Code health agent runs
@@ -129,7 +132,7 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
 ## Customizations & Style Guidelines
 - **Raise the UX/UI at every point you can.** The owner's standing ask (2026-12-01): the experience and look are not good enough yet, so every change that touches a screen leaves that screen clearly better on phone and desktop (clearer wording, spacing, hierarchy, states, touch targets), within Colophon and the existing layout. It is part of the same change, never a separate polish step; backend-only, test-only and database-only work is exempt.
 - **One primary action per screen.** Secondary filters, settings and batch tools stay in popovers, drawers or collapsible sections until needed. On phones, collapse non-essential columns and stack controls instead of shrinking text or cramming buttons.
-- **Show it before calling it done.** For any change the owner will see, open the changed screen with the run-lyrical-inventory skill ([driver](.claude/skills/run-lyrical-inventory/SKILL.md)), run its `squeeze` at 1024, 1280, 1720 and 2200 wide (a restyle checked at one width broke on the owner's wide screen, December 2026), take a phone shot (`size phone`) and a desktop shot (`size desktop`) in day mode with `DPR=2`, look at both, and attach them to the reply or PR. Add a night-mode shot (`theme dark`) when colours changed.
+- **Show it before calling it done.** For any change the owner will see, open the changed screen with the run-lyrical-inventory skill ([driver](.claude/skills/run-lyrical-inventory/SKILL.md)), run its `squeeze` at 1024, 1280, 1720 and 2200 wide, take a phone shot (`size phone`) and a desktop shot (`size desktop`) in day mode with `DPR=2`, look at both, and attach them to the reply or PR. Add a night-mode shot (`theme dark`) when colours changed.
 - **A redesign is not finished until the screen compare is clean** ([screens/README.md](screens/README.md)): photograph every screen before and after, and give a written reason for each one left unchanged or not photographed. A new pop-up, menu, tab or question goes on the list (`node screens/list.mjs`).
 - **Design system: Colophon bento.** Before any change someone will see, read [src/styles/CLAUDE.md](src/styles/CLAUDE.md) (the look, which sheet does what, how to keep pages fast). Always true:
   - Use tokens, never raw colours, so night mode follows. Printed and emailed invoices and receipts use raw values on purpose; leave them.
@@ -138,7 +141,7 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
   - Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu.
 - **Never the browser's own boxes.** Ask with `confirmDialog` / `promptDialog` (`src/lib/modal.js`), in plain words with a title and a button that says what it does.
 - **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout. Mockups and design artifacts are in day (light) mode, and always check the phone layout.
-- **Guidelines:** the offline-first sync rules live in [.agents/skills/backend-architect/SKILL.md](.agents/skills/backend-architect/SKILL.md), and the financial ledger precision and role-based security rules in [.agents/skills/ledger-auditor/SKILL.md](.agents/skills/ledger-auditor/SKILL.md).
+- **Guidelines:** the offline-first sync rules live in [docs/offline-sync-rules.md](docs/offline-sync-rules.md), and the financial ledger precision and role-based security rules in [docs/money-rules.md](docs/money-rules.md).
 
 ## Canada Post shipping integration
 > [!WARNING]
@@ -164,4 +167,4 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
 
 ## Claude Code notes
 - `.claude/skills/run-lyrical-inventory/` runs and screenshots the app; use it for every change the owner can see.
-- `.agents/skills/` holds the longer procedures (offline sync, ledger, tests, release): read the one that fits.
+- `.agents/skills/release-manager/` holds the release procedure.

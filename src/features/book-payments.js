@@ -168,6 +168,7 @@ export async function saveWebsitePaymentMethods() {
   }
 }
 
+/** @returns {string[]} */
 export function getAcceptedPaymentMethodsForBook(bookId) {
   const book = BOOKS[bookId];
   if (!book) return WEBSITE_PAYMENT_METHODS;
@@ -233,6 +234,7 @@ export function renderBookPaymentConfig() {
 
   const bookList = $('pm-book-list');
   if (bookList) {
+    /** @type {any} */
     const activeMethods = useGlobal ? WEBSITE_PAYMENT_METHODS : (book.acceptedMethods || ['stripe', 'paypal', 'interac', 'cash_card']);
 
     draw(bookList, PAYMENT_METHODS.map(m => {

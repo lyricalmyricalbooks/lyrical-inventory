@@ -5,7 +5,7 @@ import { bookIsMoved } from './which-storage.js';
 
 // Throws on failure — deliberately, and this is the whole point.
 //
-// This used to swallow the error and return normally. Both callers in main.js
+// This used to swallow the error and return normally. Both callers
 // wrap it in a try/catch that inspects the error and shows "⚠ Failed to submit
 // order" or a permission-denied message, and none of that could ever run: the
 // author saw "✓ Order submitted for approval", the log recorded a success, an

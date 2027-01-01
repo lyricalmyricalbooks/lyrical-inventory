@@ -10,7 +10,7 @@ const sorted = (refs) => [...refs].sort().join('\n');
  * publisher can act on, if the row is gone or anything has happened to it since:
  * an undo must only take back what the agent itself did.
  */
-export function expenseToUndo(op, { state, bankData } = {}) {
+export function expenseToUndo(op, /** @type {{ state?: import('../types/ledger').BookState, bankData?: any }} */ { state, bankData } = {}) {
   if (op?.expenseStatus !== 'verified') throw Error('Check the saved records first.');
   if (!state || state._loadFailed) throw Error('The book is not loaded. Refresh and try again.');
   const row = (state.expenses || []).find((e) => e && e.operationId === op.operationId);

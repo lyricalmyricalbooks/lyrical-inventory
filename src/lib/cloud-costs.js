@@ -12,7 +12,7 @@ export function costMoney(cents, currency = 'CAD') {
 }
 
 /** "2026-11" → "November 2026" (short: "Nov 2026"). */
-export function monthName(key, { short = false } = {}) {
+export function monthName(key, /** @type {{ short?: boolean }} */ { short = false } = {}) {
   const m = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
   if (!m) return '';
   return `${(short ? SHORT : MONTHS)[Number(m[2]) - 1]} ${m[1]}`;
@@ -60,6 +60,7 @@ export function costsView(summary, { month = '', now = new Date() } = {}) {
   const current = months.find((m) => m.current);
   const positive = pick.projects.reduce((sum, p) => sum + Math.max(0, p.billed), 0);
   const max = Math.max(1, ...pick.projects.map((p) => p.billed || 0));
+  /** @type {Record<string, any>[]} */
   const tiles = [{
     key: 'billed', mint: true,
     label: pick.current ? `${monthName(pick.month, { short: false }).split(' ')[0]} so far` : `Billed for ${monthName(pick.month).split(' ')[0]}`,

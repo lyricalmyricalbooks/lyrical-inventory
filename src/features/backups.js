@@ -1,6 +1,6 @@
 // Copies of everything (Settings, Backups): the file saved to this computer once a day, the online copy made once a day, and
-// putting everything or one book back from either. Putting the catalogue and the Tax Centre back goes through main.js, which
-// holds them. The assistant's steps (src/agent/steps/app-saves.js) use the same functions as the buttons.
+// putting everything or one book back from either. Putting the catalogue and the Tax Centre back goes through the files that
+// hold them (src/core). The assistant's steps (src/agent/steps/app-saves.js) use the same functions as the buttons.
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { BOOKS, defaultState, states } from '../core/store.js';
 import { coverHtml } from './bento.js';
@@ -725,7 +725,7 @@ async function handleBookRestoreImportFile(e) {
   const reader = new FileReader();
   reader.onload = (event) => {
     try {
-      const data = JSON.parse(event.target.result);
+      const data = JSON.parse(String(event.target.result));
       if (!data.BOOKS || typeof data.BOOKS !== 'object' || !Object.keys(data.BOOKS).length) {
         throw new Error('Invalid backup format: no books found');
       }
@@ -757,7 +757,7 @@ async function handleBackupImportFile(e) {
   const reader = new FileReader();
   reader.onload = async (event) => {
     try {
-      const data = JSON.parse(event.target.result);
+      const data = JSON.parse(String(event.target.result));
       if (!data.BOOKS || !data.states) throw new Error('Invalid backup format: Missing core data');
 
       if (!(await confirmDialog('Are you sure? This will OVERWRITE your entire existing database and reload the app.', { title: 'Restore from file', okLabel: 'Overwrite & restore', danger: true }))) {

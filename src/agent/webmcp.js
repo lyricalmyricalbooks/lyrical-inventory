@@ -1,4 +1,4 @@
-// Phase Two · Step 7: Experimental browser WebMCP adapter.
+// Experimental browser WebMCP adapter.
 //
 // Strictly gated behind:
 //   1. Explicit publisher opt-in (`enabled === true` AND `isPublisher() === true`).
@@ -111,7 +111,7 @@ export function detectWebMcpCapability(docOrNav) {
  * read/propose-only tools only after explicit publisher opt-in and capability
  * detection.
  */
-export function createWebMcpAdapter({
+export function createWebMcpAdapter(/** @type {{ bridge?: any, enabled?: boolean, isPublisher?: (...args: any[]) => any, document?: any, navigator?: any, getContext?: (...args: any[]) => any }} */ {
   bridge,
   enabled = false,
   isPublisher = () => false,

@@ -48,7 +48,7 @@ export function latestMarketDay(rows = [], { today = '', shownFor = '', lookback
 }
 
 /** Totals for one day: copies per book, how it was paid, and what is left. */
-export function summariseMarketDay(rows = [], day = '', { books = {}, stockOf = () => null, unmatched = 0 } = {}) {
+export function summariseMarketDay(rows = [], day = '', /** @type {{ books?: Record<string, any>, stockOf?: (...args: any[]) => any, unmatched?: number }} */ { books = {}, stockOf = () => null, unmatched = 0 } = {}) {
   const perBook = new Map();
   const pay = { card: 0, cash: 0, other: 0 };
   let copies = 0;

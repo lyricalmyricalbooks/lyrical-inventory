@@ -159,6 +159,31 @@ describe('bookshops', () => {
   });
 });
 
+describe('website orders found in the email', () => {
+  const found = () => { app.main.orders.length = 0; app.main.orders.push({ id: 'bc-7', orderNum: '#WEB-7', bookId: 'tides', hasBook: true, qty: 2, price: 25, date: '2026-10-01', customer: 'Rae Sample', shippingPaid: 0 }); };
+
+  it('puts one in the books, and undoes it', async () => {
+    found(); await open('orders');
+    expect(words()).toContain('1 to look at');
+    await press('#WEB-7'); await press('Put it in', sheet()); await app.settle(); await wait(400);
+    const s = app.main.states.tides;
+    expect(s.stock).toBe(2);
+    expect(s.hist.at(-1)).toMatchObject({ num: '#WEB-7', chan: 'Website', qty: 2, price: 25 });
+    window.phoneUndo(); await app.settle(); await wait(200);
+    expect(s.stock).toBe(4);
+    expect(s.hist.find((h) => h.num === '#WEB-7')).toBeUndefined();
+    expect(words()).toContain('1 to look at');
+  });
+
+  it('hides one, and brings it back', async () => {
+    found(); await open('orders'); await press('#WEB-7'); await press('Hide it', sheet()); await wait(400);
+    expect(words()).not.toContain('#WEB-7');
+    expect(app.main.states.tides.stock).toBe(4);
+    window.phoneUndo(); await wait(200);
+    expect(words()).toContain('#WEB-7');
+  });
+});
+
 describe('going back to the old layout', () => {
   it('leaves, stays away, and comes back', async () => {
     window.openPhoneTool('old-layout'); await wait(80);

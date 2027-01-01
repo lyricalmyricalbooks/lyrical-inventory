@@ -58,40 +58,41 @@ export function returnLines(origin = {}, fallback = []) {
 
 const STYLES = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { background: #e8e6e1; color: #111; }
-  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  html, body { background: #efede8; color: #111; }
+  body { font-family: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 
   .toolbar {
     position: sticky; top: 0; z-index: 2;
     display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
-    padding: 12px 16px; background: #1c1a17; color: #f4f1ea; font-size: 14px;
+    padding: 12px 16px; background: #efede8; color: #1f1e1b; font-size: 14px;
   }
-  .toolbar .group { display: inline-flex; border: 1px solid #5a554c; border-radius: 8px; overflow: hidden; }
+  .toolbar .group { display: inline-flex; padding: 4px; border-radius: 999px; background: #fff; }
   .toolbar button {
-    min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: inherit;
+    min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: inherit;
     font: inherit; font-weight: 600; cursor: pointer;
   }
-  .toolbar .group button[aria-pressed="true"] { background: #f4f1ea; color: #1c1a17; }
-  .toolbar .print { background: #e8a33d; color: #1c1a17; border-radius: 8px; }
-  .toolbar button:focus-visible { outline: 2px solid #e8a33d; outline-offset: 2px; }
+  .toolbar .group button[aria-pressed="true"] { background: #e4e1da; }
+  .toolbar .print { background: #1f1e1b; color: #fff; }
+  .toolbar button:focus-visible { outline: 2px solid #23588a; outline-offset: 2px; }
   .stage { display: flex; justify-content: center; padding: 24px 16px 40px; }
 
   .label {
     position: relative; background: #fff; color: #111; overflow: hidden;
-    box-shadow: 0 2px 12px rgba(0,0,0,.18);
+    border-radius: 22px;
     display: grid; padding: 0.25in; gap: 0.18in;
   }
-  body.portrait .label  { width: 4in; height: 6in; grid-template-rows: auto 1fr; }
-  body.landscape .label { width: 6in; height: 4in; grid-template-rows: auto 1fr; }
+  body.portrait .label  { width: 4in; height: 6in; grid-template-rows: auto 1fr auto; }
+  body.landscape .label { width: 6in; height: 4in; grid-template-rows: auto 1fr auto; }
 
-  .kicker { font-size: 7pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #555; margin-bottom: 4px; }
+  .kicker { display: inline-block; background: #111; color: #fff; padding: 3px 10px; font-size: 8pt; font-weight: 600; transform: rotate(-3deg); margin-bottom: 8px; }
+  .note { grid-column: 1 / -1; grid-row: 3; text-align: center; font-size: 9pt; font-weight: 600; }
 
   .from { grid-column: 1; grid-row: 1; font-size: 8.5pt; line-height: 1.35; color: #222; overflow-wrap: anywhere; }
   .from-lines div:first-child { font-weight: 700; }
 
   .to {
     grid-column: 1 / -1; grid-row: 2; align-self: center;
-    border: 2px solid #111; border-radius: 6px; padding: 0.16in 0.2in;
+    border: 4px solid #111; border-radius: 22px; padding: 0.16in 0.2in;
     overflow-wrap: anywhere;
   }
   body.landscape .to { justify-self: end; width: 68%; align-self: end; }
@@ -105,7 +106,7 @@ const STYLES = `
     html, body { background: #fff; }
     .toolbar { display: none; }
     .stage { padding: 0; display: block; }
-    .label { box-shadow: none; }
+    .label { border-radius: 0; }
   }
 `;
 
@@ -114,7 +115,7 @@ const STYLES = `
  * switch it. The @page size is rewritten with the layout so the browser's print
  * dialog offers the matching paper orientation.
  */
-export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orientation = 'portrait' } = {}) {
+export function buildHandLabelDocument(/** @type {{ to?: Record<string, any>, from?: any[], orderNum?: string, orientation?: string }} */ { to = {}, from = [], orderNum = '', orientation = 'portrait' } = {}) {
   const start = orientation === 'landscape' ? 'landscape' : 'portrait';
   const lines = addressLines(to);
   const toLines = lines.map((line, i) => `<div${i === lines.length - 1 ? ' class="country"' : ''}>${esc(line)}</div>`).join('');
@@ -124,6 +125,7 @@ export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orie
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>Label${orderNum ? ` — ${esc(orderNum)}` : ''}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>${STYLES}</style>
 <style id="page-size">@page { margin: 0; size: ${pageSize(start)}; }</style>
 </head><body class="${start}">
@@ -145,6 +147,7 @@ export function buildHandLabelDocument({ to = {}, from = [], orderNum = '', orie
       <div class="to-name">${esc(String(to.name || '').trim())}</div>
       <div class="to-lines">${toLines}</div>
     </section>
+    <div class="note">Books inside · please don’t bend</div>
   </div>
 </div>
 </body></html>`;

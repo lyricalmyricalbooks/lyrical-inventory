@@ -145,6 +145,7 @@ function shippoRateRules(opts) {
   const filled = (v) => String(v ?? '').trim().length > 0;
   const positive = (v) => parseFloat(v) > 0;
 
+  /** @type {Array<{ id: string, label: string, msg: string, test: (value: any, el?: Element) => boolean }>} */
   const rules = [
     { id: 'sf-name', label: 'Sender name', msg: 'Who is the parcel coming from?', test: filled },
   ];
@@ -209,7 +210,7 @@ export function shippoRateFormState() {
   return { rules, missing, international };
 }
 
-export function setCarrierTilePrice(carrier, amounts, { currency = 'CAD', estimate = false, fingerprint } = {}) {
+export function setCarrierTilePrice(carrier, amounts, /** @type {{ currency?: string, estimate?: boolean, fingerprint?: any }} */ { currency = 'CAD', estimate = false, fingerprint } = {}) {
   const valid = (amounts || []).map(Number).filter(n => Number.isFinite(n) && n > 0);
   _carrierTilePrices[carrier] = valid.length
     ? { amount: Math.min(...valid), currency, estimate, fingerprint: fingerprint ?? shippingFormFingerprint() }
@@ -308,34 +309,7 @@ export async function calculateShippoRates() {
   }
 
   // Gather values
-  const sfName = $('sf-name').value.trim();
-  const sfCompany = $('sf-company').value.trim();
-  const sfPhone = $('sf-phone').value.trim();
-  const sfStreet1 = $('sf-street1').value.trim();
-  const sfStreet2 = $('sf-street2').value.trim();
-  const sfCity = $('sf-city').value.trim();
-  const sfState = $('sf-state').value.trim();
-  const sfZip = $('sf-zip').value.trim();
-  const sfCountry = $('sf-country').value;
-  const sfCountryCode = normalizeCountryCode(sfCountry);
-
-  const stName = $('st-name').value.trim();
-  const stCompany = $('st-company').value.trim();
-  const stPhone = $('st-phone').value.trim();
-  const stStreet1 = $('st-street1').value.trim();
-  const stStreet2 = $('st-street2').value.trim();
-  const stCity = $('st-city').value.trim();
-  const stState = $('st-state').value.trim();
-  const stZip = $('st-zip').value.trim();
-  const stCountry = $('st-country').value;
-  const stCountryCode = normalizeCountryCode(stCountry);
-
-  const spLength = parseFloat($('sp-length').value) || 0;
-  const spWidth = parseFloat($('sp-width').value) || 0;
-  const spHeight = parseFloat($('sp-height').value) || 0;
-  const spDimUnit = $('sp-dim-unit').value;
-  const spWeight = parseFloat($('sp-weight').value) || 0;
-  const spWeightUnit = $('sp-weight-unit').value;
+  const { sfName, sfCompany, sfPhone, sfStreet1, sfStreet2, sfCity, sfState, sfZip, sfCountryCode, stName, stCompany, stPhone, stStreet1, stStreet2, stCity, stState, stZip, stCountryCode, spLength, spWidth, spHeight, spDimUnit, spWeight, spWeightUnit } = readShippoForm();
 
   // Validation — mark the exact boxes that are empty rather than naming a whole
   // card and leaving the publisher to find them. Errors are cleared across the
@@ -382,49 +356,7 @@ export async function calculateShippoRates() {
   renderShippingChargePrediction([]);
 
   try {
-    const payload = {
-      address_from: {
-        name: sfName,
-        company: sfCompany,
-        phone: sfPhone,
-        street1: sfStreet1,
-        street2: sfStreet2,
-        city: sfCity,
-        state: sfState,
-        zip: sfZip,
-        country: sfCountryCode
-      },
-      address_to: {
-        name: stName,
-        company: stCompany,
-        phone: stPhone,
-        street1: stStreet1,
-        street2: stStreet2,
-        city: stCity,
-        state: stState,
-        zip: stZip,
-        country: stCountryCode
-      },
-      parcels: [toShippoParcel({
-        length: spLength,
-        width: spWidth,
-        height: spHeight,
-        distance_unit: spDimUnit,
-        weight: spWeight,
-        mass_unit: spWeightUnit
-      })],
-      async: false
-    };
-
-    const selectedOrderNumber = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber);
-    if (selectedOrderNumber) payload.metadata = `order_number:${selectedOrderNumber.slice(0, 100)}`;
-
-    const extra = shippoLabelExtras(labelOptions);
-    if (extra) payload.extra = extra;
-
-    if (isInternational) {
-      payload.customs_declaration = buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit });
-    }
+    const payload = shipmentRequest({ sfName, sfCompany, sfPhone, sfStreet1, sfStreet2, sfCity, sfState, sfZip, sfCountryCode, stName, stCompany, stPhone, stStreet1, stStreet2, stCity, stState, stZip, stCountryCode, spLength, spWidth, spHeight, spDimUnit, spWeight, spWeightUnit, labelOptions, isInternational });
 
     if (typeof confirmDialog === 'function') {
       const disc = carrierQuoteDisclosure('shippo');
@@ -452,25 +384,7 @@ export async function calculateShippoRates() {
     if (loading) loading.style.display = 'none';
 
     if (!resp.ok) {
-      const errData = await resp.json().catch(() => null);
-      let errMsg = `Shippo API Error ${resp.status}`;
-      if (errData) {
-        if (typeof errData === 'string') {
-          errMsg += `: ${escapeHtml(errData)}`;
-        } else if (Array.isArray(errData)) {
-          errMsg += `: ${escapeHtml(errData.join(', '))}`;
-        } else {
-          const errors = [];
-          for (const [key, val] of Object.entries(errData)) {
-            errors.push(`${escapeHtml(key)}: ${escapeHtml(Array.isArray(val) ? val.join(', ') : JSON.stringify(val))}`);
-          }
-          errMsg += `<br><span style="font-size:13px; font-weight:normal; display:block; margin-top:8px;">${errors.join('<br>')}</span>`;
-        }
-      }
-      if (list) {
-        list.innerHTML = `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-size:14px; font-weight:600; line-height:1.45;">${errMsg}</div>`;
-        list.style.display = 'flex';
-      }
+      await showRateError(list, resp);
       return;
     }
 
@@ -490,27 +404,7 @@ export async function calculateShippoRates() {
     if (!labelOptions.isReturn) renderShippingChargePrediction(rates);
 
     // ⚡ Bolt Optimization: Use a single O(N) imperative loop to find cheapest and fastest rates instead of O(N log N) multiple sorts
-    let cheapestRate = null;
-    let minAmount = Infinity;
-    let fastestId = null;
-    let minDays = Infinity;
-
-    for (let i = 0; i < rates.length; i++) {
-      const r = rates[i];
-      const amount = parseFloat(r.amount);
-      if (amount < minAmount) {
-        minAmount = amount;
-        cheapestRate = r;
-      }
-
-      if (r.estimated_days != null) {
-        const days = parseInt(r.estimated_days);
-        if (days < minDays) {
-          minDays = days;
-          fastestId = r.object_id;
-        }
-      }
-    }
+    const { cheapestRate, fastestId } = bestRates(rates);
 
     if (!labelOptions.isReturn) {
       setCarrierTilePrice('shippo', cheapestRate ? [cheapestRate.amount] : [], {
@@ -526,36 +420,181 @@ export async function calculateShippoRates() {
 
     if (list) {
       // What the customer paid for shipping says nothing about a return label.
-      const customerPaid = labelOptions.isReturn ? null : selectedOrderShippingPaid();
-      // Restore sorted rates for display in UI since we eliminated the explicit sort above
-      const ratesForDisplay = [...rates].sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
-      const cadPrices = ratesForDisplay
-        .filter(r => String(r.currency || '').toUpperCase() === 'CAD')
-        .map(r => parseFloat(r.amount));
-      const listNote = labelOptions.isReturn
-        ? '<div class="tc-form-hint">Return label prices: the customer sends the parcel back to you.</div>'
-        : rateCoverageNoteHtml(cadPrices, customerPaid);
-      const quotedOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
-      const activePendingShippo = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
-      const pendingBannerHtml = activePendingShippo
-        ? `<div class="cp-buy-blocked" role="alert"><span>${escapeHtml(describePendingShippoTx(activePendingShippo))}</span><button class="btn sm" type="button" data-shippo-check="1">Check existing shipment</button></div>`
-        : '';
-      list.innerHTML = pendingBannerHtml + listNote + ratesForDisplay.map(r => {
-        const logoUrl = r.provider_image_75 || '';
-        const isCheapest = r.object_id === cheapestId;
-        const isFastest = r.object_id === fastestId && !isCheapest;
+      showRates({ shippoQuotedFor, labelOptions, list, rates, fastestId, cheapestId });
+    }
 
-        let badgesHtml = '';
-        if (isCheapest) badgesHtml += '<span class="rate-badge cheapest">Cheapest</span>';
-        if (isFastest) badgesHtml += '<span class="rate-badge fastest">Fastest</span>';
-        if (isCanadaPostRate(r)) badgesHtml += '<span class="rate-badge canada-post">Canada Post</span>';
+  } catch (err) {
+    console.error(err);
+    if (loading) loading.style.display = 'none';
+    if (list) {
+      draw(list, `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-weight:600; font-size:14px;">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`);
+      list.style.display = 'flex';
+    }
+  }
+}
 
-        const transitDays = r.estimated_days
-          ? `${r.estimated_days} ${parseInt(r.estimated_days) === 1 ? 'day' : 'days'}`
-          : '';
-        const transitInfo = [transitDays, r.duration_terms].filter(Boolean).join(' · ');
+/** The form, as typed. */
+function readShippoForm() {
+  const sfName = $('sf-name').value.trim();
+  const sfCompany = $('sf-company').value.trim();
+  const sfPhone = $('sf-phone').value.trim();
+  const sfStreet1 = $('sf-street1').value.trim();
+  const sfStreet2 = $('sf-street2').value.trim();
+  const sfCity = $('sf-city').value.trim();
+  const sfState = $('sf-state').value.trim();
+  const sfZip = $('sf-zip').value.trim();
+  const sfCountry = $('sf-country').value;
+  const sfCountryCode = normalizeCountryCode(sfCountry);
 
-        return `
+  const stName = $('st-name').value.trim();
+  const stCompany = $('st-company').value.trim();
+  const stPhone = $('st-phone').value.trim();
+  const stStreet1 = $('st-street1').value.trim();
+  const stStreet2 = $('st-street2').value.trim();
+  const stCity = $('st-city').value.trim();
+  const stState = $('st-state').value.trim();
+  const stZip = $('st-zip').value.trim();
+  const stCountry = $('st-country').value;
+  const stCountryCode = normalizeCountryCode(stCountry);
+
+  const spLength = parseFloat($('sp-length').value) || 0;
+  const spWidth = parseFloat($('sp-width').value) || 0;
+  const spHeight = parseFloat($('sp-height').value) || 0;
+  const spDimUnit = $('sp-dim-unit').value;
+  const spWeight = parseFloat($('sp-weight').value) || 0;
+  const spWeightUnit = $('sp-weight-unit').value;
+  return { sfName, sfCompany, sfPhone, sfStreet1, sfStreet2, sfCity, sfState, sfZip, sfCountryCode, stName, stCompany, stPhone, stStreet1, stStreet2, stCity, stState, stZip, stCountryCode, spLength, spWidth, spHeight, spDimUnit, spWeight, spWeightUnit };
+}
+
+/** What Shippo is asked. */
+function shipmentRequest({ sfName, sfCompany, sfPhone, sfStreet1, sfStreet2, sfCity, sfState, sfZip, sfCountryCode, stName, stCompany, stPhone, stStreet1, stStreet2, stCity, stState, stZip, stCountryCode, spLength, spWidth, spHeight, spDimUnit, spWeight, spWeightUnit, labelOptions, isInternational }) {
+  const payload = {
+    address_from: {
+      name: sfName,
+      company: sfCompany,
+      phone: sfPhone,
+      street1: sfStreet1,
+      street2: sfStreet2,
+      city: sfCity,
+      state: sfState,
+      zip: sfZip,
+      country: sfCountryCode
+    },
+    address_to: {
+      name: stName,
+      company: stCompany,
+      phone: stPhone,
+      street1: stStreet1,
+      street2: stStreet2,
+      city: stCity,
+      state: stState,
+      zip: stZip,
+      country: stCountryCode
+    },
+    parcels: [toShippoParcel({
+      length: spLength,
+      width: spWidth,
+      height: spHeight,
+      distance_unit: spDimUnit,
+      weight: spWeight,
+      mass_unit: spWeightUnit
+    })],
+    async: false
+  };
+
+  const selectedOrderNumber = normalizeShippingOrderNumber($('ship-prefill-dest')?.dataset.orderNumber);
+  if (selectedOrderNumber) payload.metadata = `order_number:${selectedOrderNumber.slice(0, 100)}`;
+
+  const extra = shippoLabelExtras(labelOptions);
+  if (extra) payload.extra = extra;
+
+  if (isInternational) {
+    payload.customs_declaration = buildShippoCustomsDeclaration({ sfName, sfCountryCode, stCountryCode, spWeight, spWeightUnit });
+  }
+  return payload;
+}
+
+/** Says why Shippo gave no prices. */
+async function showRateError(list, resp) {
+  const errData = await resp.json().catch(() => null);
+  let errMsg = `Shippo API Error ${resp.status}`;
+  if (errData) {
+    if (typeof errData === 'string') {
+      errMsg += `: ${escapeHtml(errData)}`;
+    } else if (Array.isArray(errData)) {
+      errMsg += `: ${escapeHtml(errData.join(', '))}`;
+    } else {
+      const errors = [];
+      for (const [key, val] of Object.entries(errData)) {
+        errors.push(`${escapeHtml(key)}: ${escapeHtml(Array.isArray(val) ? val.join(', ') : JSON.stringify(val))}`);
+      }
+      errMsg += `<br><span style="font-size:13px; font-weight:normal; display:block; margin-top:8px;">${errors.join('<br>')}</span>`;
+    }
+  }
+  if (list) {
+    list.innerHTML = `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-size:14px; font-weight:600; line-height:1.45;">${errMsg}</div>`;
+    list.style.display = 'flex';
+  }
+}
+
+/** The cheapest and the fastest price. */
+function bestRates(rates) {
+  let cheapestRate = null;
+  let minAmount = Infinity;
+  let fastestId = null;
+  let minDays = Infinity;
+
+  for (let i = 0; i < rates.length; i++) {
+    const r = rates[i];
+    const amount = parseFloat(r.amount);
+    if (amount < minAmount) {
+      minAmount = amount;
+      cheapestRate = r;
+    }
+
+    if (r.estimated_days != null) {
+      const days = parseInt(r.estimated_days);
+      if (days < minDays) {
+        minDays = days;
+        fastestId = r.object_id;
+      }
+    }
+  }
+  return { cheapestRate, fastestId };
+}
+
+/** Lists the prices. */
+function showRates({ shippoQuotedFor, labelOptions, list, rates, fastestId, cheapestId }) {
+  const customerPaid = labelOptions.isReturn ? null : selectedOrderShippingPaid();
+  // Restore sorted rates for display in UI since we eliminated the explicit sort above
+  const ratesForDisplay = [...rates].sort((a, b) => parseFloat(a.amount) - parseFloat(b.amount));
+  const cadPrices = ratesForDisplay
+    .filter(r => String(r.currency || '').toUpperCase() === 'CAD')
+    .map(r => parseFloat(r.amount));
+  const listNote = labelOptions.isReturn
+    ? '<div class="tc-form-hint">Return label prices: the customer sends the parcel back to you.</div>'
+    : rateCoverageNoteHtml(cadPrices, customerPaid);
+  const quotedOrder = $('ship-prefill-dest')?.dataset.orderNumber || $('sp-order-num')?.value || '';
+  const activePendingShippo = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
+  const pendingBannerHtml = activePendingShippo
+    ? `<div class="cp-buy-blocked" role="alert"><span>${escapeHtml(describePendingShippoTx(activePendingShippo))}</span><button class="btn sm" type="button" data-shippo-check="1">Check existing shipment</button></div>`
+    : '';
+  list.innerHTML = pendingBannerHtml + listNote + ratesForDisplay.map(r => {
+    const logoUrl = r.provider_image_75 || '';
+    const isCheapest = r.object_id === cheapestId;
+    const isFastest = r.object_id === fastestId && !isCheapest;
+
+    let badgesHtml = '';
+    if (isCheapest) badgesHtml += '<span class="rate-badge cheapest">Cheapest</span>';
+    if (isFastest) badgesHtml += '<span class="rate-badge fastest">Fastest</span>';
+    if (isCanadaPostRate(r)) badgesHtml += '<span class="rate-badge canada-post">Canada Post</span>';
+
+    const transitDays = r.estimated_days
+      ? `${r.estimated_days} ${parseInt(r.estimated_days) === 1 ? 'day' : 'days'}`
+      : '';
+    const transitInfo = [transitDays, r.duration_terms].filter(Boolean).join(' · ');
+
+    return `
           <div class="rate-card">
             <div class="rate-info">
               <div class="rate-logo">
@@ -579,43 +618,33 @@ export async function calculateShippoRates() {
             </div>
           </div>
         `;
-      }).join('');
-      list.querySelector('[data-shippo-check]')?.addEventListener('click', async (ev) => {
-        const button = ev.currentTarget;
-        button.disabled = true;
-        try {
-          const outcome = await screens.checkPendingShippoPurchase(quotedOrder);
-          // Another unfinished purchase can still be in the way: ask about that one next.
-          const next = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
-          if (next) {
-            const said = list.querySelector('.cp-buy-blocked span');
-            if (said) said.textContent = describePendingShippoTx(next);
-          } else if (outcome.status === 'resolved') {
-            const banner = list.querySelector('.cp-buy-blocked');
-            if (banner) banner.textContent = 'Existing label found and saved. Refresh rates if you need a separate parcel.';
-          } else {
-            list.querySelector('.cp-buy-blocked')?.remove();
-            list.querySelectorAll('.rate-buy-btn').forEach(b => {
-              b.disabled = false;
-              b.removeAttribute('aria-disabled');
-            });
-          }
-        } catch (e) {
-          showToast(e.message, 'warn', 8000);
-        } finally {
-          button.disabled = false;
-        }
-      });
-      list.style.display = 'flex';
-      setShippoRatesQuote({ fingerprint: shippoQuotedFor, at: Date.now(), isReturn: labelOptions.isReturn });
+  }).join('');
+  list.querySelector('[data-shippo-check]')?.addEventListener('click', async (ev) => {
+    const button = ev.currentTarget;
+    button.disabled = true;
+    try {
+      const outcome = await screens.checkPendingShippoPurchase(quotedOrder);
+      // Another unfinished purchase can still be in the way: ask about that one next.
+      const next = findPendingShippoBlock(TAX_CENTER.settings, quotedOrder);
+      if (next) {
+        const said = list.querySelector('.cp-buy-blocked span');
+        if (said) said.textContent = describePendingShippoTx(next);
+      } else if (outcome.status === 'resolved') {
+        const banner = list.querySelector('.cp-buy-blocked');
+        if (banner) banner.textContent = 'Existing label found and saved. Refresh rates if you need a separate parcel.';
+      } else {
+        list.querySelector('.cp-buy-blocked')?.remove();
+        list.querySelectorAll('.rate-buy-btn').forEach(b => {
+          b.disabled = false;
+          b.removeAttribute('aria-disabled');
+        });
+      }
+    } catch (e) {
+      showToast(e.message, 'warn', 8000);
+    } finally {
+      button.disabled = false;
     }
-
-  } catch (err) {
-    console.error(err);
-    if (loading) loading.style.display = 'none';
-    if (list) {
-      draw(list, `<div class="card" style="border-color:var(--os-text-bad); background:var(--os-red); padding:1rem; color:var(--os-text-bad); font-weight:600; font-size:14px;">❌ Error fetching rates: ${escapeHtml(err.message)}</div>`);
-      list.style.display = 'flex';
-    }
-  }
+  });
+  list.style.display = 'flex';
+  setShippoRatesQuote({ fingerprint: shippoQuotedFor, at: Date.now(), isReturn: labelOptions.isReturn });
 }

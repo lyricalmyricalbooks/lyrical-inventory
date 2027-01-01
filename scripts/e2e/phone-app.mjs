@@ -4,8 +4,9 @@
 // and the old layout is one tap away.
 import { startRig } from './rig.mjs';
 
-const rig = await startRig('Phone app', { port: 5283, query: '?ls=lm:phone-view=new' });
-const { page, step, check } = rig;
+const rig = await startRig('Phone app', { port: 5283, openFirst: false });
+const { page, book } = await rig.openDevice({ query: '?ls=lm:phone-view=new' });
+const { step, check } = rig;
 const SHOP = 'driftwood books';
 const SCREENS = ['today', 'books', 'shops', 'money', 'sell', 'book harbour', `shop ${SHOP}`, `visit ${SHOP}`, `send ${SHOP}`, 'count harbour', 'history', 'add', 'pick expenses', 'more', 'reorder', 'fairs', 'invoices', 'artists', 'snap', 'orders', 'closeday'];
 const SHEETS = [['register'], ['count'], ['book', 'harbour'], ['send-to', 'harbour'], ['shop', SHOP], ['visit'], ['new-shop'], ['got-paid', SHOP], ['ask', SHOP], ['email-book']];
@@ -58,18 +59,18 @@ await rig.run(async () => {
   await pause();
 
   step('Ring up two copies, then take the sale back');
-  const before = await rig.book('harbour');
+  const before = await book('harbour');
   await page.locator('#ph-app .dock .go').tap(); await pause();
   const add = top().getByRole('button', { name: /^Add Harbour Lights/ });
   await add.tap(); await add.tap();
   await top().getByRole('button', { name: /^Charge/ }).tap(); await pause();
   await top().getByRole('button', { name: /Card reader/ }).tap();
   await top().getByText('Paid by card reader').first().waitFor({ timeout: 8000 });
-  const sold = await rig.book('harbour');
+  const sold = await book('harbour');
   check(sold.stock === before.stock - 2, `stock went down by two (${before.stock} → ${sold.stock})`);
   await top().getByRole('button', { name: /Take it back/ }).tap();
   await page.waitForFunction((n) => window.__shotsMain.states.harbour.stock === n, before.stock, { timeout: 8000 }).catch(() => {});
-  const back = await rig.book('harbour');
+  const back = await book('harbour');
   check(back.stock === before.stock, `taking it back put them on the shelf again (${back.stock})`);
 
   step('The phone’s Back button');

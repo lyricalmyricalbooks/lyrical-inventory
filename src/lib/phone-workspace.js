@@ -1,4 +1,4 @@
-// View state only. Never store financial data or duplicate existing controls.
+// Where each page was scrolled to on a phone, so going back lands in the same place. View state only: never store financial data or duplicate existing controls.
 export function createPhonePageMemory(win) {
   const positions = new Map();
   let frame = null;

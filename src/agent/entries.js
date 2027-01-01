@@ -330,6 +330,7 @@ export function prepareEntries(args, ctx) {
     const raw = going ? { ...said, bookId: going.bookId } : said;
     const got = read(raw, world, ctx);
     if (!got.entry) { rejected.push({ at: '', reason: got.reason }); continue; }
+    /** @type {Record<string, any>} */
     const e = got.entry;
     // A shop that already sells another book is put on this one's list too, with the details it has there.
     if (e.type === 'dropoff' && !shopInBook(world.states[e.bookId]?.stores, e.shopName)) {

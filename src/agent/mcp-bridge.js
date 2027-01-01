@@ -1,4 +1,4 @@
-// Phase Two · Step 7: External proposal access via standard MCP (2025-11-25).
+// External proposal access via standard MCP (2025-11-25).
 //
 // Pure, dependency-injected MCP JSON-RPC 2.0 bridge usable in two modes:
 //   - `snapshot`: offline validation against a redacted backup snapshot.
@@ -828,83 +828,15 @@ export function createMcpBridge({
           : '';
 
     if (name === 'inspectShop') {
-      const area = cleanArgs.area === undefined ? 'overview' : String(cleanArgs.area);
-      if (!Object.prototype.hasOwnProperty.call(areas, area)) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Invalid params: unknown inspectShop area "${area}".`);
-      }
-      const plan = cleanArgs.bookId
-        ? {
-            target: cleanArgs.target,
-            deadline:
-              typeof cleanArgs.deadline === 'string' && /^\d{4}-\d\d-\d\d$/.test(cleanArgs.deadline)
-                ? cleanArgs.deadline
-                : '',
-          }
-        : {};
-      const report = inspect(agentCtx, area, cleanArgs.bookId || '', plan);
-      return jsonRpcResult(
-        id,
-        toolResultPayload({
-          ...report,
-          rows: report.rows.slice(0, 40).map((row) => ({ ...row, stock: row.stock && { ...row.stock, evidence: undefined } })),
-          signals: report.signals.slice(0, 60),
-          totalBooks: report.rows.length,
-          totalSignals: report.signals.length,
-        }),
-      );
+      return answerInspectShop(id, agentCtx, cleanArgs);
     }
 
     if (name === 'proposeEdits') {
-      if (!Array.isArray(cleanArgs.edits) || !cleanArgs.edits.length) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "edits" must be a non-empty array.');
-      }
-      const preview = runIntelTool('proposeEdits', cleanArgs, agentCtx);
-      if (!preview.ok) {
-        return jsonRpcResult(id, toolResultPayload(preview, true));
-      }
-      const proposal = await stageExternalProposal({
-        toolName: name,
-        summary: cleanArgs.summary || preview.batch?.summary || 'External edit proposal',
-        preview: preview.batch,
-        idempotencyKey,
-      });
-      return jsonRpcResult(
-        id,
-        toolResultPayload({
-          staged: true,
-          deduplicated: proposal.deduplicated,
-          proposal: withApprovalElicitation(proposal),
-        }),
-      );
+      return await stageEdits({ withApprovalElicitation, stageExternalProposal, id, name, agentCtx, cleanArgs, idempotencyKey });
     }
 
     if (name === 'prepareWork') {
-      if (!Array.isArray(cleanArgs.steps) || !cleanArgs.steps.length) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "steps" must be a non-empty array.');
-      }
-      let prepared;
-      try {
-        prepared = prepareWork(cleanArgs.steps, agentCtx);
-      } catch (err) {
-        return jsonRpcResult(
-          id,
-          toolResultPayload({ ok: false, error: scrubString(err?.message || 'Invalid work steps.') }, true),
-        );
-      }
-      const proposal = await stageExternalProposal({
-        toolName: name,
-        summary: `External review checklist (${prepared.length} step${prepared.length === 1 ? '' : 's'})`,
-        preview: { steps: prepared },
-        idempotencyKey,
-      });
-      return jsonRpcResult(
-        id,
-        toolResultPayload({
-          staged: true,
-          deduplicated: proposal.deduplicated,
-          proposal: withApprovalElicitation(proposal),
-        }),
-      );
+      return await stageWork({ withApprovalElicitation, stageExternalProposal, id, name, agentCtx, cleanArgs, idempotencyKey });
     }
 
     if (isPropose) {
@@ -1019,24 +951,7 @@ export function createMcpBridge({
     }
 
     if (method === 'resources/read') {
-      if (typeof params.uri !== 'string' || !params.uri.trim()) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: resource "uri" must be a non-empty string.');
-      }
-      const uri = params.uri.trim();
-      if (!resourceByUri.has(uri)) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Unknown resource URI: "${uri}".`);
-      }
-      const meta = resourceByUri.get(uri);
-      const data = readResource(uri, getAgentContext(), mode);
-      return jsonRpcResult(id, {
-        contents: [
-          {
-            uri: meta.uri,
-            mimeType: meta.mimeType,
-            text: JSON.stringify(redactDeep(data)),
-          },
-        ],
-      });
+      return answerReadResource({ mode, resourceByUri, getAgentContext, id, params });
     }
 
     if (method === 'prompts/list') {
@@ -1044,61 +959,11 @@ export function createMcpBridge({
     }
 
     if (method === 'prompts/get') {
-      if (typeof params.name !== 'string' || !params.name.trim()) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: prompt "name" must be a non-empty string.');
-      }
-      const name = params.name.trim();
-      const meta = promptByName.get(name);
-      if (!meta) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Unknown prompt: "${name}".`);
-      }
-      const args = params.arguments === undefined ? {} : params.arguments;
-      if (!args || typeof args !== 'object' || Array.isArray(args)) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: prompt "arguments" must be an object.');
-      }
-      const text = buildPromptText(name, args, getAgentContext());
-      return jsonRpcResult(id, {
-        description: meta.description,
-        messages: [
-          {
-            role: 'user',
-            content: {
-              type: 'text',
-              text: scrubString(text),
-            },
-          },
-        ],
-      });
+      return answerGetPrompt({ promptByName, getAgentContext, id, params });
     }
 
     if (method === 'tasks/get') {
-      if (!scopeAllows(access.scopes, 'read')) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.FORBIDDEN, 'Forbidden: credential scope does not permit "tasks/get".');
-      }
-      const taskId = typeof params.taskId === 'string' ? params.taskId.trim() : '';
-      if (!taskId) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "taskId" must be a non-empty string.');
-      }
-      if (typeof getTask !== 'function') {
-        return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
-      }
-      let task = null;
-      try {
-        task = await getTask(taskId);
-      } catch {
-        return jsonRpcError(id, JSON_RPC_ERRORS.INTERNAL_ERROR, 'Internal error: task lookup failed.');
-      }
-      if (!task || typeof task !== 'object' || Array.isArray(task)) {
-        return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
-      }
-      const resolvedId =
-        task.id === undefined || task.id === null || String(task.id) === '' ? taskId : String(task.id);
-      return jsonRpcResult(id, {
-        id: resolvedId,
-        status: mapJournalStatusToMcpTask(task.status),
-        updated: task.updated ?? task.updatedAt ?? null,
-        summary: scrubString(task.summary ?? task.title ?? ''),
-      });
+      return await answerGetTask({ getTask, id, params, access });
     }
 
     return jsonRpcError(id, JSON_RPC_ERRORS.METHOD_NOT_FOUND, `Method not found: "${method}".`);
@@ -1113,4 +978,169 @@ export function createMcpBridge({
     getStagedProposals: () => [...stagedById.values()].map((p) => redactDeep(p)),
     handleRequest,
   };
+}
+
+/** One area of the shop, read only. */
+function answerInspectShop(id, agentCtx, cleanArgs) {
+  const area = cleanArgs.area === undefined ? 'overview' : String(cleanArgs.area);
+  if (!Object.prototype.hasOwnProperty.call(areas, area)) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Invalid params: unknown inspectShop area "${area}".`);
+  }
+  const plan = cleanArgs.bookId
+    ? {
+        target: cleanArgs.target,
+        deadline:
+          typeof cleanArgs.deadline === 'string' && /^\d{4}-\d\d-\d\d$/.test(cleanArgs.deadline)
+            ? cleanArgs.deadline
+            : '',
+      }
+    : {};
+  const report = inspect(agentCtx, area, cleanArgs.bookId || '', plan);
+  return jsonRpcResult(
+    id,
+    toolResultPayload({
+      ...report,
+      rows: report.rows.slice(0, 40).map((row) => ({ ...row, stock: row.stock && { ...row.stock, evidence: undefined } })),
+      signals: report.signals.slice(0, 60),
+      totalBooks: report.rows.length,
+      totalSignals: report.signals.length,
+    }),
+  );
+}
+
+/** Puts changes in front of the publisher. Nothing is saved. */
+async function stageEdits({ withApprovalElicitation, stageExternalProposal, id, name, agentCtx, cleanArgs, idempotencyKey }) {
+  if (!Array.isArray(cleanArgs.edits) || !cleanArgs.edits.length) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "edits" must be a non-empty array.');
+  }
+  const preview = runIntelTool('proposeEdits', cleanArgs, agentCtx);
+  if (!preview.ok) {
+    return jsonRpcResult(id, toolResultPayload(preview, true));
+  }
+  const proposal = await stageExternalProposal({
+    toolName: name,
+    summary: cleanArgs.summary || preview.batch?.summary || 'External edit proposal',
+    preview: preview.batch,
+    idempotencyKey,
+  });
+  return jsonRpcResult(
+    id,
+    toolResultPayload({
+      staged: true,
+      deduplicated: proposal.deduplicated,
+      proposal: withApprovalElicitation(proposal),
+    }),
+  );
+}
+
+/** Puts prepared jobs in front of the publisher. */
+async function stageWork({ withApprovalElicitation, stageExternalProposal, id, name, agentCtx, cleanArgs, idempotencyKey }) {
+  if (!Array.isArray(cleanArgs.steps) || !cleanArgs.steps.length) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "steps" must be a non-empty array.');
+  }
+  let prepared;
+  try {
+    prepared = prepareWork(cleanArgs.steps, agentCtx);
+  } catch (err) {
+    return jsonRpcResult(
+      id,
+      toolResultPayload({ ok: false, error: scrubString(err?.message || 'Invalid work steps.') }, true),
+    );
+  }
+  const proposal = await stageExternalProposal({
+    toolName: name,
+    summary: `External review checklist (${prepared.length} step${prepared.length === 1 ? '' : 's'})`,
+    preview: { steps: prepared },
+    idempotencyKey,
+  });
+  return jsonRpcResult(
+    id,
+    toolResultPayload({
+      staged: true,
+      deduplicated: proposal.deduplicated,
+      proposal: withApprovalElicitation(proposal),
+    }),
+  );
+}
+
+/** One of the shop's read-only records. */
+function answerReadResource({ mode, resourceByUri, getAgentContext, id, params }) {
+  if (typeof params.uri !== 'string' || !params.uri.trim()) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: resource "uri" must be a non-empty string.');
+  }
+  const uri = params.uri.trim();
+  if (!resourceByUri.has(uri)) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Unknown resource URI: "${uri}".`);
+  }
+  const meta = resourceByUri.get(uri);
+  const data = readResource(uri, getAgentContext(), mode);
+  return jsonRpcResult(id, {
+    contents: [
+      {
+        uri: meta.uri,
+        mimeType: meta.mimeType,
+        text: JSON.stringify(redactDeep(data)),
+      },
+    ],
+  });
+}
+
+/** One ready-made question. */
+function answerGetPrompt({ promptByName, getAgentContext, id, params }) {
+  if (typeof params.name !== 'string' || !params.name.trim()) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: prompt "name" must be a non-empty string.');
+  }
+  const name = params.name.trim();
+  const meta = promptByName.get(name);
+  if (!meta) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, `Unknown prompt: "${name}".`);
+  }
+  const args = params.arguments === undefined ? {} : params.arguments;
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: prompt "arguments" must be an object.');
+  }
+  const text = buildPromptText(name, args, getAgentContext());
+  return jsonRpcResult(id, {
+    description: meta.description,
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: scrubString(text),
+        },
+      },
+    ],
+  });
+}
+
+/** How one job is going. */
+async function answerGetTask({ getTask, id, params, access }) {
+  if (!scopeAllows(access.scopes, 'read')) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.FORBIDDEN, 'Forbidden: credential scope does not permit "tasks/get".');
+  }
+  const taskId = typeof params.taskId === 'string' ? params.taskId.trim() : '';
+  if (!taskId) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INVALID_PARAMS, 'Invalid params: "taskId" must be a non-empty string.');
+  }
+  if (typeof getTask !== 'function') {
+    return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
+  }
+  let task = null;
+  try {
+    task = await getTask(taskId);
+  } catch {
+    return jsonRpcError(id, JSON_RPC_ERRORS.INTERNAL_ERROR, 'Internal error: task lookup failed.');
+  }
+  if (!task || typeof task !== 'object' || Array.isArray(task)) {
+    return jsonRpcError(id, JSON_RPC_ERRORS.TASK_NOT_FOUND, `Task not found: "${taskId}".`);
+  }
+  const resolvedId =
+    task.id === undefined || task.id === null || String(task.id) === '' ? taskId : String(task.id);
+  return jsonRpcResult(id, {
+    id: resolvedId,
+    status: mapJournalStatusToMcpTask(task.status),
+    updated: task.updated ?? task.updatedAt ?? null,
+    summary: scrubString(task.summary ?? task.title ?? ''),
+  });
 }
