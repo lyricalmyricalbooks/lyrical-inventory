@@ -1716,5 +1716,5 @@ export function updateContextBanners() {
     if (t) t.textContent = book.title;
   });
   const dashMeta = $('bc-meta-dash');
-  if (dashMeta) dashMeta.textContent = book.author || '—';
+  if (dashMeta) draw(dashMeta, `${escapeHtml(book.author || '—')}<span class="dash-price"> · ${fmt(book.listPrice, book.currency)}</span>`);
 }

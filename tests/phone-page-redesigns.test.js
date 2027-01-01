@@ -84,8 +84,8 @@ test('dashboard sections marked to fold get a Show/Hide button and start folded'
 });
 
 function segApi() {
-  const src = slice('function buildPhoneSeg', '\nfunction setManualMode').replace(/^export /gm, '');
-  return new Function(`${src}\nreturn { refreshPhoneSegs, syncPhoneSegs };`)();
+  const src = slice('const SEGS =', '\nfunction setManualMode').replace(/^export /gm, '');
+  return new Function('moreIconHtml', `${src}\nreturn { refreshPhoneSegs, syncPhoneSegs };`)(() => '');
 }
 
 test('Add sale: tap buttons mirror each dropdown and drive it', () => {

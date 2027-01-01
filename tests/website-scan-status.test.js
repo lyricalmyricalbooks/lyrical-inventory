@@ -13,7 +13,7 @@ import { buildHarness } from './helpers/extract-decl.js';
 function makeHarness() {
   return buildHarness({
     names: ['_WEB_SCAN_DAY_FMT', 'webScanRelativeTime', 'webScanStatTile', 'webScanStatusHtml', 'webOrdersSkeletonHtml'],
-    deps: { escapeHtml: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    deps: { cornerIconHtml: () => '', escapeHtml: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[c])) },
     returns: '{ webScanRelativeTime, webScanStatTile, webScanStatusHtml, webOrdersSkeletonHtml }',

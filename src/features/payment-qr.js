@@ -7,6 +7,8 @@ import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { copyTextWithFallback } from '../lib/clipboard.js';
 import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
+import { moreIconHtml } from '../lib/more-icons.js';
+import { bookCoverHtml } from './bento.js';
 import { openM } from '../lib/modal.js';
 import { putCurrencyFirst, setSelectCurrency } from '../lib/money.js';
 import { renderQrCode } from '../lib/qrcode.js';
@@ -173,7 +175,7 @@ function renderAllQRCodes() {
     // Status pill: phone-only (CSS hides it on desktop). Says at a glance
     // whether this book already has a link to show.
     header.innerHTML = `
-      <span class="qr-card-accent" aria-hidden="true"></span>
+      <span class="qr-card-accent" aria-hidden="true"></span>${bookCoverHtml(book.id, 'mid')}
       <div class="qr-card-heading">
         <div class="qr-card-title">${escapeHtml(book.title)}</div>
         <div class="qr-card-meta">
@@ -190,6 +192,7 @@ function renderAllQRCodes() {
       const empty = document.createElement('div');
       empty.className = 'qr-card-empty';
       empty.innerHTML = `
+        <span class="qr-card-spot" aria-hidden="true">${moreIconHtml('qr')}</span>
         <p class="qr-card-empty-note">Add this book's Stripe payment link and its QR code appears here.</p>
         <button type="button" class="btn gold qr-card-setlink">Set payment link</button>`;
       empty.querySelector('.qr-card-setlink').addEventListener('click', () => window.openEditBookModal(book.id));

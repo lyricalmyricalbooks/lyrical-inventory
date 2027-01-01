@@ -59,13 +59,13 @@ export function openTodoItemButton(signalId, cls = 'notif-action') {
   return `<button type="button" class="${cls}" data-open-todo="${escapeHtml(signalId || '')}">See it in your to-do list</button>`;
 }
 
-/** One row of the To-do tab. @param {Signal} sig */
-export function todoRowHtml(sig) {
+/** One row of the To-do tab. @param {Signal} sig @param {string} [cover] the cover of the book it is about, drawn by the screen */
+export function todoRowHtml(sig, cover = '') {
   const tone = sig.status === 'blocked' ? 'red' : sig.status === 'warn' ? 'amber' : 'gray';
   const action = sig.fix ? fixControlHtml(sig.fix, 'btn sm ghost todo-fix') : '';
   const extras = signalExtrasHtml(sig, 'btn sm todo-fix');
-  return `<div class="todo-row tone-${tone}" data-signal="${escapeHtml(sig.id || '')}">
-      <span class="todo-ico" aria-hidden="true">${escapeHtml(sig.icon || '')}</span>
+  return `<div class="todo-row tone-${tone}${cover ? ' has-cover' : ''}" data-signal="${escapeHtml(sig.id || '')}">
+      <span class="todo-ico" aria-hidden="true">${escapeHtml(sig.icon || '')}</span>${cover}
       <div class="todo-copy">
         <div class="todo-label">${escapeHtml(sig.label || '')}</div>
         <div class="todo-detail">${escapeHtml(sig.detail || '')}</div>

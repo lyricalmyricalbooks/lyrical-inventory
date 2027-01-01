@@ -13,5 +13,5 @@ const mainJs = readFileSync(path.join(__dirname, '../src/features/expense-card.j
 // The sales awaiting transfer use the same card: author-money-screens.test.js.
 test('renderPendingExpenses renders the shared .pending-card class', () => {
   expect(mainJs).toMatch(/class="pending-card">/);
-  expect(mainJs).toMatch(/class="pile-chip">\$\{escapeHtml\(e\.cat\)\}/);
+  expect(mainJs).toMatch(/\$\{costTagHtml\(e\.cat\)\}/);
 });

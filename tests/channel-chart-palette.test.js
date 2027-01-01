@@ -10,38 +10,37 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const mainJs = ['lib/channel-colors', 'features/channel-chart'].map((f) => readFileSync(path.join(__dirname, `../src/${f}.js`), 'utf8')).join('\n').replace(/\r\n/g, '\n');
 
 // The channel mix is the one place in the app where colour carries identity
-// across many series at once. The brand inks were tried here and failed a
-// colour-vision check outright: the flare sat within ΔE 2-3 of the warm hues
-// under protan and deutan, the yellow came out at 1.4:1, and violet against
-// blue read as two blues. Hand-nudging the replacements toward safety broke it
-// again in a different way. What is here now is the Okabe-Ito set, which is a
-// published, tuned palette — these tests exist so the next person re-points it
-// deliberately, with the validator, rather than by eye.
+// across many series at once. The owner chose the Colophon pastels for it
+// (1 January 2027) over the Okabe-Ito set that was here. Pastels sit closer
+// together for a colour-blind reader, so the words beside every bar carry the
+// meaning: the tests below keep both halves of that bargain.
 
-const OKABE_ITO = ['#D55E00', '#CC79A7', '#0072B2', '#009E73', '#E69F00', '#56B4E9'];
+const baseCss = readFileSync(path.join(__dirname, '../src/styles/base.css'), 'utf8');
 
-test('channel colours are the Okabe-Ito colour-vision-safe set', () => {
+test('every channel takes its colour from a chart token that day and night both set', () => {
   const block = mainJs.match(/const CHANNEL_COLORS = \{([\s\S]*?)\};/);
   expect(block, 'CHANNEL_COLORS present').not.toBeNull();
-  for (const hex of OKABE_ITO) {
-    expect(block[1], `${hex} missing — the set is tuned as a whole`).toContain(hex);
+  const colours = [...block[1].matchAll(/: '([^']+)'/g)].map(m => m[1]);
+  expect(colours.length).toBeGreaterThan(6);
+  for (const c of colours) {
+    expect(c).toMatch(/^var\(--viz-[a-z]+\)$/);
+    expect(baseCss).toContain(`${c.slice(4, -1)}:`);
   }
-  // No hue outside the set: one stray "close enough" colour is exactly how the
-  // separation guarantee gets lost.
-  const used = [...block[1].matchAll(/#[0-9A-Fa-f]{6}/g)].map(m => m[0].toUpperCase());
-  for (const hex of used) expect(OKABE_ITO).toContain(hex);
+  // The channels that sell the most never share a colour.
+  const of = (name) => block[1].match(new RegExp(`'${name}': '([^']+)'`))[1];
+  expect(new Set(['in person', 'website', 'direct', 'book fair', 'stripe', 'consignment'].map(of)).size).toBe(6);
 });
 
 test('an unknown channel folds into one neutral rather than a generated hue', () => {
   // Hashing a name into a colour looks like identity and is not: two unknown
   // channels can collide, and one can land beside a named channel it cannot be
   // told apart from.
-  expect(mainJs).toMatch(/const CHAN_OTHER = '#6B655B';/);
+  expect(mainJs).toMatch(/const CHAN_OTHER = 'var\(--viz-other\)';/);
   expect(mainJs).toMatch(/CHANNEL_COLORS\[k\] != null \? CHANNEL_COLORS\[k\] : CHAN_OTHER/);
 });
 
 test('every row states its identity in text, not only in colour', () => {
-  // Three of the six sit below 3:1 against the light page. That is allowed for
+  // Most of them sit below 3:1 against the light page. That is allowed for
   // a chart mark, but only where something other than colour carries the
   // meaning — so the direct labels below are load-bearing, not decoration.
   const render = mainJs.match(/const chartRows = chans\.map\(\(x\) => \{[\s\S]*?\}\)\.join\(''\);/);

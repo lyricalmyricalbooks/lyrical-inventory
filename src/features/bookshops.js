@@ -5,7 +5,7 @@
 // the cards is in bookshop-ledger.js. The stock and ledger writes themselves
 // are in consignment-moves.js.
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
-import { moveHtml, personHtml, storeBarHtml } from './bento.js';
+import { cornerIconHtml, moveHtml, personHtml, storeBarHtml } from './bento.js';
 import { shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
@@ -318,9 +318,9 @@ function renderStoresPhoneHead(stores, cur) {
   const owedText = moneyTotalText(owedNow.byCurrency, '', { whole: true });
   const chip = (key, label, n) => `<button type="button" class="book-chip${storesPhoneFilter === key ? ' is-on' : ''}" aria-pressed="${storesPhoneFilter === key}" ${on.click('setStoresPhoneFilter', String(key))}>${label} <span class="tnum">${n}</span></button>`;
   draw(head, stores.length ? `<div class="phone-ledger is-three">
-      <div class="ledger-fig${owedText ? ' is-owed' : ''}"><span class="ledger-label">Owed</span><span class="ledger-value tnum">${owedText ? escapeHtml(owedText) : '—'}</span></div>
-      <div class="ledger-fig"><span class="ledger-label">On shelves</span><span class="ledger-value tnum">${shelf}</span></div>
-      <div class="ledger-fig"><span class="ledger-label">Stores</span><span class="ledger-value tnum">${stores.length}</span></div>
+      <div class="ledger-fig${owedText ? ' is-owed' : ''}">${cornerIconHtml('payments', 'apricot')}<span class="ledger-label">Owed</span><span class="ledger-value tnum">${owedText ? escapeHtml(owedText) : '—'}</span></div>
+      <div class="ledger-fig">${cornerIconHtml('books', 'mint')}<span class="ledger-label">On shelves</span><span class="ledger-value tnum">${shelf}</span></div>
+      <div class="ledger-fig">${cornerIconHtml('consignment', 'sky')}<span class="ledger-label">Stores</span><span class="ledger-value tnum">${stores.length}</span></div>
     </div>
     <div class="phone-chips" role="group" aria-label="Show stores">${chip('owe', 'Owe you', owing)}${chip('holds', 'Holding books', holding)}${chip('all', 'All', stores.length)}</div>` : '');
   list.dataset.phoneFilter = storesPhoneFilter;

@@ -71,6 +71,9 @@
   .sheets-cloud-card, .sheets-sync-card, .sheets-details-body { padding: 16px }
 }
 .bk-card-ico { display: inline-flex; align-items: center; justify-content: center }
+@media (min-width: 769px) {
+  #tab-backups .restore-file-btn.gold { background: var(--os-inset); color: var(--os-ink) }
+}
 .tc-legacy-summary::-webkit-details-marker { display: none }
 .sheets-log-tbl th { text-align: left }
 .sheets-log-tbl td { vertical-align: middle }
@@ -227,6 +230,7 @@
 .bk-card-head + .bk-row { margin-top: 16px }
 @media (max-width: 768px) {
   .bk-online-top .bk-action { grid-column: 1 / -1 }
+  .bn-cost.bk-online-ic { background: var(--os-inset) }
   .bk-online-ic { width: 44px; height: 44px; border-radius: var(--os-r-field) }
 }
 .mock-sheets-tab:hover { background: var(--os-inset); color: var(--os-ink) }

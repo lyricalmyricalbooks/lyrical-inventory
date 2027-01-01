@@ -10,7 +10,7 @@
 // never saw. The scan memory (applied / cancelled numbers, last scan) and the
 // cross-book applied-order cache live here too.
 import { askScript } from '../data/sheet-script.js';
-import { coverHtml } from './bento.js';
+import { cornerIconHtml, coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay, today } from '../lib/calendar-day.js';
 import { draw } from '../lib/draw.js';
@@ -81,9 +81,10 @@ export function webScanRelativeTime(iso, now = Date.now()) {
   return _WEB_SCAN_DAY_FMT.format(new Date(then));
 }
 
-/** One tile. `tone` drives the accent: 'ready' = gold, '' = neutral. */
-function webScanStatTile(label, value, sub, tone = '') {
-  return `<div class="web-stat web-stat-live${tone ? ` is-${tone}` : ''}">
+/** One tile. `tone` drives the accent: 'ready' = gold, '' = neutral.
+ *  @param {string} label @param {any} value @param {string} sub @param {[string, string]|null} [icon] its name and its colour @param {string} [tone] */
+function webScanStatTile(label, value, sub, icon = null, tone = '') {
+  return `<div class="web-stat web-stat-live${tone ? ` is-${tone}` : ''}">${icon ? cornerIconHtml(...icon) : ''}
     <span class="web-stat-label">${escapeHtml(label)}</span>
     <strong class="web-stat-value">${escapeHtml(String(value ?? '—'))}</strong>
     <span class="web-stat-sub">${escapeHtml(sub ?? '')}</span>
@@ -114,17 +115,20 @@ function webScanStatusHtml({ newCount = 0, appliedCount = 0, lastScan = null, sc
     'Ready to apply',
     n,
     n === 0 ? 'Nothing waiting on you' : `New order${n === 1 ? '' : 's'} not yet in stock`,
+    ['orders', 'apricot'],
     n > 0 ? 'ready' : '',
   );
   const appliedTile = webScanStatTile(
     'Already applied',
     applied,
     applied === 0 ? 'None recorded from this scan' : 'Counted in stock, hidden below',
+    ['todo', 'mint'],
   );
   const scanTile = webScanStatTile(
     'Last Gmail scan',
     webScanRelativeTime(lastScan, now),
     lastScan ? new Date(lastScan).toLocaleString() : 'Press Scan Gmail to check',
+    ['mail', 'sky'],
   );
   return `${readyTile}${appliedTile}${scanTile}`;
 }
