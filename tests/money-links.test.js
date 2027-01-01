@@ -3,6 +3,7 @@ import {
   initMoneyLinks, registerMoneyOpener, setMoneyLinkNotifier, openMoneyRecord,
   whenDrawn, spotlight, findByData, moneyLinkHtml, trailHtml, moneyWorkWaiting,
 } from '../src/features/money-links.js';
+import { cloud } from '../src/data/cloud.js';
 
 beforeAll(() => { initMoneyLinks(); });
 beforeEach(() => { document.body.innerHTML = ''; });
@@ -73,7 +74,7 @@ describe('moneyWorkWaiting: months of the bank check left open', () => {
   const L = (id, date, amount = 20, description = `SHOP ${id}`) => ({ id, date, description, amount, currency: 'CAD', source: 'bank:TD', account: 'TD Chequing ••1' });
   const now = new Date(2026, 11, 24);
   const hold = (bank, deposits) => {
-    window._fbAuth = { currentUser: { uid: 'u1' } };
+    cloud.auth = { currentUser: { uid: 'u1' } };
     localStorage.clear();
     localStorage.setItem('lyrical-bank-check-v1:u1', JSON.stringify(bank));
     if (deposits) localStorage.setItem('lyrical-bank-open-deposits-v1:u1', JSON.stringify(deposits));

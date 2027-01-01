@@ -15,6 +15,7 @@ import { $ } from '../lib/dom.js';
 import { changeBook } from '../actions/change-book.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 /**
  * Fetch one cloud receipt down into the connected folder and drop the cloud
@@ -74,7 +75,7 @@ export async function reclaimOneReceipt(url, meta, problems = null, { keepCloud 
 
     // Safely on disk — now let go of the cloud copy. A batch caller passes
     // keepCloud and deletes it itself, once the new local link is saved.
-    if (!keepCloud) await window._fbDeleteReceipt(url);
+    if (!keepCloud) await cloud.deleteReceipt(url);
     return toLocalRef(localRef);
   } catch (e) {
     return note('save', `${e.name || 'Error'}: ${e.message || 'could not save the file'}`);
@@ -250,7 +251,7 @@ export async function reclaimCloudReceipts({ interactive = false } = {}) {
       continue;
     }
     for (const url of cloudToDelete) {
-      try { await window._fbDeleteReceipt(url); }
+      try { await cloud.deleteReceipt(url); }
       catch (e) { console.warn('Receipt reclaim: cloud copy not deleted', e, url); }
     }
   }

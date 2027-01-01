@@ -26,7 +26,7 @@
 // the whole history. firestore.rules also refuses an older copy's write over a
 // record that is in pieces (it can't name `chunks`).
 //
-// Pure: no Firestore here. firebase.js does the reading and writing.
+// Pure: no Firestore here. data/firebase/records.js does the reading and writing.
 
 /** What a record in pieces holds instead of its text. Not valid JSON on purpose. */
 export const CHUNKED = '@chunked';

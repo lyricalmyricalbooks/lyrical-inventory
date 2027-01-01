@@ -1,6 +1,6 @@
 // Three-way merge for a book's synced state.
 //
-// Why this exists: _fbSave splits each book into per-part Firestore documents
+// Why this exists: saveBook splits each book into per-part Firestore documents
 // and used to write every dirty part with a plain setDoc — a whole-array
 // replace. Each document carried a `ts`, but nothing ever read it back, so
 // there was no divergence check at all. Two devices editing the same book while
@@ -10,17 +10,17 @@
 // no conflict prompt, just a ledger quietly missing rows.
 //
 // The fix is a real three-way merge against the last-known-remote snapshot
-// (the base), which _fbSave already tracks per part in window._fsHashes. Kept
+// (the base), which saveBook already tracks per part in savedCopies. Kept
 // pure and DOM-/Firestore-free so the row-identity rules below — the fiddly
 // part — can be unit-tested directly.
 
 import { toCents } from './cents.js';
 
-// Parts _fbSave breaks a state object into. Everything else is lumped into
+// Parts saveBook breaks a state object into. Everything else is lumped into
 // `metadata`.
 //
 // Order matters: stitchState() below emits these keys in this sequence, and
-// _fbLoad/_fbWatch already stitch in exactly this order so that JSON.stringify
+// loadBook/watchBook already stitch in exactly this order so that JSON.stringify
 // output stays byte-comparable against the stored per-part hashes. Reordering
 // would make every hash comparison report a false difference.
 export const LIST_PARTS = [
@@ -28,7 +28,7 @@ export const LIST_PARTS = [
 ];
 
 // Every document a book's state is stored as, in the order stitchState emits.
-// _fbLoad, _fbWatch, _fbDeleteBook and _fbMassMigrate each used to carry their
+// loadBook, watchBook, deleteBook and moveEverything each used to carry their
 // own literal copy of this list; a part added to LIST_PARTS but missed in one
 // of those copies would sync fine and then silently survive a book deletion or
 // get skipped by the migration.
@@ -305,7 +305,7 @@ function resolveWebsiteRow(local, remote) {
  * Three-way merge of one list part.
  *
  * base   last state both sides agreed on (the last snapshot we read from the
- *        server, tracked in window._fsHashes)
+ *        server, tracked in savedCopies)
  * remote what the server holds now
  * local  what this device wants to write
  *
@@ -477,7 +477,7 @@ export function mergeMetadata(base, remote, local) {
   return { value: out, conflicts };
 }
 
-// The split/stitch pair _fbSave, _fbLoad and _fbWatch all rely on. Kept here so
+// The split/stitch pair saveBook, loadBook and watchBook all rely on. Kept here so
 // the part list can't drift between the writer and the readers — a part missing
 // from one side would silently stop syncing.
 export function splitState(state) {
@@ -491,8 +491,8 @@ export function splitState(state) {
   return parts;
 }
 
-// The per-part JSON a state is stored as — the same strings _fbSave writes and
-// keeps in window._fsHashes. A change queued on top of one that has since
+// The per-part JSON a state is stored as — the same strings saveBook writes and
+// keeps in savedCopies. A change queued on top of one that has since
 // uploaded uses this of that snapshot as its merge base.
 export function partHashesOf(state) {
   const parts = splitState(state);
@@ -513,7 +513,7 @@ export function stitchState(parts) {
 // Rebuilds the parts object from the raw per-part `data` strings a Firestore
 // read returned, filling in the empty default for any part with no document.
 //
-// _fbLoad and _fbWatch both read the whole `books/{id}/data` collection in one
+// loadBook and watchBook both read the whole `books/{id}/data` collection in one
 // round trip rather than eight per-document reads, which means neither of them
 // gets a snapshot per expected part any more — they get whichever documents
 // happen to exist. This turns that sparse set back into the full, fixed-order

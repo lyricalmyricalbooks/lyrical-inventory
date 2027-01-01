@@ -334,9 +334,6 @@
   "TS2345": 1,
   "TS2349": 1
  },
- "src/firebase.js": {
-  "TS2353": 1
- },
  "src/lib/activity-feed.js": {
   "TS2741": 17
  },
@@ -512,9 +509,6 @@
  },
  "src/lib/market-day.js": {
   "TS2554": 1
- },
- "src/lib/old-copy-cache.js": {
-  "TS2339": 2
  },
  "src/lib/opencall.js": {
   "TS2339": 2,

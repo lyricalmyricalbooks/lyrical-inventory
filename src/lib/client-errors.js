@@ -7,6 +7,8 @@
 //
 // Silent on purpose. Showing every scripting error would be worse than the
 // fault; these go to a publisher-only collection to be read after the fact.
+import { cloud } from '../data/cloud.js';
+
 const MAX_PER_SESSION = 25;
 const seen = new Set();
 let count = 0;
@@ -25,11 +27,11 @@ const signature = (entry) => [entry.kind, entry.message, entry.source, entry.lin
 
 export function sendClientErrors() {
   if (sending || !pending.length) return;
-  if (typeof window._fbLogClientError !== 'function') return;
+  if (typeof cloud.logClientError !== 'function') return;
   sending = true;
   const batch = pending;
   pending = [];
-  Promise.allSettled(batch.map(e => window._fbLogClientError(e)))
+  Promise.allSettled(batch.map(e => cloud.logClientError(e)))
     .catch(() => { })
     .finally(() => {
       sending = false;

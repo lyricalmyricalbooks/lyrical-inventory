@@ -3,11 +3,12 @@
 // here must not write over it.
 //
 // Runs the real save path end to end: saveState / sendWaitingChanges in core/book-saves.js
-// and _fbLoad / _fbSave / _fbWatch in firebase.js, against an in-memory
+// and loadBook / saveBook / watchBook in data/firebase/books.js, against an in-memory
 // Firestore (tests/helpers/fake-firestore.js).
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createFakeFirestore } from './helpers/fake-firestore.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 const store = createFakeFirestore();
@@ -24,7 +25,8 @@ beforeAll(async () => {
   // The real Firebase-backed functions, kept before the harness swaps them for fakes.
   await import('../src/firebase.js');
   const real = {};
-  for (const k of ['_fbSave', '_fbLoad', '_fbWatch', '_fbBaseFor', '_fbDeleteBook']) real[k] = window[k];
+  for (const k of ['saveBook', 'loadBook', 'watchBook', 'baseFor', 'deleteBook']) real[k] = door[k];
+  door.moveApp(); door.setBookMoved(BOOK, true); // every record is in the newer storage
   app = await loadApp({ books: [makeBook({ id: BOOK })], overrides: real });
 }, 30000);
 
@@ -44,7 +46,7 @@ beforeEach(async () => {
 function queueUnseenSale(id) {
   const s = JSON.parse(JSON.stringify(state()));
   s.hist.unshift(sale(id));
-  app.waiting.syncQueue.push({ bookId: BOOK, state: s, base: window._fbBaseFor(BOOK), ts: Date.now(), qid: `gone-tab#${id}`, adopted: true });
+  app.waiting.syncQueue.push({ bookId: BOOK, state: s, base: door.baseFor(BOOK), ts: Date.now(), qid: `gone-tab#${id}`, adopted: true });
 }
 
 describe('a change this screen never showed', () => {
@@ -79,7 +81,7 @@ describe('a change this screen never showed', () => {
     store.setSilent(true);
     const s = JSON.parse(JSON.stringify(state()));
     s.hist.unshift(sale('S-earlier'));
-    await window._fbSave(BOOK, JSON.stringify(s), { base: window._fbBaseFor(BOOK) });
+    await door.saveBook(BOOK, JSON.stringify(s), { base: door.baseFor(BOOK) });
     store.setSilent(false);
     expect(cloudHist()).toEqual(['S-earlier']);
 
@@ -93,7 +95,7 @@ describe('a change this screen never showed', () => {
     store.setSilent(true);
     const s = JSON.parse(JSON.stringify(state()));
     s.hist.unshift(sale('S-earlier'));
-    await window._fbSave(BOOK, JSON.stringify(s), { base: window._fbBaseFor(BOOK) });
+    await door.saveBook(BOOK, JSON.stringify(s), { base: door.baseFor(BOOK) });
     store.setSilent(false);
 
     app.setOnline(false);

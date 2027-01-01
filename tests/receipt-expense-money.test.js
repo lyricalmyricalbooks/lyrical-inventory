@@ -8,6 +8,7 @@
 // answered by a fake `fetch`, and the cloud receipt upload by a fake.
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 let app;
@@ -57,7 +58,7 @@ beforeAll(async () => {
   app = await loadApp({ books: [makeBook({ id: BOOK, title: 'Harbour Lights', currency: 'CA$' })] });
   win = app.window;
   // No receipts folder in a test: receipts go to the cloud, here a fake one.
-  win._fbUploadReceipt = async (file, path) => { uploads.push({ name: file.name, path }); return `https://files.example/${path}`; };
+  door.uploadReceipt = async (file, path) => { uploads.push({ name: file.name, path }); return `https://files.example/${path}`; };
 }, 30000);
 
 beforeEach(async () => {

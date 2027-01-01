@@ -7,14 +7,15 @@
 // Runs the real customers screen code in the booted app (tests/helpers/load-app.js).
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 let app;
 let offline = false;
 
 beforeAll(async () => {
   app = await loadApp({ books: [makeBook({ id: 'bk' })] });
-  const realLoad = window._fbLoadSettings;
-  window._fbLoadSettings = async (key, opts) => {
+  const realLoad = door.loadSettings;
+  door.loadSettings = async (key, opts) => {
     if (offline && ['customerSuppress', 'mailingList', 'campaigns', 'openCalls'].includes(key)) {
       if (opts && opts.strict) throw new Error('offline');
       return null;

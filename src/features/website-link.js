@@ -11,7 +11,7 @@
 //      After and the merge all treat it like any other sale,
 //   3. links an order the owner already entered by hand instead of counting it
 //      twice, and lists anything unclear under "Needs you",
-//   4. after the books are saved, runs ONE transaction (src/firebase.js) that
+//   4. after the books are saved, runs ONE transaction (src/data/firebase/website.js) that
 //      re-reads the saved books, marks the orders done, publishes the stock
 //      number the website follows, and sends back any label bought here.
 //
@@ -73,6 +73,7 @@ import { showToast } from '../lib/toast.js';
 import { SEEN_KEY } from '../core/website-sale.js';
 import { SENT_KEY, sentMap } from './website-shipment.js';
 import { readJson, writeJson } from '../lib/stored-json.js';
+import { cloud } from '../data/cloud.js';
 const UNLINKED_KEY = 'lm-website-unlinked';
 const DEVICE_KEY = 'lm-website-link-device';
 const PUBLISH_DEBOUNCE_MS = 4000;
@@ -144,8 +145,8 @@ function online() {
 
 function linkAllowed() {
   if (!window.IS_PUBLISHER) return false;
-  if (typeof window._fbWatchWebsiteOrders !== 'function') return false;
-  return typeof window._useFirestoreGlobal !== 'function' || window._useFirestoreGlobal();
+  if (typeof cloud.watchWebsiteOrders !== 'function') return false;
+  return typeof cloud.appIsMoved !== 'function' || cloud.appIsMoved();
 }
 
 function build() {
@@ -194,7 +195,7 @@ function ago(when) {
 }
 
 function canWriteBook(bookId) {
-  return typeof window._useFirestoreForBook !== 'function' || window._useFirestoreForBook(bookId);
+  return typeof cloud.bookIsMoved !== 'function' || cloud.bookIsMoved(bookId);
 }
 
 function bookLoaded(bookId) {
@@ -255,10 +256,10 @@ export function startWebsiteLink() {
   _started = true;
   wireCard();
   try {
-    window._fbWatchWebsiteOrders(onOrders, onWatchError);
+    cloud.watchWebsiteOrders(onOrders, onWatchError);
   } catch (e) { onWatchError(e); }
   try {
-    if (typeof window._fbWatchWebsiteLinkStatus === 'function') window._fbWatchWebsiteLinkStatus(onLinkStatus, onWatchError);
+    if (typeof cloud.watchWebsiteLinkStatus === 'function') cloud.watchWebsiteLinkStatus(onLinkStatus, onWatchError);
   } catch (e) { onWatchError(e); }
   window.addEventListener('online', () => { scheduleImport(0); scheduleWebsiteFeedPublish('all'); resendLinkRequests(); });
   // The website's stock follows the cloud copy: publish when this device's
@@ -636,7 +637,7 @@ export function publishWebsiteLinkNow(opts = {}) {
 }
 
 async function doPublish({ marks = [], books = [], testShipments = [] } = {}) {
-  if (!_started || typeof window._fbPublishWebsiteLink !== 'function') return null;
+  if (!_started || typeof cloud.publishWebsiteLink !== 'function') return null;
   clearTimeout(_publishTimer);
   const ids = new Set(books);
   if (_publishAll) Object.keys(BOOKS).forEach(id => ids.add(id));
@@ -650,7 +651,7 @@ async function doPublish({ marks = [], books = [], testShipments = [] } = {}) {
 
   let res;
   try {
-    res = await window._fbPublishWebsiteLink({ bookIds, marks, shipments, testShipments, heldOrders: heldOrders(), build: build(), device: deviceLabel() });
+    res = await cloud.publishWebsiteLink({ bookIds, marks, shipments, testShipments, heldOrders: heldOrders(), build: build(), device: deviceLabel() });
   } catch (e) {
     bookIds.forEach(id => _publishBooks.add(id));
     const denied = e && (e.code === 'permission-denied' || e.code === 'PERMISSION_DENIED');
@@ -714,9 +715,9 @@ function decide(orderId, bookId, choice, key = '') {
 // The server keeps the first day recorded: a device whose cached status hasn't
 // caught up yet gets that day back instead of overwriting it with today.
 async function markLinkSwitchedOn() {
-  if (typeof window._fbMarkLinkSwitchedOn !== 'function') return;
+  if (typeof cloud.markLinkSwitchedOn !== 'function') return;
   try {
-    const at = await window._fbMarkLinkSwitchedOn(new Date().toISOString());
+    const at = await cloud.markLinkSwitchedOn(new Date().toISOString());
     _link = { ..._link, app: { ...(_link.app || {}), importConsentAt: at } };
   } catch (e) {
     // Not saved: carry on. With no day recorded, tracking already on a
@@ -745,7 +746,7 @@ function sold(state) {
 }
 
 async function runStorageCheck() {
-  if (_storageRunning || !online() || typeof window._fbReadOldBookCopy !== 'function' || typeof window._fbReadNewBookCopy !== 'function') return;
+  if (_storageRunning || !online() || typeof cloud.readOldBookCopy !== 'function' || typeof cloud.readNewBookCopy !== 'function') return;
   if (!Object.keys(BOOKS).every(id => states[id])) return;
   _storageRunning = true;
   renderWebsiteLinkCard();
@@ -754,7 +755,7 @@ async function runStorageCheck() {
     for (const id of Object.keys(BOOKS)) {
       const entry = { id, title: bookTitle(id), sales: sold(states[id]), onHand: deriveOnHand(states[id], BOOKS[id]) };
       if (!bookLoaded(id)) { books.push({ ...entry, status: 'not-loaded' }); continue; }
-      if (!(typeof window._useFirestoreForBook !== 'function' || window._useFirestoreForBook(id))) {
+      if (!(typeof cloud.bookIsMoved !== 'function' || cloud.bookIsMoved(id))) {
         books.push({ ...entry, status: 'old-storage' });
         continue;
       }
@@ -762,10 +763,10 @@ async function runStorageCheck() {
       let oldTs = null;
       let saved = null;
       try {
-        ({ state: old, ts: oldTs } = await window._fbReadOldBookCopy(id, { withStamp: true }));
+        ({ state: old, ts: oldTs } = await cloud.readOldBookCopy(id, { withStamp: true }));
         // Compare with what the server holds, not this device's copy: a save
         // still waiting to upload isn't in the new storage yet.
-        if (old) saved = await window._fbReadNewBookCopy(id);
+        if (old) saved = await cloud.readNewBookCopy(id);
       } catch (e) { books.push({ ...entry, status: 'unreadable' }); continue; }
       if (!old) { books.push({ ...entry, status: 'ok' }); continue; }
       if (oldTs != null && states[id][OLD_COPY_REVIEWED] === oldTs) { books.push({ ...entry, status: 'ok', reviewed: true }); continue; }
@@ -783,8 +784,8 @@ async function runStorageCheck() {
 // Settings, backups and authors' entries only the old storage has. 'unreadable'
 // when it couldn't look, null when there is nothing to compare.
 async function readOldExtras() {
-  if (typeof window._fbReadOldExtras !== 'function') return null;
-  try { return await window._fbReadOldExtras(Object.keys(BOOKS)); } catch (e) {
+  if (typeof cloud.readOldExtras !== 'function') return null;
+  try { return await cloud.readOldExtras(Object.keys(BOOKS)); } catch (e) {
     console.warn('[storage check] could not compare settings and backups', e);
     return 'unreadable';
   }
@@ -795,7 +796,7 @@ async function copyOldExtras(button) {
   if (!extras || typeof extras !== 'object') return;
   if (button) button.disabled = true;
   try {
-    const n = await window._fbCopyOldExtras({ settings: extras.settings, backups: extras.backups });
+    const n = await cloud.copyOldExtras({ settings: extras.settings, backups: extras.backups });
     showToast(n ? `✓ ${n} item${n === 1 ? '' : 's'} copied to the new storage` : 'The new storage already has them all', 'ok', 5000);
   } catch (e) {
     console.error('[storage check] settings and backups copy failed', e);
@@ -816,7 +817,7 @@ async function copyOldRecords(bookId, button) {
   if (button) button.disabled = true;
   try {
     // Compare again right now, so only what is still missing is added.
-    const old = await window._fbReadOldBookCopy(bookId);
+    const old = await cloud.readOldBookCopy(bookId);
     const s = states[bookId];
     const copy = old && s && changeBook(bookId, 'Records copied from the old storage', () => restoreRecords(s, missingFromNew(old, s)));
     const added = copy ? copy.result : 0;
@@ -1350,7 +1351,7 @@ export function noteBookAddedFromWebsite(key, bookId) {
 function sendLinkRequest(key, { announce = false } = {}) {
   const asks = linkAsks();
   const ask = asks[key];
-  if (!ask || ask.state !== 'sending' || _asking.has(key) || typeof window._fbRequestWebsiteLink !== 'function') return;
+  if (!ask || ask.state !== 'sending' || _asking.has(key) || typeof cloud.requestWebsiteLink !== 'function') return;
   _asking.add(key);
   if (announce) {
     showToast(online()
@@ -1359,7 +1360,7 @@ function sendLinkRequest(key, { announce = false } = {}) {
   }
   const drop = prunableKeys(serverMap('linkRequests'), { adding: 1 });
   Promise.resolve()
-    .then(() => window._fbRequestWebsiteLink(key, { inventoryBookId: ask.inventoryBookId, at: ask.at }, drop))
+    .then(() => cloud.requestWebsiteLink(key, { inventoryBookId: ask.inventoryBookId, at: ask.at }, drop))
     .then(() => {
       const now = linkAsks();
       if (now[key]) { now[key].state = 'sent'; saveLinkAsks(now); }
@@ -1400,10 +1401,10 @@ function dismissShopBook(key, button) {
   renderWebsiteLinkCard();
   noteTodo();
   showToast(`${book ? shopBookName(book) : 'That book'} won’t be offered again. Undo is on the Website orders card.`, 'ok', 4000);
-  if (typeof window._fbSetShopBookDismissed !== 'function') return;
+  if (typeof cloud.setShopBookDismissed !== 'function') return;
   const drop = prunableKeys(serverMap('dismissedShopBooks'), { keepDays: 0, adding: 1 });
   Promise.resolve()
-    .then(() => window._fbSetShopBookDismissed(key, at, drop))
+    .then(() => cloud.setShopBookDismissed(key, at, drop))
     .catch((e) => {
       // Still remembered on this device, so the book stays set aside here.
       if (!denied(e)) console.warn('[website link] could not set the book aside on the website link', e);
@@ -1419,9 +1420,9 @@ function undoDismissShopBook(key) {
   renderWebsiteLinkCard();
   noteTodo();
   showToast('Back on the list', 'ok', 2400);
-  if (typeof window._fbSetShopBookDismissed !== 'function') return;
+  if (typeof cloud.setShopBookDismissed !== 'function') return;
   Promise.resolve()
-    .then(() => window._fbSetShopBookDismissed(key, null))
+    .then(() => cloud.setShopBookDismissed(key, null))
     .catch((e) => { if (!denied(e)) console.warn('[website link] could not undo setting the book aside', e); });
 }
 
@@ -1432,7 +1433,7 @@ function undoDismissShopBook(key) {
  */
 function publishAppTodo(todo) {
   if (!_started || _appTodoRefused || isTestProfileActive() || !window.IS_PUBLISHER) return;
-  if (!_linkFromServer || !_ordersSeen || typeof window._fbWriteAppTodo !== 'function') return;
+  if (!_linkFromServer || !_ordersSeen || typeof cloud.writeAppTodo !== 'function') return;
   if (_appTodoSig === null) _appTodoSig = _link.app && _link.app.todo ? todoSignature(_link.app.todo) : '';
   const next = buildAppTodo({
     needYou: todo.needYou,
@@ -1445,7 +1446,7 @@ function publishAppTodo(todo) {
   const before = _appTodoSig;
   _appTodoSig = sig;
   Promise.resolve()
-    .then(() => window._fbWriteAppTodo(next))
+    .then(() => cloud.writeAppTodo(next))
     .catch((e) => {
       if (denied(e)) { _appTodoRefused = true; return; } // rules not deployed yet: try again after a reload
       if (_appTodoSig === sig) _appTodoSig = before; // try again with the next change
@@ -1534,9 +1535,9 @@ function keptDetails() {
 }
 
 function loadKeptDetails() {
-  if (isTestProfileActive() || typeof window._fbLoadSettings !== 'function') return;
+  if (isTestProfileActive() || typeof cloud.loadSettings !== 'function') return;
   Promise.resolve()
-    .then(() => window._fbLoadSettings(KEPT_DETAILS_SETTING))
+    .then(() => cloud.loadSettings(KEPT_DETAILS_SETTING))
     .then((stored) => {
       _keptCloud = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
       renderWebsiteLinkCard();
@@ -1614,17 +1615,17 @@ function keepDetail(id) {
   renderWebsiteLinkCard();
   noteTodo();
   showToast(`Left as is. It comes back here only if the website or this app changes that ${(DETAIL_FIELD_WORDS[diff.field] || 'detail').toLowerCase()}.`, 'ok', 4000);
-  if (typeof window._fbSaveSettings !== 'function' || isTestProfileActive()) return;
+  if (typeof cloud.saveSettings !== 'function' || isTestProfileActive()) return;
   // Merged with what the other devices saved, so no device's choice is lost.
   Promise.resolve()
     // Strict: when the other devices' choices can't be read, don't save over them.
-    .then(() => (typeof window._fbLoadSettings === 'function' ? window._fbLoadSettings(KEPT_DETAILS_SETTING, { strict: true }) : null))
+    .then(() => (typeof cloud.loadSettings === 'function' ? cloud.loadSettings(KEPT_DETAILS_SETTING, { strict: true }) : null))
     .then((stored) => {
       const merged = { ...(stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}) };
       delete merged[id];
       merged[id] = sig;
       _keptCloud = pruneKept(merged);
-      return window._fbSaveSettings(KEPT_DETAILS_SETTING, _keptCloud);
+      return cloud.saveSettings(KEPT_DETAILS_SETTING, _keptCloud);
     })
     .catch((e) => console.warn('[website link] “Leave as is” kept on this device only for now', e));
 }

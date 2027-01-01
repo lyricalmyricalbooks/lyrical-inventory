@@ -11,12 +11,13 @@ import { escapeHtml } from '../lib/html.js';
 import { checkAppUpdate } from '../features/app-update.js';
 import { openPayLinkSetupIfAsked } from '../features/author-money.js';
 import { syncSheetsConnectionWithCloud } from '../features/sheets-connection.js';
+import { cloud } from '../data/cloud.js';
 
 async function tryGoogleLogin() {
   const err = $('pw-err');
   err.textContent = 'Contacting Google...';
   try {
-    await window._fbSignInWithGoogle();
+    await cloud.signInWithGoogle();
     err.textContent = 'Authenticating...';
   } catch (e) {
     console.error(e);
@@ -26,7 +27,7 @@ async function tryGoogleLogin() {
 }
 
 export function logout() {
-  window._fbSignOut().then(() => {
+  cloud.signOutOfCloud().then(() => {
     sessionStorage.removeItem('lm-author-view-overrides');
     window.location.reload();
   });
@@ -34,7 +35,7 @@ export function logout() {
 
 // ── STARTUP ROUTING
 export async function initStartup() {
-  window._fbOnAuthStateChanged(async user => {
+  cloud.watchSignIn(async user => {
     if (window.shopAgent && window.shopAgent.uid !== user?.uid) window.shopAgent.dispose();
     const dismissSplash = () => {
       const splash = document.getElementById('splash-screen');
@@ -85,28 +86,28 @@ export async function initStartup() {
           .then(shown => { if (shown) dismissSplash(); })
           .catch(e => console.warn('Startup preview skipped', e));
       }
-      const flagsLoaded = window._fbLoadModeFlags();
+      const flagsLoaded = cloud.loadStorageFlags();
       const early = cachedGlobal === null ? null : {
         global: cachedGlobal,
-        catalog: window._fbLoadCatalog({ global: cachedGlobal }),
-        notify: window._fbLoadSettings('notifyEndpoint', { global: cachedGlobal }),
-        analytics: window._fbLoadSettings('analyticsConfig', { global: cachedGlobal }),
+        catalog: cloud.loadCatalog({ global: cachedGlobal }),
+        notify: cloud.loadSettings('notifyEndpoint', { global: cachedGlobal }),
+        analytics: cloud.loadSettings('analyticsConfig', { global: cachedGlobal }),
       };
       // A dropped early read that fails must not surface as an unhandled rejection.
       if (early) [early.catalog, early.notify, early.analytics].forEach(p => p.catch(() => {}));
       await flagsLoaded;
-      const useEarly = !!early && window._useFirestoreGlobal() === early.global;
+      const useEarly = !!early && cloud.appIsMoved() === early.global;
 
       const loadNotifySettings = async () => {
         try {
-          const ep = await (useEarly ? early.notify : window._fbLoadSettings('notifyEndpoint'));
+          const ep = await (useEarly ? early.notify : cloud.loadSettings('notifyEndpoint'));
           if (ep && ep.url) { setSheetAddress({ notify: ep.url }); localStorage.setItem('lm-notify-url', ep.url); }
         } catch (_) { }
       };
 
       const loadAnalyticsSettings = async () => {
         try {
-          const ac = await (useEarly ? early.analytics : window._fbLoadSettings('analyticsConfig'));
+          const ac = await (useEarly ? early.analytics : cloud.loadSettings('analyticsConfig'));
           if (ac && ac.url) {
             localStorage.setItem('lm-analytics-url', ac.url);
           }
@@ -125,7 +126,7 @@ export async function initStartup() {
         // Seed/refresh the rules-readable ownership map now we're authenticated as
         // publisher, so authors' per-book writes resolve under the tightened rules
         // even if the catalog isn't edited this session.
-        if (typeof window._fbSaveBookOwners === 'function') window._fbSaveBookOwners(ownersFromBooks());
+        if (typeof cloud.saveBookOwners === 'function') cloud.saveBookOwners(ownersFromBooks());
         showApp('publisher', null);
         syncSheetsConnectionWithCloud();
         checkAppUpdate();
@@ -150,7 +151,7 @@ export async function initStartup() {
       // No match
       // The sign-out re-fires this listener with no user, which would wipe the message.
       _pendingGateMsg = `Your Google account (${user.email}) is not authorized for any books.`;
-      window._fbSignOut();
+      cloud.signOutOfCloud();
       setupGate(_pendingGateMsg);
       const err = document.getElementById('pw-err');
       if (err) err.textContent = '';

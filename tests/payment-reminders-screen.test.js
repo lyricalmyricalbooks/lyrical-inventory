@@ -6,6 +6,7 @@ import { getInvoiceSettings } from '../src/core/invoice-records.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { appAlertEntries, clearAppAlerts } from '../src/lib/app-alert.js';
 import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 let reminders;
@@ -69,7 +70,7 @@ beforeEach(async () => {
   mail = [];
   pdfWorks();
   onSend = async () => ({ success: true });
-  window._fbCallCloud = async (fn, req) => { mail.push(req.payload); return onSend(req.payload); };
+  cloud.callServer = async (fn, req) => { mail.push(req.payload); return onSend(req.payload); };
   localStorage.removeItem('lm-invoice-reminder-day');
   localStorage.removeItem('lm-invoice-reminder-notice');
   settings();

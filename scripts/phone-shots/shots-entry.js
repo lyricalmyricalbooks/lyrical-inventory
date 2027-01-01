@@ -53,11 +53,13 @@ window.__shotsCloud = cloud;
 const started = await import('../../src/main.js');
 const main = (await import('../../tests/helpers/app-names.js')).appNames(started);
 window.__shotsMain = main;
-installFakeFirebase(window, cloud);
+// The app's one door to the cloud, with the made-up records behind it. The walk-throughs (scripts/e2e) change what it answers.
+const { cloud: door } = await import('../../src/data/cloud.js');
+window.__shotsDoor = door;
+installFakeFirebase(door, cloud);
 // The shop's website, quiet until a script pushes an order (scripts/e2e/website-order.mjs).
-installFakeWebsite(window, cloud);
-window._fbAuth.currentUser = { uid: 'publisher' };
-window.agentCloud = undefined;
+installFakeWebsite(window, door, cloud);
+door.auth.currentUser = { uid: 'publisher' };
 await signInAsPublisher();
 
 const deadline = Date.now() + 15000;

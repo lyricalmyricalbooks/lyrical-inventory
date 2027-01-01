@@ -18,6 +18,7 @@ import { normalizeAppsScriptUrl, planSheetsConnectionSync } from '../lib/sheets-
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 export let _cloudStatusCache = {
   loaded: false,
@@ -42,8 +43,8 @@ export async function refreshCloudStatus() {
   await loadBackendRoutes().catch(() => ({}));
   if (!TEST_PROFILE_ACTIVE) {
     const [cfg, oauth] = await Promise.all([
-      window._fbReadCloudConfig?.().catch(() => ({})) || {},
-      window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
+      cloud.readCloudConfig?.().catch(() => null),
+      cloud.readOpsState?.('googleOAuthStatus').catch(() => null),
     ]);
     _cloudStatusCache = {
       loaded: true,
@@ -194,10 +195,10 @@ export async function connectSheets() {
   // Share the endpoint so artist sessions on other devices can send the
   // approval-needed email when they submit a payment/expense.
   storageSet('lm-notify-url', normalizedUrl);
-  await window._fbSaveSettings('notifyEndpoint', { url: normalizedUrl });
+  await cloud.saveSettings('notifyEndpoint', { url: normalizedUrl });
   // Publisher-only copy of the whole connection, so the publisher's other
   // devices (a phone) pick it up at sign-in instead of re-pasting both links.
-  await window._fbSaveSettings('sheetsConnection', { url: normalizedUrl, spreadsheetUrl: spreadUrl || '' });
+  await cloud.saveSettings('sheetsConnection', { url: normalizedUrl, spreadsheetUrl: spreadUrl || '' });
   if (spreadUrl) {
     storageSet('lm-sheets-spreadsheet-url', spreadUrl);
     storageSet('lm-last-spreadsheet-url', spreadUrl);
@@ -222,8 +223,8 @@ export async function disconnectSheets() {
   storageRemove('lm-sheets-spreadsheet-url');
   storageRemove('lm-sheets-secret');
   storageRemove('lm-notify-url');
-  await window._fbSaveSettings('notifyEndpoint', { url: '' });
-  await window._fbSaveSettings('sheetsConnection', { url: '', spreadsheetUrl: '' });
+  await cloud.saveSettings('notifyEndpoint', { url: '' });
+  await cloud.saveSettings('sheetsConnection', { url: '', spreadsheetUrl: '' });
   $('sheets-setup-card').style.display = '';
   $('sheets-connected-card').style.display = 'none';
   const warningEl = $('sheets-version-warning');
@@ -242,12 +243,12 @@ export async function syncSheetsConnectionWithCloud() {
       localSpreadsheetUrl: storageRead('lm-sheets-spreadsheet-url') || '',
       // Strict: a failed read must not look like "no link saved", or an old
       // link on this device would be written over the current one.
-      conn: await window._fbLoadSettings('sheetsConnection', { strict: true }),
+      conn: await cloud.loadSettings('sheetsConnection', { strict: true }),
       notifyUrl,
       normalize: normalizeAppsScriptUrl,
     });
     if (plan.action === 'backfill') {
-      await window._fbSaveSettings('sheetsConnection', { url: plan.url, spreadsheetUrl: plan.spreadsheetUrl });
+      await cloud.saveSettings('sheetsConnection', { url: plan.url, spreadsheetUrl: plan.spreadsheetUrl });
       return;
     }
     if (plan.action !== 'adopt') return;

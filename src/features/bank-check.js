@@ -101,6 +101,7 @@ import { checkBalance, linesToCheck, monthClosed, monthGlance, monthLocks, month
 import { calm, monthActions, monthSteps, renderAutoRules, renderChoice, renderGlance, renderReceipts, renderStatements, renderStripeAsk, renderSure, renderTellPreview, renderYes, yesLabel, yesWords } from '../lib/bank-month-view.js';
 import { askStripe, assignPayouts } from '../lib/bank-stripe-payouts.js';
 import '../styles/pages/bank-check.css';
+import { cloud } from '../data/cloud.js';
 
 const LOCAL_KEY = BANK_LOCAL_KEY;
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
@@ -280,7 +281,7 @@ async function load() {
   loadedFor = uid;
   data = cleanBankData(readLocal(uid), { maxLines: MAX_LINES });
   try {
-    const saved = typeof window._fbLoadSettings === 'function' ? await loadBankCloud(key => window._fbLoadSettings(key)) : null;
+    const saved = typeof cloud.loadSettings === 'function' ? await loadBankCloud(key => cloud.loadSettings(key)) : null;
     if (saved && uidOf() === uid) {
       data = cleanBankData(mergeBankData(cleanBankData(saved, { maxLines: MAX_LINES }), data), { maxLines: MAX_LINES });
       writeLocal(uid);
@@ -298,8 +299,8 @@ async function save({ replace = false, dropCursor = '' } = {}) {
       uid,
       localKey: LOCAL_KEY,
       data,
-      loadSetting: typeof window._fbLoadSettings === 'function' ? key => window._fbLoadSettings(key) : null,
-      saveSetting: typeof window._fbSaveSettings === 'function' ? (key, value) => window._fbSaveSettings(key, value) : null,
+      loadSetting: typeof cloud.loadSettings === 'function' ? key => cloud.loadSettings(key) : null,
+      saveSetting: typeof cloud.saveSettings === 'function' ? (key, value) => cloud.saveSettings(key, value) : null,
       replace,
       dropCursor,
       maxLines: MAX_LINES,

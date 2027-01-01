@@ -6,6 +6,7 @@ import { entriesHtml } from '../src/agent/views/entries-view.js';
 import { escapeHtml } from '../src/lib/html.js';
 import { BANK_CHANGES } from '../src/agent/change-bank.js';
 import { SETTING_CHANGES } from '../src/agent/change-settings.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app; let rec; let entriesMod; let rules; let receipts; let settings;
 const tax = () => app.main.TAX_CENTER;
@@ -64,9 +65,9 @@ beforeAll(async () => {
   rules = await import('../src/agent/change-rules.js');
   receipts = await import('../src/features/receipts.js');
   settings = await import('../src/agent/change-settings-saves.js');
-  window._fbSaveSettings = async () => true;
+  cloud.saveSettings = async () => true;
   delete tax()._preview;
-  window._fbAuth = { ...window._fbAuth, currentUser: { uid: 'u1' } };
+  cloud.auth = { ...cloud.auth, currentUser: { uid: 'u1' } };
   localStorage.setItem('lyrical-bank-check-v1:u1', JSON.stringify({ lines: LINES, links: {}, answers: {}, who: {}, rules: [], cursors: {} }));
   await app.resetBook('night', { expenses: [], hist: [{ num: 'S-1', sheetsId: 'S-1', date: '2026-12-08', chan: 'Website', qty: 4, price: 45, stripeFee: 4, notes: 'for Rosa', type: 'sale' }], ledger: [], stores: [], invoices: [] });
   Object.assign(tax(), {

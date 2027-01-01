@@ -32,6 +32,7 @@ import { addLog } from '../lib/busy-button.js';
 import { screens } from '../core/screens.js';
 import { _buildDuplicateExpenseIndex, _findDuplicateExpense } from './receipt-duplicates.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 // ── BATCH EXPENSE ENTRY
 // One-at-a-time is the right shape for a single subscription charge. It is the
@@ -1000,7 +1001,7 @@ async function _postBatchToProjectLedger(rows) {
 
     if (author) {
       try {
-        await window._fbSubmitActivity(bookId, 'expenses', entry);
+        await cloud.submitActivity(bookId, 'expenses', entry);
         addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)} (Submitted)`, 'ok');
         logged++;
       } catch (e) {

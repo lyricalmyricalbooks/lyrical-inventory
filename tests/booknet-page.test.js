@@ -1,6 +1,7 @@
 // The BookNet page in the real app: what it shows, saves and downloads.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 let page;
@@ -62,10 +63,10 @@ describe('BookNet page', () => {
   });
 
   it('makes no file when the saved details can’t be read', async () => {
-    const load = window._fbLoadSettings;
-    window._fbLoadSettings = async () => { throw new Error('offline'); };
+    const load = cloud.loadSettings;
+    cloud.loadSettings = async () => { throw new Error('offline'); };
     await press(button('download'));
-    window._fbLoadSettings = load;
+    cloud.loadSettings = load;
     expect(files).toHaveLength(0);
     expect(app.cloud.settings.booknetFeed).toBeUndefined();
   });

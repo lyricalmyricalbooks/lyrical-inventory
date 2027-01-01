@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { normalizeFoundReceipt, mergeFinderSnapshot } from '../src/lib/receipt-finder.js';
 
+let cloud; // the door, loaded afresh with the app's own files for every test
+
 const mocks = vi.hoisted(() => ({ saved: null, token: null, save: vi.fn(), load: vi.fn(), clear: vi.fn(),
   loadToken: vi.fn(), saveToken: vi.fn(), clearToken: vi.fn(), aiTest: vi.fn(),
   extract: vi.fn(), list: vi.fn(), message: vi.fn(), headers: vi.fn(), check: vi.fn(), fetchLink: vi.fn() }));
@@ -32,8 +34,9 @@ function state() {
   return { drafts: [draft], emails: { 'publisher@example.com:m1': { ...source } }, endpoint: 'https://script.google.com/macros/s/test/exec', scans: {}, account: 'publisher@example.com' };
 }
 let deps;
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules(); vi.clearAllMocks();
+  ({ cloud } = await import('../src/data/cloud.js'));
   mocks.saved = state();
   mocks.load.mockImplementation(async () => structuredClone(mocks.saved));
   // Merged, exactly as the real store does, so a deletion that never reaches
@@ -53,8 +56,8 @@ beforeEach(() => {
   deps = { user: () => ({ uid: 'publisher', getIdToken: async () => 'id-token' }), publisher: () => true,
     categories: ['Other'], inferCategory: () => 'Other', expenses: () => [], toast: vi.fn(), confirm: async () => true,
     upload: vi.fn(), commit: vi.fn(), accept: vi.fn(), rate: async () => 1 };
-  window._fbConnectReceiptGmail = vi.fn(async () => ({ token: 'access-token', expiresAt: Date.now() + 3300000 }));
-  window._fbOnAuthStateChanged = vi.fn();
+  cloud.connectReceiptGmail = vi.fn(async () => ({ token: 'access-token', expiresAt: Date.now() + 3300000 }));
+  cloud.watchSignIn = vi.fn();
 });
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 async function mount() {
@@ -149,7 +152,7 @@ describe('receipt finder UI', () => {
     // grant Gmail access on every single visit.
     mocks.token = { token: 'saved-token', expiresAt: Date.now() + 600000, account: 'publisher@example.com' };
     await mount();
-    expect(window._fbConnectReceiptGmail).not.toHaveBeenCalled();
+    expect(cloud.connectReceiptGmail).not.toHaveBeenCalled();
     expect(document.querySelector('[data-action="connect"]').textContent).toBe('Disconnect Gmail');
     expect(document.getElementById('email-account-pill').textContent).toContain('publisher@example.com');
   });
@@ -173,7 +176,7 @@ describe('receipt finder UI', () => {
     document.querySelector('[data-action="connect"]').click(); await settle();
     expect(mocks.token).toBeNull();
     mocks.token = { token: 'saved-token', expiresAt: Date.now() + 600000, account: 'publisher@example.com' };
-    window._fbOnAuthStateChanged.mock.calls[0][0](null); await settle();
+    cloud.watchSignIn.mock.calls[0][0](null); await settle();
     expect(mocks.token).toBeNull();
   });
   it('refuses to scan through a deployment that cannot read receipts', async () => {
@@ -716,7 +719,7 @@ describe('receipt finder UI', () => {
   });
   it('clears mailbox content immediately on sign-out', async () => {
     await mount();
-    const callback = window._fbOnAuthStateChanged.mock.calls[0][0];
+    const callback = cloud.watchSignIn.mock.calls[0][0];
     callback(null);
     expect(document.getElementById('email-panel-gmail').textContent).toBe('');
   });
@@ -725,7 +728,7 @@ describe('receipt finder UI', () => {
 describe('receipt finder: senders, duplicates, links and accuracy', () => {
   it('offers to never read a dismissed receipt’s sender, and saves the list for the hourly check', async () => {
     mocks.saved.drafts[0].from = 'Printer <billing@printer.ca>';
-    window._fbSaveSettings = vi.fn(async () => true);
+    cloud.saveSettings = vi.fn(async () => true);
     await mount();
     document.querySelector('[data-dismiss]').click(); await settle();
     document.querySelector('[data-status="aside"]').click();
@@ -733,9 +736,9 @@ describe('receipt finder: senders, duplicates, links and accuracy', () => {
     expect(never.textContent).toContain('Never read emails from printer.ca');
     never.click(); await settle();
     expect(mocks.saved.senderRules).toEqual({ never: ['printer.ca'], always: [] });
-    expect(window._fbSaveSettings).toHaveBeenCalledWith('receiptSenders', { never: ['printer.ca'], always: [] });
+    expect(cloud.saveSettings).toHaveBeenCalledWith('receiptSenders', { never: ['printer.ca'], always: [] });
     expect(document.querySelector('[data-forget-sender="printer.ca"]')).not.toBeNull();
-    delete window._fbSaveSettings;
+    delete cloud.saveSettings;
   });
 
   it('skips a never-read sender during a scan without an AI read', async () => {
@@ -863,7 +866,7 @@ describe('receipt finder reconnect pill, filing queue, and stuck draft recovery'
     const pill = document.getElementById('email-account-pill');
     expect(pill.textContent).toContain('Reconnect Gmail');
     pill.click(); await settle();
-    expect(window._fbConnectReceiptGmail).toHaveBeenCalledOnce();
+    expect(cloud.connectReceiptGmail).toHaveBeenCalledOnce();
     expect(pill.textContent).toContain('publisher@example.com');
   });
 

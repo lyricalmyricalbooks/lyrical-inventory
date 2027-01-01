@@ -2,10 +2,10 @@
 // module the app imports. vite.config.js's `test.alias` points all of them
 // here with a version-agnostic regex, so a Firebase SDK bump never breaks it.
 //
-// Nothing in here talks to a network. src/firebase.js runs against these at
+// Nothing in here talks to a network. src/data/firebase/ runs against these at
 // import time (initializeApp, getAuth, initializeFirestore, ...) and defines
-// its window._fb* functions on top of them; tests/helpers/load-app.js then
-// replaces the ones a test cares about (_fbSave, _fbLoad, _fbLoadCatalog...)
+// what it can do on top of them; tests/helpers/load-app.js then
+// replaces the ones a test cares about (saveBook, loadBook, loadCatalog...)
 // with in-memory fakes.
 //
 // Named exports are listed out rather than generated because ESM needs static

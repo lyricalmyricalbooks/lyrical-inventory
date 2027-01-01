@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 // A book moving to the new storage while another device saved a sale to the
 // old one: the move hands that sale back (`late`) and it is added through the
@@ -15,7 +16,7 @@ beforeAll(async () => {
 
 describe('moving a book to the new storage', () => {
   it('adds a sale saved to the old storage during the move, and saves it', async () => {
-    app.window._fbAdoptBook = async () => ({ decision: 'adopted', state: { hist: [a] }, late: [{ part: 'hist', row: late }] });
+    cloud.adoptBook = async () => ({ decision: 'adopted', state: { hist: [a] }, late: [{ part: 'hist', row: late }] });
     await app.main.loadBook(BOOK);
     expect(app.main.states[BOOK].hist.map(h => h.uid)).toEqual(['late', 'a']);
     await vi.waitFor(() => expect(app.cloud.lastSave(BOOK).state.hist.some(h => h.uid === 'late')).toBe(true), { timeout: 4000, interval: 10 });
@@ -24,7 +25,7 @@ describe('moving a book to the new storage', () => {
   it('changes nothing when no sale arrived during the move', async () => {
     await app.resetBook(BOOK, { hist: [a] });
     app.cloud.saves.length = 0;
-    app.window._fbAdoptBook = async () => ({ decision: 'adopted', state: { hist: [a] }, late: [] });
+    cloud.adoptBook = async () => ({ decision: 'adopted', state: { hist: [a] }, late: [] });
     await app.main.loadBook(BOOK);
     expect(app.main.states[BOOK].hist.map(h => h.uid)).toEqual(['a']);
     await app.settle(20);

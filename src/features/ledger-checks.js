@@ -439,7 +439,7 @@ async function commit({ message, undo = null, inBook = false }) {
   rerender();
   try { renderTaxCenter(); } catch { /* screen not drawn */ }
   if (!undo) showToast(message, 'ok', 2800);
-  // _fbSaveSettings shows its own warning when the upload fails; the change
+  // saveSettings shows its own warning when the upload fails; the change
   // stays on this device either way, as everywhere else in the Tax Centre.
   if (!inBook) {
     try { await saveTaxCenter(); } catch (e) { console.error('Could not save that', e); }

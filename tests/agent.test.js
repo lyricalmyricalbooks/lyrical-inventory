@@ -7,6 +7,7 @@ import { previewBulk } from '../src/lib/intel-bulk.js';
 import { prepareWork, evidenceForModel, validatePreview } from '../src/agent/work.js';
 import { loadAppsScript } from './helpers/fake-spreadsheet.js';
 import { runIntelTurn } from '../src/lib/gemini-chat.js';
+import { cloud } from '../src/data/cloud.js';
 
 const mockJournalStore = new Map();
 // Real dialog unless a test sets an answer.
@@ -395,8 +396,8 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     window.prompt = vi.fn(() => {
       throw new Error('window.prompt must not be called');
     });
-    prevAuth = window._fbAuth;
-    window._fbAuth = { currentUser: { uid: 'pub-1', getIdToken: async () => 'tok' } };
+    prevAuth = cloud.auth;
+    cloud.auth = { currentUser: { uid: 'pub-1', getIdToken: async () => 'tok' } };
     prevOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine');
     Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
     localStorage.setItem('lm-agent-enabled', '1');
@@ -407,7 +408,7 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     window.shopAgent?.dispose();
     window.prompt = prevPrompt;
     window.scrollTo = prevScrollTo;
-    window._fbAuth = prevAuth;
+    cloud.auth = prevAuth;
     if (prevOnLine) Object.defineProperty(window.navigator, 'onLine', prevOnLine);
     localStorage.clear();
     mockJournalStore.clear();
@@ -635,10 +636,10 @@ describe('Desk inline edit, focus preservation, drawer chips, and activity filte
     const records = [{ id: 'settings', kind: 'settings', limit: 1 }];
     await mountDesk({ records });
     const turn = window.shopAgent.turn([], () => {});
-    window._fbCallCloud = vi.fn(async () => ({ ok: true }));
+    cloud.callServer = vi.fn(async () => ({ ok: true }));
     await turn.callCloudFn('money', 'vertexchat', {});
     await expect(turn.callCloudFn('money', 'vertexchat', {})).rejects.toThrow('Daily AI limit');
-    delete window._fbCallCloud;
+    delete cloud.callServer;
   });
 
   it('prepares changes only for the AI model that passed the practice', async () => {

@@ -102,7 +102,7 @@ describe('reclaiming cloud receipts', () => {
         File: class { constructor(parts, name) { this.name = name; } },
         saveReceiptToLocalFile: async () => 'General/x.jpg',
         toLocalRef,
-        window: { _fbDeleteReceipt: async (u) => { deleted.push(u); } },
+        cloud: { deleteReceipt: async (u) => { deleted.push(u); } },
         console: { warn: () => {}, error: () => {} },
       },
       returns: 'reclaimOneReceipt',
@@ -115,7 +115,7 @@ describe('reclaiming cloud receipts', () => {
   it('saves each expense\'s new links before deleting its cloud copies, and rolls back on a failed save', () => {
     const loop = extractDecl('reclaimCloudReceipts');
     expect(loop.indexOf('saveTaxCenter()')).toBeGreaterThan(-1);
-    expect(loop.indexOf('saveTaxCenter()')).toBeLessThan(loop.indexOf('_fbDeleteReceipt(url)'));
+    expect(loop.indexOf('saveTaxCenter()')).toBeLessThan(loop.indexOf('deleteReceipt(url)'));
     expect(loop).toContain('if (!saved) {');
     expect(loop).toContain('exp.receipt = prevReceipt;');
   });
@@ -167,7 +167,7 @@ describe('Gmail add-on receipts keep every staged file', () => {
         saveReceiptToLocalFile: saveImpl,
         fetch: async () => ({ ok: true, blob: async () => ({ type: 'application/pdf' }) }),
         File: class { constructor(parts, name) { this.name = name; } },
-        window: { _fbDeleteReceipt: async (u) => { deleted.push(u); } },
+        cloud: { deleteReceipt: async (u) => { deleted.push(u); } },
       },
       returns: 'localizeInboxReceiptFiles',
     });
@@ -198,7 +198,7 @@ describe('Gmail add-on receipts keep every staged file', () => {
   it('only deletes the staging copies after the expenses are saved', () => {
     const fn = extractDecl('_fileReceiptDrafts');
     expect(fn.indexOf('const saved = (await saveTaxCenter()) !== false;')).toBeGreaterThan(-1);
-    expect(fn.indexOf('const saved = (await saveTaxCenter()) !== false;')).toBeLessThan(fn.indexOf('_fbDeleteReceipt(url)'));
+    expect(fn.indexOf('const saved = (await saveTaxCenter()) !== false;')).toBeLessThan(fn.indexOf('deleteReceipt(url)'));
     expect(fn).toContain('const inboxIds = saved ?');
   });
 });
@@ -440,13 +440,13 @@ describe('email receipt import filing & Tax Centre save contract', () => {
     document.body.innerHTML = '';
   });
 
-  it('saveTaxCenter returns false when _fbSaveSettings returns false (e.g. preview or write failure)', async () => {
+  it('saveTaxCenter returns false when saveSettings returns false (e.g. preview or write failure)', async () => {
     const save = buildHarness({
       names: ['saveTaxCenter'],
       deps: {
         isAuthor: () => false,
         TAX_CENTER: { businessExpenses: [] },
-        window: { _fbSaveSettings: vi.fn(async () => false) },
+        cloud: { saveSettings: vi.fn(async () => false) },
         console,
       },
       returns: 'saveTaxCenter',
@@ -458,7 +458,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
       deps: {
         isAuthor: () => false,
         TAX_CENTER: { businessExpenses: [] },
-        window: { _fbSaveSettings: vi.fn(async () => true) },
+        cloud: { saveSettings: vi.fn(async () => true) },
         console,
       },
       returns: 'saveTaxCenter',
@@ -758,7 +758,7 @@ describe('email receipt import filing & Tax Centre save contract', () => {
         atob,
         File,
         navigator: { onLine: false },
-        window: { _fbUploadReceipt: vi.fn() },
+        cloud: { uploadReceipt: vi.fn() },
         console,
       },
       returns: '_saveDraftReceiptFiles',

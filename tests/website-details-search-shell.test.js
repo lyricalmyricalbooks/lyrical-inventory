@@ -36,11 +36,11 @@ beforeAll(async () => {
   app = await loadApp({
     books: [makeBook({ id: BOOK, title: 'Harbour Lights', author: 'Ada Example', isbn: '—', listPrice: 40, currency: 'CA$' })],
     overrides: {
-      _fbWatchWebsiteOrders: (cb) => { cb([]); return () => {}; },
-      _fbWatchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(status()); return () => {}; },
-      _fbMarkLinkSwitchedOn: async (at) => at,
-      _fbPublishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
-      _fbWriteAppTodo: async (todo) => { link.todos.push(todo); return true; },
+      watchWebsiteOrders: (cb) => { cb([]); return () => {}; },
+      watchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(status()); return () => {}; },
+      markLinkSwitchedOn: async (at) => at,
+      publishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
+      writeAppTodo: async (todo) => { link.todos.push(todo); return true; },
     },
   });
   await app.resetBook(BOOK, { hist: [webRow] });

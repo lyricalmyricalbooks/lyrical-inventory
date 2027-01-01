@@ -19,6 +19,7 @@ import { scheduleMoneyOutSheetSync } from '../features/sheets-bridge.js';
 import { renderTodaySoFar } from '../features/today-page.js';
 import { renderTodoTab, updateTodoBadge } from '../features/todo-screens.js';
 import { renderOrders } from '../features/website-orders.js';
+import { cloud } from '../data/cloud.js';
 
 // Which renderers own which tab.
 //
@@ -89,7 +90,7 @@ export function renderCurrent() {
   // Firestore DB status indicator update
   const fsBtn = document.getElementById('fs-toggle-btn');
   if (fsBtn && activeBook && activeBook !== 'all') {
-    const isFS = window._useFirestoreForBook(activeBook);
+    const isFS = cloud.bookIsMoved(activeBook);
     if (isFS) {
       fsBtn.innerHTML = '✓ Using Firestore<br><span style="font-size:12.5px;font-weight:normal">Click to fallback to old Database</span>';
       fsBtn.className = 'btn';

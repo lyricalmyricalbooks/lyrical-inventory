@@ -17,6 +17,7 @@ import {
   extractSpreadsheetId,
   loadBackendRoutes,
 } from '../lib/cloud-api.js';
+import { cloud } from '../data/cloud.js';
 
 function toast(msg, kind) {
   if (typeof window.showToast === 'function') window.showToast(msg, kind);
@@ -28,7 +29,7 @@ function pill(state, label) {
 }
 
 async function fetchOAuthUrl(op = 'start') {
-  const token = typeof window._fbGetIdToken === 'function' ? await window._fbGetIdToken() : '';
+  const token = typeof cloud.getIdToken === 'function' ? await cloud.getIdToken() : '';
   if (!token) throw new Error('Sign in as publisher first.');
   const path = op === 'disconnect' ? `${GOOGLE_AUTH_URL}/disconnect` : GOOGLE_AUTH_URL;
   const res = await fetch(path, {
@@ -67,14 +68,14 @@ async function renderCloudServices() {
   let sheetError = '';
   const [rawRoutes, rawCfg, oauthStatus, aiStatus, sheetStatus] = await Promise.all([
     loadBackendRoutes().catch(() => ({})),
-    window._fbReadCloudConfig?.().catch(() => ({})) || {},
-    window._fbReadOpsState?.('googleOAuthStatus').catch(() => null),
+    cloud.readCloudConfig?.().catch(() => null),
+    cloud.readOpsState?.('googleOAuthStatus').catch(() => null),
     inTestProfile ? null : callCloud('money', 'aistatus').catch((err) => { aiError = err?.message || 'Unavailable'; return null; }),
     inTestProfile ? null : callCloud('sheets', 'status').catch((err) => { sheetError = err?.message || 'Unavailable'; return null; }),
   ]);
 
   const routes = rawRoutes && typeof rawRoutes === 'object' ? rawRoutes : {};
-  const cfg = rawCfg && typeof rawCfg === 'object' ? rawCfg : {};
+  const cfg = rawCfg || {};
 
   const googleConnected = Boolean(oauthStatus?.connected);
   const sheetLinked = Boolean(cfg.spreadsheetId || cfg.spreadsheetUrl);
@@ -299,7 +300,7 @@ async function renderCloudServices() {
       const feature = btn.dataset.csRoute;
       const next = btn.dataset.csNext;
       try {
-        await window._fbSaveBackendRoutes({ [feature]: next });
+        await cloud.saveBackendRoutes({ [feature]: next });
         toast(`Switched ${feature} to ${next === 'cloud' ? 'Firebase Cloud' : 'Legacy Script'}`);
         await window._refreshCloudStatus?.();
         void renderCloudServices();
@@ -340,7 +341,7 @@ async function renderCloudServices() {
     try {
       const check = await callCloud('sheets', 'verify', { spreadsheetId });
       if (!check?.ok || check.spreadsheetId !== spreadsheetId) throw new Error('Could not confirm access to this Sheet.');
-      await window._fbSaveCloudConfig({ spreadsheetId, spreadsheetUrl: raw.trim() });
+      await cloud.saveCloudConfig({ spreadsheetId, spreadsheetUrl: raw.trim() });
       toast(`✓ Connected to "${check.sheetName}"`);
       await window._refreshCloudStatus?.();
       void renderCloudServices();
@@ -377,7 +378,7 @@ async function renderCloudServices() {
 
   host.querySelector('#cs-save-cfg')?.addEventListener('click', async () => {
     try {
-      await window._fbSaveCloudConfig({
+      await cloud.saveCloudConfig({
         geminiModel: host.querySelector('#cs-gemini-model')?.value.trim() || 'gemini-3.8-flash',
         openRouterModel: host.querySelector('#cs-or-model')?.value.trim() || 'openrouter/free',
         plaidEnv: host.querySelector('#cs-plaid-env')?.value || 'production',

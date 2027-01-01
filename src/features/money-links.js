@@ -19,6 +19,7 @@ import { OPEN_DEPOSITS_KEY, firstTaxMonth, hasReceipt, monthOfLine, unfinishedMo
 import { ledgerFilingStatus, REPORT_VERSION } from '../lib/stripe-fees-report.js';
 import { closeM } from '../lib/modal.js';
 import { prefersReducedMotion } from '../lib/motion.js';
+import { cloud } from '../data/cloud.js';
 
 const openers = new Map();
 
@@ -115,7 +116,7 @@ function findByData(root, selector, key, value) {
  */
 function bankSnapshot() {
   try {
-    const uid = window._fbAuth?.currentUser?.uid || '';
+    const uid = cloud.auth?.currentUser?.uid || '';
     if (!uid) return null;
     const saved = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`) || 'null');
     return saved && typeof saved === 'object' ? saved : null;
@@ -123,7 +124,7 @@ function bankSnapshot() {
 }
 
 function openDeposits() {
-  try { return JSON.parse(localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${window._fbAuth?.currentUser?.uid || ''}`) || '{}') || {}; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${cloud.auth?.currentUser?.uid || ''}`) || '{}') || {}; } catch { return {}; }
 }
 
 // The Stripe fees screen keeps its last report on this device (stripe-fees.js).
@@ -134,7 +135,7 @@ const STRIPE_FEES_REPORT_KEY = 'lm-stripe-fees-report';
 let bankWork = { key: '', value: { bankToSort: 0, bankMonths: [] } };
 
 function bankWorkWaiting(expenses, subscriptions, now) {
-  const uid = window._fbAuth?.currentUser?.uid || '';
+  const uid = cloud.auth?.currentUser?.uid || '';
   const costs = expenses.map(e => [e?.id, e?.date, e?.amount, e?.currency, e?.vendor, e?.desc, e?.ref, e?.bankLine, e?.recurringId, e?.deleted, e?.voided, hasReceipt(e)].join('|')).join('\n');
   const key = [localDay(now), localStorage.getItem(`${BANK_LOCAL_KEY}:${uid}`), localStorage.getItem(`${OPEN_DEPOSITS_KEY}:${uid}`), JSON.stringify(subscriptions), costs].join('\n\n');
   if (key === bankWork.key) return bankWork.value;

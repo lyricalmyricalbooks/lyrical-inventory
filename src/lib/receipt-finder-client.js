@@ -6,6 +6,7 @@ import { receiptFileForAi } from './receipt-finder.js';
 import { receiptMarkup, receiptLinkOnly } from './receipt-signals.js';
 import { readScriptJson } from './script-reply.js';
 import { callCloud, isCloudRoute } from './cloud-api.js';
+import { cloud } from '../data/cloud.js';
 
 // Exactly what the Apps Script accepts. Sending anything else makes the script
 // reject the whole email ("Unsupported attachment"), so an email carrying one
@@ -439,10 +440,10 @@ export async function extractFoundReceipts({ endpoint, idToken, email, signal, f
     const cloudFiles = [];
     for (const file of usable) {
       const b64 = toStandardBase64(file.base64);
-      if (b64.length > 5 * 1024 * 1024 && typeof window !== 'undefined' && typeof window._fbUploadReceiptImport === 'function') {
+      if (b64.length > 5 * 1024 * 1024 && typeof window !== 'undefined' && typeof cloud.uploadReceiptImport === 'function') {
         const bytes = decodeGmailBase64(file.base64);
         const blob = new File([bytes], file.name || 'receipt.pdf', { type: file.mime });
-        const storagePath = await window._fbUploadReceiptImport(blob, email.id || 'scan');
+        const storagePath = await cloud.uploadReceiptImport(blob, email.id || 'scan');
         cloudFiles.push({ storagePath, mimeType: file.mime });
       } else {
         cloudFiles.push({ inlineData: { mimeType: file.mime, data: b64 } });

@@ -27,6 +27,7 @@ import { showToast } from '../lib/toast.js';
 import { addLog } from '../lib/busy-button.js';
 import { isPermissionDenied } from '../lib/permission-denied.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 // ── RECEIPT CAPTURE ─────────────────────────────────────────────────────
 // The dropzone, the email/Gmail receipt import, the AI scan and batch expense
@@ -149,7 +150,7 @@ async function submitExpense() {
 async function _submitExpenseNow() {
   if (!activeBook) { showToast('⚠ Error: No active book selected', 'err'); return; }
   const bookId = activeBook;
-  const uid = window._fbAuth?.currentUser?.uid;
+  const uid = cloud.auth?.currentUser?.uid;
   const author = isAuthor();
   const publisher = window.IS_PUBLISHER;
   const desc = ($('exp-desc').value || '').trim();
@@ -166,7 +167,7 @@ async function _submitExpenseNow() {
 
   function stillCurrent() {
     if (activeBook === bookId && BOOKS[bookId] && states[bookId] &&
-        getBookCurrencyCode(BOOKS[bookId]) === native && uid === window._fbAuth?.currentUser?.uid &&
+        getBookCurrencyCode(BOOKS[bookId]) === native && uid === cloud.auth?.currentUser?.uid &&
         author === isAuthor() && publisher === window.IS_PUBLISHER) return true;
     showToast('The book or account changed. Review the expense before trying again.', 'warn');
     return false;
@@ -294,8 +295,8 @@ async function _submitExpenseNow() {
   }
   if (author) {
     try {
-      await window._fbSubmitActivity(bookId, 'expenses', newExpense);
-      if (activeBook !== bookId || uid !== window._fbAuth?.currentUser?.uid || !isAuthor()) return;
+      await cloud.submitActivity(bookId, 'expenses', newExpense);
+      if (activeBook !== bookId || uid !== cloud.auth?.currentUser?.uid || !isAuthor()) return;
       addLog('log-expenses', `${cat}: ${desc} — ${fmt(amount, currency)} (Submitted)`, 'ok');
       showToast('✓ Expense submitted for approval');
       notifyPublisherSubmission('Expense', newExpense, `${cat}: ${desc} — ${fmt(amount, currency)}`);
@@ -328,7 +329,7 @@ async function _submitExpenseNow() {
 async function _saveReceiptsForExpense(target, files, startIndex) {
   const book = BOOKS[activeBook] || getBook();
   const refs = [];
-  let cloud = false;
+  let inCloud = false;
   const errors = [];
   for (let i = 0; i < files.length; i++) {
     if (window.IS_PUBLISHER && !isAuthor()) {
@@ -339,18 +340,18 @@ async function _saveReceiptsForExpense(target, files, startIndex) {
       });
       if (saved.ref) refs.push(saved.ref);
       else if (saved.error) errors.push(saved.error);
-      if (saved.storage === 'cloud') cloud = true;
+      if (saved.storage === 'cloud') inCloud = true;
     } else {
       try {
         const url = await uploadReceiptToCloud(files[i], activeBook);
-        if (url) { refs.push(url); cloud = true; }
+        if (url) { refs.push(url); inCloud = true; }
       } catch (e) {
         console.error(e);
         if (e?.message) errors.push(e.message);
       }
     }
   }
-  return { refs, cloud, error: errors[0] || '' };
+  return { refs, inCloud, error: errors[0] || '' };
 }
 
 function _pickReceiptFiles() {
@@ -390,9 +391,9 @@ async function addReceiptsToExpense(id) {
   if (modalAddBtn) { modalAddBtn.disabled = true; modalAddBtn.textContent = 'Saving…'; }
   showToast(files.length > 1 ? `Saving ${files.length} receipts…` : 'Saving receipt…', 'ok', 4000);
 
-  let added = [], cloud = false, error = '';
+  let added = [], inCloud = false, error = '';
   try {
-    ({ refs: added, cloud, error } = await _saveReceiptsForExpense(target, files, existing.length));
+    ({ refs: added, inCloud, error } = await _saveReceiptsForExpense(target, files, existing.length));
   } finally {
     if (modalAddBtn) {
       modalAddBtn.textContent = oldBtnText;
@@ -410,7 +411,7 @@ async function addReceiptsToExpense(id) {
   if (isAuthor()) {
     const payload = receiptAdditionPayload(target, added);
     try {
-      await window._fbSubmitActivity(bid, 'expenses', payload);
+      await cloud.submitActivity(bid, 'expenses', payload);
       showToast(`✓ ${added.length} receipt${added.length === 1 ? '' : 's'} sent to the publisher to add${over}`, 'ok');
       notifyPublisherSubmission('Expense receipts', payload, `${payload.desc} — ${added.length} receipt${added.length === 1 ? '' : 's'}`);
       screens.renderExpenses();
@@ -428,7 +429,7 @@ async function addReceiptsToExpense(id) {
   if (!exp) { showToast('⚠ That expense was removed while the receipt saved', 'warn'); return; }
   await changeBook(bid, 'Receipts added to an expense', () => {
     writeReceiptRefs(exp, [...receiptRefsOf(exp), ...added]);
-    if (cloud && added.some(isOurCloudReceipt) && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
+    if (inCloud && added.some(isOurCloudReceipt) && !exp.receiptCloudAt) exp.receiptCloudAt = new Date().toISOString();
   }).saved;
   if (bid === activeBook) screens.renderExpenses();
   if (_openReceiptsExpenseId === id) _renderExpenseReceiptsModal();

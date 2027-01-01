@@ -31,12 +31,12 @@ describe('startup preview from the device\'s copy', () => {
         'lm-device-copy-at': String(Date.now() - 3 * DAY - 60 * 1000),
       },
       overrides: {
-        _fbLoadModeFlags: () => server.promise,
-        _fbLoadCatalog: async () => { await server.promise; return JSON.parse(JSON.stringify(catalog)); },
-        _fbLoadSettings: async (key) => (key === 'taxCenter' ? { businessExpenses: [] } : null),
-        _fbPeekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
-        _fbPeekCachedBook: async (id) => (id === 'harbour' ? { invoiceSeq: 7, hist: [] } : null),
-        _fbPeekCachedSetting: async (key) => (key === 'taxCenter'
+        loadStorageFlags: () => server.promise,
+        loadCatalog: async () => { await server.promise; return JSON.parse(JSON.stringify(catalog)); },
+        loadSettings: async (key) => (key === 'taxCenter' ? { businessExpenses: [] } : null),
+        peekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
+        peekCachedBook: async (id) => (id === 'harbour' ? { invoiceSeq: 7, hist: [] } : null),
+        peekCachedSetting: async (key) => (key === 'taxCenter'
           ? { businessExpenses: [{ id: 'e1', desc: 'Paper', amount: 12, currency: 'CAD', date: '2026-10-01', cat: 'Office Supplies' }] }
           : null),
       },

@@ -3,12 +3,12 @@
 //
 // The one-time move to Firestore copied five settings; any other setting that
 // was not saved since is still read from the old storage when the new one has
-// none (firebase.js _fbLoadSettings), and so is an older backup. Before the old
+// none (data/firebase/settings.js loadSettings), and so is an older backup. Before the old
 // storage can ever be switched off, everything still read from it has to be in
 // the new one. Settings and backups can't be listed on the server, so they are
-// looked up by name. Only looks; firebase.js does the reading.
+// looked up by name. Only looks; data/firebase/moving.js does the reading.
 
-/** Every shared record the app reads through _fbLoadSettings / _fbLoadCatalog. */
+/** Every shared record the app reads through loadSettings / loadCatalog. */
 export const OLD_SETTING_KEYS = [
   'catalog',
   'taxCenter',

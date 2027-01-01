@@ -8,8 +8,8 @@
 //
 // Now the isolation sits underneath all of that, at the three ways data can
 // leave a page:
-//   1. Saved data. Every cloud read and write (the `window._fb*` functions
-//      firebase.js defines) is swapped for a copy kept on this device only, so
+//   1. Saved data. Every cloud read and write (everything behind
+//      data/cloud.js) is swapped for a copy kept on this device only, so
 //      the real catalogue is never read and nothing is ever written to it.
 //   2. Device storage. localStorage is swapped for a namespaced copy, so the
 //      real offline queue, the saved Sheet / email addresses and every cached
@@ -244,10 +244,10 @@ export function sampleCatalog() {
 const parse = (s) => { if (s == null) return null; try { return JSON.parse(s); } catch (_) { return null; } };
 
 // Kept: signing in is real, so the test copy opens for the same account.
-const AUTH_FUNCTIONS = new Set(['_fbSignInWithGoogle', '_fbSignOut', '_fbOnAuthStateChanged', '_fbGetIdToken']);
+const KEPT = new Set(['auth', 'signInWithGoogle', 'signOutOfCloud', 'watchSignIn', 'getIdToken']);
 
 /**
- * The replacements for firebase.js's cloud functions, backed by `store`
+ * The replacements for the cloud's functions (data/firebase/), backed by `store`
  * (the namespaced device storage). Same return shapes as the real ones.
  */
 export function createSandboxBackend(store) {
@@ -261,54 +261,54 @@ export function createSandboxBackend(store) {
     return c;
   };
   return {
-    _fbLoadModeFlags: async () => {},
-    _fbSaveModeFlags: async () => {},
-    _useFirestoreForBook: () => true,
-    _useFirestoreGlobal: () => true,
-    _enableFirestoreGlobal: () => {},
-    _disableFirestoreGlobal: () => {},
-    _setBookFirestoreMode: () => {},
-    _fbAdoptBook: async () => ({ decision: 'skip' }),
-    _fbBaseFor: () => ({}),
-    _fbLoadCatalog: loadCatalog,
-    _fbPeekCachedCatalog: loadCatalog,
-    _fbSaveCatalog: async (catalog) => { write('sbx:catalog', catalog); return true; },
-    _fbSaveBookOwners: async () => {},
-    _fbLoad: async (id) => store.getItem(bookKey(id)),
-    _fbPeekCachedBook: async (id) => read(bookKey(id)),
-    _fbSave: async (id, json) => { write(bookKey(id), json); return { ok: true, merged: false }; },
-    _fbDeleteBook: async (id) => { store.removeItem(bookKey(id)); },
-    _fbLoadSettings: async (key) => read(settingKey(key)),
-    _fbPeekCachedSetting: async (key) => read(settingKey(key)),
-    _fbSaveSettings: async (key, data) => { write(settingKey(key), data); return true; },
-    _fbSaveBackupSnapshot: async (id, snap) => { write('sbx:backup:' + id, snap); },
-    _fbLoadBackupSnapshot: async (id) => read('sbx:backup:' + id),
-    _fbDeleteBackupSnapshot: async (id) => { store.removeItem('sbx:backup:' + id); },
+    loadStorageFlags: async () => {},
+    saveStorageFlags: async () => {},
+    bookIsMoved: () => true,
+    appIsMoved: () => true,
+    moveApp: () => {},
+    moveAppBack: () => {},
+    setBookMoved: () => {},
+    adoptBook: async () => ({ decision: 'skip' }),
+    baseFor: () => ({}),
+    loadCatalog,
+    peekCachedCatalog: loadCatalog,
+    saveCatalog: async (catalog) => { write('sbx:catalog', catalog); return true; },
+    saveBookOwners: async () => {},
+    loadBook: async (id) => store.getItem(bookKey(id)),
+    peekCachedBook: async (id) => read(bookKey(id)),
+    saveBook: async (id, json) => { write(bookKey(id), json); return { ok: true, merged: false }; },
+    deleteBook: async (id) => { store.removeItem(bookKey(id)); },
+    loadSettings: async (key) => read(settingKey(key)),
+    peekCachedSetting: async (key) => read(settingKey(key)),
+    saveSettings: async (key, data) => { write(settingKey(key), data); return true; },
+    saveBackupSnapshot: async (id, snap) => { write('sbx:backup:' + id, snap); },
+    loadBackupSnapshot: async (id) => read('sbx:backup:' + id),
+    deleteBackupSnapshot: async (id) => { store.removeItem('sbx:backup:' + id); },
     // A receipt picked in the Test Profile stays in this tab as a temporary
     // link, so attaching (and opening) several receipts can be tried without
     // anything reaching the real cloud. It is gone after a reload.
-    _fbUploadReceipt: async (file) => {
+    uploadReceipt: async (file) => {
       const URLs = globalThis.URL;
       if (!file || !URLs || typeof URLs.createObjectURL !== 'function') {
         throw new Error('Receipts are not uploaded from the Test Profile');
       }
       return URLs.createObjectURL(file);
     },
-    _fbConnectReceiptGmail: async () => { throw new Error('Gmail is not connected in the Test Profile'); },
-    _fbPublishWebsiteLink: async () => { throw new Error('The website is not updated from the Test Profile'); },
-    _fbCallCloud: async () => { throw new Error('Cloud Functions are not called in the Test Profile'); },
-    _fbWriteSheetsOutbox: async () => ({ ok: true, simulated: true }),
-    _fbReadOpsState: async () => null,
-    _fbReadBackendRoutes: async () => ({}),
-    _fbSaveBackendRoutes: async (r) => { write(settingKey('backendRoutes'), r); return true; },
-    _fbReadCloudConfig: async () => read(settingKey('cloudConfig')) || {},
-    _fbSaveCloudConfig: async (c) => { write(settingKey('cloudConfig'), c); return true; },
-    _fbUploadReceiptImport: async () => { throw new Error('Receipts are not uploaded from the Test Profile'); },
+    connectReceiptGmail: async () => { throw new Error('Gmail is not connected in the Test Profile'); },
+    publishWebsiteLink: async () => { throw new Error('The website is not updated from the Test Profile'); },
+    callServer: async () => { throw new Error('Cloud Functions are not called in the Test Profile'); },
+    writeSheetsOutbox: async () => ({ ok: true, simulated: true }),
+    readOpsState: async () => null,
+    readBackendRoutes: async () => ({}),
+    saveBackendRoutes: async (r) => { write(settingKey('backendRoutes'), r); return true; },
+    readCloudConfig: async () => read(settingKey('cloudConfig')) || {},
+    saveCloudConfig: async (c) => { write(settingKey('cloudConfig'), c); return true; },
+    uploadReceiptImport: async () => { throw new Error('Receipts are not uploaded from the Test Profile'); },
   };
 }
 
 /**
- * Swap every cloud function on `target` for its sandbox copy. Any `_fb*`
+ * Swap everything behind the cloud's door for its sandbox copy. Any
  * function this file doesn't know about yet is replaced with a harmless
  * stand-in rather than left pointing at the real cloud, so a new cloud call
  * added later is isolated by default instead of leaking by default.
@@ -316,12 +316,11 @@ export function createSandboxBackend(store) {
 export function installSandboxBackend(target, store) {
   const backend = createSandboxBackend(store);
   Object.keys(target).forEach(name => {
-    if (!name.startsWith('_fb') || AUTH_FUNCTIONS.has(name) || typeof target[name] !== 'function') return;
-    if (backend[name]) return;
-    target[name] = /^_fbWatch/.test(name) ? () => () => {} : async () => null;
+    if (KEPT.has(name) || backend[name] || !target[name]) return;
+    if (typeof target[name] === 'function') target[name] = /^watch/.test(name) ? () => () => {} : async () => null;
+    else target[name] = undefined; // the assistant's own records: none here
   });
   Object.assign(target, backend);
-  target._testProfileBackend = true;
 }
 
 export function isSampleDataSeeded(store) {

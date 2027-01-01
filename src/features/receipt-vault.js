@@ -495,10 +495,6 @@ async function _tcRenderLightboxContent() {
         blob = await resolveLocalReceiptFile(handle, path);
         if (blob) resolvedUrl = URL.createObjectURL(blob);
       }
-    } else if (ref.startsWith('cloud://')) {
-      if (typeof window._fbGetCloudReceiptUrl === 'function') {
-        resolvedUrl = await window._fbGetCloudReceiptUrl(ref);
-      }
     } else if (/^https?:\/\//i.test(ref)) {
       resolvedUrl = ref;
     }

@@ -23,11 +23,12 @@ import { resolveExpenseRate } from '../core/exchange-rates.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { isAuthor } from '../core/session.js';
 import { changeBook } from '../actions/change-book.js';
+import { cloud } from '../data/cloud.js';
 
 /** The bank lines and finished months this device keeps for whoever is signed in, or null. */
 export function currentBankData() {
   try {
-    const kept = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${window._fbAuth?.currentUser?.uid || ''}`) || 'null');
+    const kept = JSON.parse(localStorage.getItem(`${BANK_LOCAL_KEY}:${cloud.auth?.currentUser?.uid || ''}`) || 'null');
     return kept && typeof kept === 'object' ? kept : null;
   } catch {
     return null;

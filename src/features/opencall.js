@@ -44,6 +44,7 @@ import { isAuthor } from '../core/session.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { sendSingleEmailViaBackend } from './send-email.js';
+import { cloud } from '../data/cloud.js';
 
 let ocImportOpen = false;
 let ocSortBy = 'dateDesc';
@@ -2688,7 +2689,7 @@ async function ocKeep_() {
 async function loadOpenCalls() {
   let data = null;
   try {
-    data = await window._fbLoadSettings('openCalls', { strict: true });
+    data = await cloud.loadSettings('openCalls', { strict: true });
     _ocCloudRead = true;
   } catch (_) { _ocCloudRead = false; }
   if (!data) { try { data = JSON.parse(localStorage.getItem(OPENCALL_KEY)); } catch (_) { } }
@@ -2739,15 +2740,15 @@ async function _persistOpenCalls() {
   });
   if (!_ocCloudRead) {
     try {
-      const cloud = await window._fbLoadSettings('openCalls', { strict: true });
+      const saved = await cloud.loadSettings('openCalls', { strict: true });
       _ocCloudRead = true;
-      if (cloud && typeof cloud === 'object' && cloud.projects) {
+      if (saved && typeof saved === 'object' && saved.projects) {
         const blank = _ocBlankStart && OPENCALL_DATA.projects.default;
         if (blank && !(blank.contributors || []).length) {
           delete OPENCALL_DATA.projects.default;
           OPENCALL_DATA.activeProjectId = '';
         }
-        OPENCALL_DATA = mergeOpenCallData(cloud, OPENCALL_DATA);
+        OPENCALL_DATA = mergeOpenCallData(saved, OPENCALL_DATA);
         renderOpenCall(); // show the projects and contributors the cloud had
       }
       _ocBlankStart = false;
@@ -2758,7 +2759,7 @@ async function _persistOpenCalls() {
       return;
     }
   }
-  await window._fbSaveSettings('openCalls', OPENCALL_DATA);
+  await cloud.saveSettings('openCalls', OPENCALL_DATA);
   try { localStorage.setItem(OPENCALL_KEY, JSON.stringify(OPENCALL_DATA)); } catch (_) { }
   updateOpenCallBadges();
   ocScheduleSnapshotPush_();

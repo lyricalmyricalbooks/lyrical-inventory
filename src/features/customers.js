@@ -34,6 +34,7 @@ import { describeCustomerFilters, joinFilterLabels } from '../lib/customer-segme
 import { calls, on } from '../lib/actions.js';
 import { unionById } from '../lib/unread-settings.js';
 import { isCloudRoute } from '../lib/cloud-api.js';
+import { cloud } from '../data/cloud.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
 import { sheetsUrl } from '../core/sheet-address.js';
@@ -76,7 +77,7 @@ export function _isCustomerSuppressed(email) { return _customerSuppress.has(_cus
 // still can't be read, the change stays on this device only.
 const _cloudRead = { customerSuppress: false, mailingList: false, campaigns: false };
 async function _readCloudList(key) {
-  const data = await window._fbLoadSettings(key, { strict: true });
+  const data = await cloud.loadSettings(key, { strict: true });
   _cloudRead[key] = true;
   return data;
 }
@@ -94,11 +95,11 @@ export async function loadCustomerSuppression() {
 export async function _persistCustomerSuppression() {
   if (!_cloudRead.customerSuppress) {
     try {
-      const cloud = await _readCloudList('customerSuppress');
+      const saved = await _readCloudList('customerSuppress');
       // A union: never drops someone who unsubscribed on another device. (An
       // un-unsubscribe made while the list couldn't be read is the one change
       // this can undo, and that is the safe way round.)
-      if (cloud && Array.isArray(cloud.emails)) cloud.emails.forEach(e => _customerSuppress.add(_custEmailKey(e)));
+      if (saved && Array.isArray(saved.emails)) saved.emails.forEach(e => _customerSuppress.add(_custEmailKey(e)));
     } catch (_) {
       try { localStorage.setItem(CUSTOMER_SUPPRESS_KEY, JSON.stringify(Array.from(_customerSuppress))); } catch (_) { }
       showToast('Saved on this device only. The unsubscribe list could not be reached; try again when online.', 'warn', 6000);
@@ -106,7 +107,7 @@ export async function _persistCustomerSuppression() {
     }
   }
   const emails = Array.from(_customerSuppress);
-  await window._fbSaveSettings('customerSuppress', { emails });
+  await cloud.saveSettings('customerSuppress', { emails });
   try { localStorage.setItem(CUSTOMER_SUPPRESS_KEY, JSON.stringify(emails)); } catch (_) { }
 }
 export async function toggleCustomerSuppress(encEmail) {
@@ -148,9 +149,9 @@ function _mailingListShape(data) {
 // This device's list folded into the cloud copy: this device decides for every
 // address it knows about (on the list, or removed), and the cloud copy fills in
 // the addresses only it has, so nothing added elsewhere is lost.
-export function _mergeMailingLists(cloud, local) {
-  const subs = { ...cloud.subs, ...local.subs };
-  const removed = { ...cloud.removed, ...local.removed };
+export function _mergeMailingLists(saved, local) {
+  const subs = { ...saved.subs, ...local.subs };
+  const removed = { ...saved.removed, ...local.removed };
   Object.keys(local.removed).forEach(k => { delete subs[k]; });
   Object.keys(local.subs).forEach(k => { delete removed[k]; });
   return { subs, autoAdd: local.autoAdd, removed };
@@ -158,15 +159,15 @@ export function _mergeMailingLists(cloud, local) {
 export async function _persistMailingList() {
   if (!_cloudRead.mailingList) {
     try {
-      const cloud = await _readCloudList('mailingList');
-      if (cloud && typeof cloud === 'object') MAILING_LIST = _mergeMailingLists(_mailingListShape(cloud), MAILING_LIST);
+      const saved = await _readCloudList('mailingList');
+      if (saved && typeof saved === 'object') MAILING_LIST = _mergeMailingLists(_mailingListShape(saved), MAILING_LIST);
     } catch (_) {
       try { localStorage.setItem(MAILING_LIST_KEY, JSON.stringify(MAILING_LIST)); } catch (_) { }
       showToast('Saved on this device only. The newsletter list could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
-  await window._fbSaveSettings('mailingList', MAILING_LIST);
+  await cloud.saveSettings('mailingList', MAILING_LIST);
   try { localStorage.setItem(MAILING_LIST_KEY, JSON.stringify(MAILING_LIST)); } catch (_) { }
 }
 
@@ -741,15 +742,15 @@ export async function loadCampaigns() {
 export async function _persistCampaigns() {
   if (!_cloudRead.campaigns) {
     try {
-      const cloud = await _readCloudList('campaigns');
-      if (Array.isArray(cloud)) CAMPAIGNS = unionById(cloud, CAMPAIGNS);
+      const saved = await _readCloudList('campaigns');
+      if (Array.isArray(saved)) CAMPAIGNS = unionById(saved, CAMPAIGNS);
     } catch (_) {
       try { localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(CAMPAIGNS)); } catch (_) { }
       showToast('Saved on this device only. Your saved newsletters could not be reached; try again when online.', 'warn', 6000);
       return;
     }
   }
-  await window._fbSaveSettings('campaigns', CAMPAIGNS);
+  await cloud.saveSettings('campaigns', CAMPAIGNS);
   try { localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(CAMPAIGNS)); } catch (_) { }
 }
 

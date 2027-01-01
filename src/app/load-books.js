@@ -24,6 +24,7 @@ import { setSyncState } from '../features/sync-status.js';
 import { refreshAttentionSurfaces } from '../features/todo-screens.js';
 import { startWebsiteLink } from '../features/website-link.js';
 import { invalidateAppliedIds } from '../core/applied-orders.js';
+import { cloud } from '../data/cloud.js';
 
 const _unreadableSubsTold = new Set(); // books whose unreadable submissions were already mentioned
 
@@ -35,9 +36,9 @@ export async function loadBook(bookId) {
     // A book added after the move to the new storage still lives in the old one,
     // out of the website link's reach: move it over before reading it.
     let lateRecords = [];
-    if (window.IS_PUBLISHER && typeof window._fbAdoptBook === 'function') {
+    if (window.IS_PUBLISHER && typeof cloud.adoptBook === 'function') {
       try {
-        const moved = await window._fbAdoptBook(bookId);
+        const moved = await cloud.adoptBook(bookId);
         if (moved && Array.isArray(moved.late)) lateRecords = moved.late;
         // Moved, and the copy was checked record by record against the old one.
         if (moved && moved.decision === 'adopted' && moved.state) {
@@ -48,7 +49,7 @@ export async function loadBook(bookId) {
         }
       } catch (e) { console.warn('Could not move book to the new storage', bookId, e); }
     }
-    const json = await window._fbLoad(bookId);
+    const json = await cloud.loadBook(bookId);
     // What the screen is about to be built on: the copy just read.
     noteScreenBase(bookId, liveBaseFor(bookId));
     const book = BOOKS[bookId];
@@ -80,7 +81,7 @@ export async function loadBook(bookId) {
       saveState(bookId).catch(e => console.warn('Could not save records found during the move', bookId, e));
     }
     // Watch for live updates
-    window._fbWatchSubmissions(bookId, data => {
+    cloud.watchSubmissions(bookId, data => {
       // Cleaned once here so no screen that lists them can trip over one
       // unreadable document (see lib/submissions.js).
       const { clean, dropped } = readableSubmissions(data);
@@ -98,7 +99,7 @@ export async function loadBook(bookId) {
       else scheduleTodoBadgeRefresh();
     });
 
-    window._fbWatch(bookId, json2 => {
+    cloud.watchBook(bookId, json2 => {
       noteDeviceCopyFresh();
       if (json2 === lastSavedHashes[bookId]) return;
       // This book has an unsent change. Replacing the screen with the cloud

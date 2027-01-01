@@ -5,6 +5,7 @@ import '../styles/pages/cloud-costs.css';
 import { escapeHtml } from '../lib/html.js';
 import { registerActions } from '../lib/actions.js';
 import { costsView, costsRowStatus } from '../lib/cloud-costs.js';
+import { cloud } from '../data/cloud.js';
 
 let summary = null;
 let loaded = false;
@@ -25,7 +26,7 @@ function load() {
 
 async function readSummary() {
   try {
-    summary = typeof window._fbReadCloudCosts === 'function' ? await window._fbReadCloudCosts() : null;
+    summary = typeof cloud.readCloudCosts === 'function' ? await cloud.readCloudCosts() : null;
     lastRead = Date.now();
     loaded = true;
     return true;

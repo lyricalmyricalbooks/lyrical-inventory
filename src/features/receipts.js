@@ -49,6 +49,7 @@ import { offerScreens } from '../core/screens.js';
 import { _updateEmailExtractButtonLabel, renderDirectGmailChips, toggleEmailRowSelection } from './gmail-receipts.js';
 import { reclaimCloudReceipts } from './receipt-reclaim.js';
 import { dismissEmailReceiptDraft } from './receipt-sweep.js';
+import { cloud } from '../data/cloud.js';
 
 // Asked for by their buttons and by other screens through this file, which loads on demand.
 export {
@@ -125,7 +126,7 @@ export { cloudReceiptOwners } from './receipt-files.js';
 
 function receiptFinderDependencies() {
   return {
-    user: () => window._fbAuth?.currentUser,
+    user: () => cloud.auth?.currentUser,
     publisher: () => !!window.IS_PUBLISHER && !isAuthor(),
     openTaxes: () => { switchTab('taxcenter'); taxCentre.call('switchTaxCenterSubTab', 'ledger'); },
     // Receipt reading runs through the same Apps Script deployment that syncs
@@ -156,8 +157,8 @@ function receiptFinderDependencies() {
         : meta,
     ),
     formatEmailHtml: (email, draft) => _emailBodyToReceiptFile(email, draft || {}),
-    upload: (file, path) => window._fbUploadReceipt(file, path),
-    commit: (expense, draft) => window._fbCommitFoundReceipt(expense, draft),
+    upload: (file, path) => cloud.uploadReceipt(file, path),
+    commit: (expense, draft) => cloud.commitFoundReceipt(expense, draft),
     // Join an emailed receipt to the expense it matches: only the email fields
     // the expense doesn't have yet are filled in, nothing it holds is replaced.
     linkEmail: async (expenseId, fields) => {
@@ -409,9 +410,9 @@ function receiptFinderDependencies() {
     keepEmailReceipt: (where, refs, email) => {
       const held = bankCostRow(where);
       if (!held) return false;
-      const cloud = refs.some(r => /^https?:/i.test(r));
+      const inCloud = refs.some(r => /^https?:/i.test(r));
       const missing = Object.fromEntries(Object.entries(email).filter(([key]) => !held.row[key]));
-      return saveCostReceipts(held, [...new Set([...receiptRefsOf(held.row), ...refs])], { ...missing, ...(cloud ? { receiptCloudAt: new Date().toISOString() } : { receiptStorage: 'local' }) });
+      return saveCostReceipts(held, [...new Set([...receiptRefsOf(held.row), ...refs])], { ...missing, ...(inCloud ? { receiptCloudAt: new Date().toISOString() } : { receiptStorage: 'local' }) });
     },
     releaseEmailReceipt: (where, refs, email) => {
       const held = bankCostRow(where);

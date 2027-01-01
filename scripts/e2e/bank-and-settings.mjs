@@ -11,12 +11,12 @@ await rig.run(async () => {
     const { PRACTICE_TOTAL, practiceKey } = await import('/src/agent/practice-result.js');
     const M = window.__shotsMain;
     const model = 'made-up/model';
-    window._fbSaveSettings = async () => true;
+    window.__shotsDoor.saveSettings = async () => true;
     Object.assign(M.TAX_CENTER.settings, { aiProvider: 'vertex', vertexModel: model, vertexLocation: 'global' });
     const uid = 'bank-owner';
-    window._fbAuth = { ...window._fbAuth, currentUser: { ...(window._fbAuth?.currentUser || {}), uid: window._fbAuth?.currentUser?.uid || uid } };
+    window.__shotsDoor.auth = { ...window.__shotsDoor.auth, currentUser: { ...(window.__shotsDoor.auth?.currentUser || {}), uid: window.__shotsDoor.auth?.currentUser?.uid || uid } };
     const line = (id, description, amount, date) => ({ id, date, description, amount, currency: 'CAD', source: 'bank:TD', account: 'TD Visa ••1234' });
-    localStorage.setItem(`lyrical-bank-check-v1:${window._fbAuth.currentUser.uid}`, JSON.stringify({ links: {}, answers: {}, who: {}, rules: [], cursors: {}, lines: [
+    localStorage.setItem(`lyrical-bank-check-v1:${window.__shotsDoor.auth.currentUser.uid}`, JSON.stringify({ links: {}, answers: {}, who: {}, rules: [], cursors: {}, lines: [
       line('print', 'Harbour Print Co', 410, '2026-12-12'), line('lunch', 'Noodle House', 42, '2026-12-12'), line('friend', 'E-TRANSFER TO DANA KIRK', 75, '2026-12-14'), line('payout', 'STRIPE PAYOUT', -212.4, '2026-12-15'), line('rail', 'Via Rail', 121.5, '2026-12-05'),
     ] }));
     M.TAX_CENTER.businessExpenses.push({ id: 'train', date: '2026-12-05', desc: 'Train to the fair', cat: 'Travel', amount: 120, currency: 'CAD', baseAmount: 120 });
@@ -25,7 +25,7 @@ await rig.run(async () => {
     localStorage.setItem('lm_intel_disclosure_v1', 'yes');
     const passed = { id: 'practice', kind: 'practice', key: practiceKey(model), at: new Date().toISOString(), print: '', verdicts: Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, 'right'])) };
     const rows = new Map([['practice', { id: 'practice', revision: 1, payload: JSON.stringify(passed) }]]);
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(_uid, record) {
         const next = { id: record.id, revision: (rows.get(record.id)?.revision || 0) + 1, payload: record.payload };
@@ -53,7 +53,7 @@ await rig.run(async () => {
       call('lookUpRecords', { kind: 'bank_line', waiting: true }), call('sortBank', { changes: bank }), say('All six are on one card for your yes.'),
       call('lookUpRecords', { kind: 'setting' }), call('changeSettings', { changes: settings }), say('Those four are ready for your yes.'),
     ];
-    window._fbCallCloud = async (_fn, { op, payload }) => ((window.__sent ||= []).push(payload), op === 'vertexchat' ? answers.shift() : { ok: false, error: 'Not here' });
+    window.__shotsDoor.callServer = async (_fn, { op, payload }) => ((window.__sent ||= []).push(payload), op === 'vertexchat' ? answers.shift() : { ok: false, error: 'Not here' });
     window.switchTab('intel');
   });
   await page.locator('[data-agent="enable"]').click();
@@ -61,7 +61,7 @@ await rig.run(async () => {
   await page.waitForFunction(() => window.shopAgent?.ready());
   const books = () => page.evaluate(async () => {
     const M = window.__shotsMain;
-    const kept = JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${window._fbAuth.currentUser.uid}`));
+    const kept = JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${window.__shotsDoor.auth.currentUser.uid}`));
     const { settingsNow } = await import('/src/agent/change-settings-saves.js');
     const set = settingsNow();
     const costs = M.TAX_CENTER.businessExpenses;

@@ -15,6 +15,7 @@ import { showToast } from '../lib/toast.js';
 import { syncCatalog } from '../core/catalogue-refresh.js';
 import { WEBSITE_PAYMENT_METHODS, persistProductionCosts, setWebsitePaymentMethods } from '../core/book-payment-settings.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 let pmSelectedBookId = '';
 
 const PAYMENT_METHODS = [
@@ -134,7 +135,7 @@ export async function savePaymentLinks() {
   const stored = {};
   BOOK_LIST.forEach(b => stored[b.id] = b.paymentLink || '');
   // Save to Firebase (syncs across all devices) + localStorage as fallback
-  await window._fbSaveSettings('paymentLinks', stored);
+  await cloud.saveSettings('paymentLinks', stored);
   storageSet('lm-payment-links', JSON.stringify(stored));
   showToast('✓ Payment links saved');
   if (activeBook && activeBook !== 'all') screens.renderArtistTransfers();
@@ -160,7 +161,7 @@ export function getEffectiveBookPaymentLink(book) {
 export async function saveWebsitePaymentMethods() {
   if (isAuthor()) return;
   try {
-    await window._fbSaveSettings('websitePaymentMethods', WEBSITE_PAYMENT_METHODS);
+    await cloud.saveSettings('websitePaymentMethods', WEBSITE_PAYMENT_METHODS);
   } catch (e) {
     console.error('Failed to save website payment methods', e);
   }

@@ -3,6 +3,7 @@
 // overwritten, and only the real test profile is treated as a test book.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app;
 const $ = id => document.getElementById(id);
@@ -30,17 +31,17 @@ describe('isTestBook', () => {
 describe('a failed catalog read', () => {
   it('keeps the loaded catalog and refuses to save over the real one', async () => {
     const before = JSON.stringify(app.cloud.catalog);
-    const realLoad = app.window._fbLoadCatalog;
-    const realSave = app.window._fbSaveCatalog;
+    const realLoad = cloud.loadCatalog;
+    const realSave = cloud.saveCatalog;
     let saved = 0;
-    app.window._fbSaveCatalog = async (c) => { saved++; return realSave(c); };
-    app.window._fbLoadCatalog = async () => { throw new Error('offline'); };
+    cloud.saveCatalog = async (c) => { saved++; return realSave(c); };
+    cloud.loadCatalog = async () => { throw new Error('offline'); };
     try {
       await app.window.syncCatalog();
       await app.window.saveCatalogWithDeletions();
     } finally {
-      app.window._fbLoadCatalog = realLoad;
-      app.window._fbSaveCatalog = realSave;
+      cloud.loadCatalog = realLoad;
+      cloud.saveCatalog = realSave;
     }
     expect(saved).toBe(0);
     expect(JSON.stringify(app.cloud.catalog)).toBe(before);

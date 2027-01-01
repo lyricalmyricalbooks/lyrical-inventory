@@ -35,6 +35,7 @@ import { applyBookDetailFromWebsite } from './book-catalogue.js';
 import { switchTab } from '../core/navigation.js';
 import { showToast } from '../lib/toast.js';
 import { startupPreviewActive } from '../core/startup-state.js';
+import { cloud } from '../data/cloud.js';
 
 const KEY = 'booknetFeed';
 const READ_MS = 12000;
@@ -58,8 +59,8 @@ async function readFeed() {
   let timer;
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), READ_MS); });
   try {
-    const cloud = await Promise.race([window._fbLoadSettings(KEY, { strict: true }), late]);
-    return cloud && Array.isArray(cloud.records) ? structuredClone(cloud) : startFeed();
+    const saved = await Promise.race([cloud.loadSettings(KEY, { strict: true }), late]);
+    return saved && Array.isArray(saved.records) ? structuredClone(saved) : startFeed();
   } finally {
     clearTimeout(timer);
   }
@@ -81,7 +82,7 @@ async function changeFeed(change) {
   }
   const next = change(latest);
   if (!next) { feed = latest; return true; }
-  if (await window._fbSaveSettings(KEY, next) === false) return false;
+  if (await cloud.saveSettings(KEY, next) === false) return false;
   feed = next;
   return true;
 }

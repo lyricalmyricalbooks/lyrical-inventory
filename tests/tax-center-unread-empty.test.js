@@ -15,11 +15,11 @@ describe('a Tax Centre held after a failed read, when the cloud has none yet', (
     app = await loadApp({
       books: [makeBook({ id: 'harbour' })],
       overrides: {
-        _fbLoadSettings: async (key, opts) => {
+        loadSettings: async (key, opts) => {
           if (key === 'taxCenter' && reads++ === 0 && opts && opts.strict) throw new Error('offline');
           return null;
         },
-        _fbSaveSettings: async (key, data) => {
+        saveSettings: async (key, data) => {
           if (key === 'taxCenter' && data && data._preview) return false;
           saved[key] = JSON.parse(JSON.stringify(data));
           return true;

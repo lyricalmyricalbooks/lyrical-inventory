@@ -6,6 +6,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { partHashesOf } from '../src/lib/merge-state.js';
 import { SYNC_TAB_PREFIX } from '../src/lib/sync-queue-store.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const A = 'harbour';
 const B = 'lantern';
@@ -31,9 +32,9 @@ function holdSaves() {
 beforeAll(async () => {
   app = await loadApp({ books: [makeBook({ id: A }), makeBook({ id: B })] });
   // Record what each upload was told to merge against (the harness drops opts).
-  const inner = app.window._fbSave;
+  const inner = door.saveBook;
   fbSaveCalls = [];
-  app.window._fbSave = async (bookId, json, opts) => {
+  door.saveBook = async (bookId, json, opts) => {
     fbSaveCalls.push({ bookId, json, opts });
     return inner(bookId, json, opts);
   };

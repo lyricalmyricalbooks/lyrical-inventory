@@ -6,6 +6,7 @@ import { $ } from '../lib/dom.js';
 import { safeHttpUrl } from '../lib/html.js';
 import { storageRead } from '../lib/safe-storage.js';
 import { showToast } from '../lib/toast.js';
+import { cloud } from '../data/cloud.js';
 
 const URL_KEY = 'lm-analytics-url';
 const savedUrl = () => storageRead(URL_KEY) || '';
@@ -201,7 +202,7 @@ export function toggleAnalyticsHeight() {
 /** Keep the address on this device and in the shared settings. */
 async function keepUrl(url) {
   if (url) localStorage.setItem(URL_KEY, url); else localStorage.removeItem(URL_KEY);
-  if (typeof window._fbSaveSettings === 'function') await window._fbSaveSettings('analyticsConfig', { url });
+  if (typeof cloud.saveSettings === 'function') await cloud.saveSettings('analyticsConfig', { url });
 }
 
 export async function saveAnalyticsUrl() {

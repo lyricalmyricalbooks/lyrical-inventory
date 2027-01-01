@@ -42,7 +42,7 @@ function as(ctx) {
   const fs = ctx.firestore(), db = ctx.database(), files = ctx.storage();
   return {
     read: p => getDoc(doc(fs, p)),
-    // How the Storage check asks whether the new storage has a record (firebase.js _fbReadOldExtras).
+    // How the Storage check asks whether the new storage has a record (data/firebase/moving.js readOldExtras).
     count: async (kind, id) => (await getCountFromServer(query(collection(fs, kind), where(documentId(), '==', id)))).data().count,
     write: (p, data) => setDoc(doc(fs, p), data),
     change: (p, data) => updateDoc(doc(fs, p), data),

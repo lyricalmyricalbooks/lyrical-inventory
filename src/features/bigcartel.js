@@ -68,6 +68,7 @@ import { showToast } from '../lib/toast.js';
 import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 function reconcileApplyBigCartel(idSafe) {
   const p = _reconFindPayment(idSafe);
@@ -255,7 +256,7 @@ let activeBigCartelSubTab = 'products';
 async function loadBigCartelConfig() {
   if (bigCartelConfig) return bigCartelConfig;
   try {
-    bigCartelConfig = await window._fbLoadSettings('bigCartelConfig') || { subdomain: '', username: '', password: '' };
+    bigCartelConfig = await cloud.loadSettings('bigCartelConfig') || { subdomain: '', username: '', password: '' };
     return bigCartelConfig;
   } catch (e) {
     console.error('Error loading Big Cartel settings:', e);
@@ -323,7 +324,7 @@ async function stopUsingBigCartel() {
   if (!ok) return;
   try {
     const empty = { subdomain: '', username: '', password: '' };
-    await window._fbSaveSettings('bigCartelConfig', empty);
+    await cloud.saveSettings('bigCartelConfig', empty);
     bigCartelConfig = empty;
   } catch (e) {
     showToast('Couldn’t save that just now: ' + e.message, 'err');
@@ -523,7 +524,7 @@ async function saveBigCartelSettings() {
 
   try {
     const config = { subdomain, username, password };
-    await window._fbSaveSettings('bigCartelConfig', config);
+    await cloud.saveSettings('bigCartelConfig', config);
     bigCartelConfig = config;
     showToast('✓ Big Cartel credentials saved & synced', 'ok');
 

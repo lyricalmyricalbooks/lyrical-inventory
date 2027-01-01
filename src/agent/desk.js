@@ -51,6 +51,7 @@ import { handedOver, websiteEdits, websiteLinkOn, websiteSwitches } from './webs
 import { createPlans } from './plans.js';
 import { monthIn } from './jobs.js';
 import './desk.css';
+import { cloud } from '../data/cloud.js';
 
 const el = (id) => document.getElementById(id);
 const esc = (v) => escapeHtml(String(v ?? ''));
@@ -107,14 +108,14 @@ async function copyDraft(button) {
 }
 
 export async function mount(app) {
-  const uid = window._fbAuth?.currentUser?.uid;
+  const uid = cloud.auth?.currentUser?.uid;
   if (!uid || !app.allowed()) {
     current?.hide();
     return;
   }
   if (current?.uid === uid) return current.show();
   current?.dispose();
-  const authorized = () => !abort.signal.aborted && window._fbAuth?.currentUser?.uid === uid && app.allowed();
+  const authorized = () => !abort.signal.aborted && cloud.auth?.currentUser?.uid === uid && app.allowed();
   const ready = () => active && authorized() && app.ready();
   const abort = new AbortController();
   const listen = (obj, event, handler) => obj.addEventListener(event, handler, { signal: abort.signal });
@@ -950,13 +951,13 @@ export async function mount(app) {
       getBusinessExpenses: () => app.context().input?.taxCenter?.businessExpenses || [],
       getBankData: () => app.bankData?.() || null,
       supportsAtomic: !!(
-        window.agentCloud?.commitBookExpense &&
+        cloud.desk?.commitBookExpense &&
         navigator.onLine &&
         app.isFirestoreBook?.(expenseDraft?.bookId || '')
       ),
       hasSheets: !!app.hasSheets?.(),
-      commitAtomic: (args) => window.agentCloud.commitBookExpense(args),
-      verifyExpense: ({ uid: u, bookId, operationId }) => window.agentCloud.verifyBookExpense(u, bookId, operationId),
+      commitAtomic: (args) => cloud.desk.commitBookExpense(args),
+      verifyExpense: ({ uid: u, bookId, operationId }) => cloud.desk.verifyBookExpense(u, bookId, operationId),
       exportExpenseRow: app.exportExpenseRow,
       uploadReceipt: uploadFile
         ? async (op) => {
@@ -984,7 +985,7 @@ export async function mount(app) {
   async function sheet(action, data) {
     const url = app.sheets();
     if (!url || !authorized() || !navigator.onLine) throw Error('Connect your Google Sheet and go online first.');
-    const idToken = await window._fbAuth.currentUser.getIdToken();
+    const idToken = await cloud.auth.currentUser.getIdToken();
     if (
       !authorized() ||
       app.sheets() !== url ||
@@ -1181,7 +1182,7 @@ export async function mount(app) {
         }
         const { loadAndRenderMonthEndPanel } = await import('./views/month-end-panel.js');
         if (!authorized() || !ready()) return;
-        const currentUid = window._fbAuth?.currentUser?.uid || '';
+        const currentUid = cloud.auth?.currentUser?.uid || '';
         const ctx = app.context();
         const html = await loadAndRenderMonthEndPanel({
           context: {
@@ -1382,7 +1383,7 @@ export async function mount(app) {
         break;
       case 'verify-op': {
         if (!x || x.opType !== BOOK_EXPENSE_OP_TYPE) return;
-        if (!window.agentCloud?.verifyBookExpense || !navigator.onLine) {
+        if (!cloud.desk?.verifyBookExpense || !navigator.onLine) {
           throw Error('Reconnect to verify saved records on the server.');
         }
         const verified = await verifyBookExpenseOp(x, {
@@ -2369,7 +2370,7 @@ export async function mount(app) {
           hasFileToUpload: hasFile,
         });
         const supportsAtomic = !!(
-          window.agentCloud?.commitBookExpense &&
+          cloud.desk?.commitBookExpense &&
           navigator.onLine &&
           app.isFirestoreBook?.(bookId)
         );

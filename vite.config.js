@@ -142,13 +142,13 @@ export default defineConfig({
         // Call now loads on demand, and scripts/check-bundle-size.mjs fails CI
         // when any file passes 85% of this limit.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        // The Firebase SDK is imported from www.gstatic.com by src/firebase.js,
-        // which main.js imports statically — if those modules can't load, no
+        // The Firebase SDK is imported from www.gstatic.com by src/data/firebase/sdk.js,
+        // which main.js loads at the start — if those modules can't load, no
         // app code runs and the app opens blank. Precaching them guarantees the
-        // app can start with no signal. The list is read from src/firebase.js
+        // app can start with no signal. The list is read from that file
         // so an SDK version bump can't silently fall out of the precache (the
         // helper throws if it finds nothing).
-        additionalManifestEntries: firebaseCdnPrecacheEntries(path.resolve(__dirname, 'src/firebase.js')),
+        additionalManifestEntries: firebaseCdnPrecacheEntries(path.resolve(__dirname, 'src/data/firebase/sdk.js')),
         // Cache cross-origin assets at runtime so the app keeps its typography
         // and lazy-loaded libraries (jsPDF/html2canvas, xlsx, qrcode) offline
         // after the first online visit. Without this, an offline invoice PDF

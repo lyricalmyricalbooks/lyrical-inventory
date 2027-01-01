@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import * as outside from '../src/lib/external-scripts.js';
 import { PLAID_LINK_SRC } from '../src/lib/bank-link-client.js';
 
-const firebase = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/firebase.js'), 'utf8').match(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//)[0];
+const firebase = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/data/firebase/sdk.js'), 'utf8').match(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//)[0];
 
 export const OUTSIDE_CODE = [
   firebase,

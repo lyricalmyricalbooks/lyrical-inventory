@@ -3,6 +3,7 @@
 // forgotten and Big Cartel leaves the menus, while past orders stay put.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 let app, bc;
 beforeAll(async () => {
@@ -24,7 +25,7 @@ describe('switching Big Cartel off', () => {
     await bc.saveBigCartelSettings();
     await bc.refreshBigCartelVisibility();
     expect(document.body.classList.contains('bc-off')).toBe(true);
-    expect((await app.window._fbLoadSettings('bigCartelConfig')).subdomain).toBe('my-shop');
+    expect((await cloud.loadSettings('bigCartelConfig')).subdomain).toBe('my-shop');
   });
 
   it('forgets the store and hides it after "Stop using Big Cartel"', async () => {
@@ -33,7 +34,7 @@ describe('switching Big Cartel off', () => {
     await app.answerConfirm(true);
     await stopping;
     expect(document.body.classList.contains('bc-off')).toBe(true);
-    expect((await app.window._fbLoadSettings('bigCartelConfig')).subdomain).toBe('');
+    expect((await cloud.loadSettings('bigCartelConfig')).subdomain).toBe('');
     expect(app.window.localStorage.getItem('lm-bigcartel-orders-cache')).toBeNull();
     vi.unstubAllGlobals();
   });

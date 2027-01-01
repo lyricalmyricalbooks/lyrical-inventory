@@ -1,10 +1,12 @@
+import { cloud } from '../data/cloud.js';
+
 // A write is durable locally before it can be offered to the server.
 // A stale revision never wins by clock order or by automatically retrying.
 // The one exception is the practice's own progress: nothing there is anyone's work, so the newest shared copy is simply
 // taken. Kept as a clash it stopped every later practice on that device with a message about a copy nobody can review.
 const isPractice = (payload) => JSON.parse(payload).kind === 'practice';
 
-export function journal(uid, authorized, cloud = window.agentCloud) {
+export function journal(uid, authorized, desk = cloud.desk) {
   const ready = new Promise((resolve, reject) => {
     const req = indexedDB.open('lm-agent-v1:' + uid, 1);
     req.onupgradeneeded = () => req.result.createObjectStore('records', { keyPath: 'id' });
@@ -57,24 +59,24 @@ export function journal(uid, authorized, cloud = window.agentCloud) {
   // A claim must reach the server before the approval handler can run.
   // No network request or business side effect occurs inside the transaction.
   async function claim(receipt, proposalId) {
-    if (!cloud || !navigator.onLine) throw Error('Reconnect to approve this shared change. Your draft is saved.');
+    if (!desk || !navigator.onLine) throw Error('Reconnect to approve this shared change. Your draft is saved.');
     check();
     const payload = JSON.stringify({ ...receipt, updated: Date.now() });
     const proposal = records.get(proposalId);
     if (!proposal || proposal.dirty || proposal.conflict || JSON.parse(proposal.payload).status !== 'open')
       throw Error('Wait for the proposal to sync and review its latest version.');
-    const row = await cloud.push(uid, { id: receipt.id, revision: 0, payload }, proposal);
+    const row = await desk.push(uid, { id: receipt.id, revision: 0, payload }, proposal);
     check();
     if (row.payload !== payload || row.revision !== 1 || records.has(row.id))
       throw Error('Already under review on another device. Check Activity.');
     await write({ ...row, version: crypto.randomUUID() });
   }
   async function sync(pull = true) {
-    if (!cloud || !navigator.onLine) return;
+    if (!desk || !navigator.onLine) return;
     check();
     for (const r of [...records.values()]) {
       if (!r.dirty || r.conflict) continue;
-      const remote = await cloud.push(uid, r);
+      const remote = await desk.push(uid, r);
       await write(
         {
           ...remote,
@@ -85,7 +87,7 @@ export function journal(uid, authorized, cloud = window.agentCloud) {
       );
     }
     if (!pull) return;
-    for (const r of await cloud.pull(uid)) {
+    for (const r of await desk.pull(uid)) {
       const old = records.get(r.id);
       if (!old?.dirty && !old?.conflict && (!old || old.revision < r.revision))
         await write({ ...r, version: crypto.randomUUID() }, old?.version);

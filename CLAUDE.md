@@ -34,13 +34,13 @@ can affect the app (its `changes` job). `ready to merge` is green when all of th
 
 ```
 index.html              App shell (single page, offline PWA)
-src/main.js             Starts the app, nothing else; nothing imports it
+src/main.js             Starts the app; nothing imports it
 src/app/                Joins it up: pages, sign-in, names buttons may call
 src/actions/            What may be done to a book (a sale, a void...), through changeBook
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or job (pos, invoices, shipping...)
 src/lib/                Shared helpers, mostly pure (cents.js for money, csv, carriers/...)
-src/firebase.js         Firestore + Auth
+src/data/               The cloud, by cloud.js
 src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
                         pages/ one sheet per page; see src/styles/CLAUDE.md
 apps-script/            Google Apps Script (Code.gs; copy verbatim to public/gas-code.txt, see warning below)
@@ -77,7 +77,7 @@ Tie suggestions to what just changed: lead with any edge case, offline-sync risk
 > - **Local helper server:** `backend/server.js` is for carrier and email APIs; its keys stay in `backend/.env`, never in client code.
 > - **Load on demand:** Shipping, the Tax Centre and receipts are fetched after start-up. Reach them only through their `src/features/*-door.js`; importing the file itself puts it back in the first download (`tests/lazy-screens.test.js` fails).
 > - **No code in markup:** a button names what it calls, as data: `data-action='["switchTab","shipping"]'` in `index.html`, `${on.click('openEditHist', i)}` in a template. The function has to be handed to `exposeToPage`. How it works: the top of `src/lib/actions.js`. Other code is refused (`scripts/page-policy.mjs`).
-> - **Layout:** `lib` < `core` < `actions` < `features` < `app`, no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
+> - **Layout:** `lib` < `data` < `core` < `actions` < `features` < `app`, no circles (`tests/layers.test.js`): ask another screen through `src/core/screens.js`.
 > - **Changing a book:** only with `changeBook` (`src/actions/change-book.js`), never by hand plus `saveState`.
 
 > [!WARNING]

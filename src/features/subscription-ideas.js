@@ -26,6 +26,7 @@ import { showToast } from '../lib/toast.js';
 import { calculateFinancials } from '../core/financials.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { cloud } from '../data/cloud.js';
 
 /** Open one subscription in the Tax Centre, in its editor. */
 function openSubscriptionFromElsewhere(id) {
@@ -46,7 +47,7 @@ let _tcMonitorBusy = false;
 let _tcLogHistoryExpanded = false;
 
 function _tcOnBankDataWritten(uid, next) {
-  const cur = window._fbAuth?.currentUser?.uid || '';
+  const cur = cloud.auth?.currentUser?.uid || '';
   if (uid && uid === cur) {
     _tcBankCheckCache = cleanBankData(next);
     _tcBankCheckUid = uid;
@@ -63,10 +64,10 @@ function _tcEnsureBankSyncSubscribed() {
 function _tcGetBankCheckData() {
   _tcEnsureBankSyncSubscribed();
   const local = bankSnapshot();
-  const uid = window._fbAuth?.currentUser?.uid || '';
-  if (uid && _tcBankCheckUid !== uid && !_tcBankCheckFetching && typeof window._fbLoadSettings === 'function') {
+  const uid = cloud.auth?.currentUser?.uid || '';
+  if (uid && _tcBankCheckUid !== uid && !_tcBankCheckFetching && typeof cloud.loadSettings === 'function') {
     _tcBankCheckFetching = true;
-    loadBankCloud(key => window._fbLoadSettings(key))
+    loadBankCloud(key => cloud.loadSettings(key))
       .then(saved => {
         if (saved && typeof saved === 'object') {
           _tcBankCheckCache = cleanBankData(mergeBankData(cleanBankData(saved), cleanBankData(bankSnapshot() || {})));
@@ -87,7 +88,7 @@ function _tcGetBankCheckData() {
 
 async function _tcPersistBankUpdates({ updates = null, releaseIds = [], freshBankData = null } = {}) {
   _tcEnsureBankSyncSubscribed();
-  const uid = window._fbAuth?.currentUser?.uid || '';
+  const uid = cloud.auth?.currentUser?.uid || '';
   const hasRelease = Array.isArray(releaseIds) && releaseIds.length > 0;
   const hasUpdates = !!(updates && (Object.keys(updates.links || {}).length || Object.keys(updates.answers || {}).length));
 
@@ -126,8 +127,8 @@ async function _tcPersistBankUpdates({ updates = null, releaseIds = [], freshBan
         }
       }
     },
-    loadSetting: typeof window._fbLoadSettings === 'function' ? key => window._fbLoadSettings(key) : null,
-    saveSetting: typeof window._fbSaveSettings === 'function' ? (k, v) => window._fbSaveSettings(k, v) : null,
+    loadSetting: typeof cloud.loadSettings === 'function' ? key => cloud.loadSettings(key) : null,
+    saveSetting: typeof cloud.saveSettings === 'function' ? (k, v) => cloud.saveSettings(k, v) : null,
   });
 
   if (uid) {
@@ -152,7 +153,7 @@ async function reconcileSubscriptionsLive({ force = false, now = Date.now(), fre
   if (!Array.isArray(TAX_CENTER.subscriptionLog)) TAX_CENTER.subscriptionLog = [];
   _tcEnsureRecurringIds();
 
-  const uid = window._fbAuth?.currentUser?.uid || '';
+  const uid = cloud.auth?.currentUser?.uid || '';
   const localBank = bankSnapshot();
   let bankData = (_tcBankCheckCache && _tcBankCheckUid === uid)
     ? (localBank ? cleanBankData(mergeBankData(cleanBankData(_tcBankCheckCache), cleanBankData(localBank))) : cleanBankData(_tcBankCheckCache))
@@ -161,8 +162,8 @@ async function reconcileSubscriptionsLive({ force = false, now = Date.now(), fre
     bankData = cleanBankData(mergeBankData(cleanBankData(bankData || {}), cleanBankData(freshBankData)));
     _tcBankCheckCache = bankData;
     _tcBankCheckUid = uid;
-  } else if ((force || !_tcBankCheckCache || _tcBankCheckUid !== uid) && uid && typeof window._fbLoadSettings === 'function') {
-    const cloudBank = await loadBankCloud(key => window._fbLoadSettings(key)).catch(() => null);
+  } else if ((force || !_tcBankCheckCache || _tcBankCheckUid !== uid) && uid && typeof cloud.loadSettings === 'function') {
+    const cloudBank = await loadBankCloud(key => cloud.loadSettings(key)).catch(() => null);
     if (cloudBank && typeof cloudBank === 'object') {
       bankData = cleanBankData(mergeBankData(cleanBankData(cloudBank), cleanBankData(localBank || {})));
       _tcBankCheckCache = bankData;

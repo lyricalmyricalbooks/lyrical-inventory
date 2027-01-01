@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,13 +6,19 @@ import { describe, expect, test } from 'vitest';
 import { extractFirebaseCdnUrls, firebaseCdnPrecacheEntries } from '../scripts/firebase-cdn-precache.mjs';
 
 // The app can only start with no signal if the service worker has precached
-// every Firebase SDK module src/firebase.js imports from www.gstatic.com.
+// every Firebase SDK module src/data/firebase/sdk.js imports from www.gstatic.com.
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const firebaseJsPath = path.join(root, 'src/firebase.js');
+const firebaseJsPath = path.join(root, 'src/data/firebase/sdk.js');
 const firebaseSource = readFileSync(firebaseJsPath, 'utf8');
 
 describe('Firebase SDK precache list', () => {
-  test('covers every www.gstatic.com URL that src/firebase.js mentions', () => {
+  test('is the only file that loads the SDK', () => {
+    const others = readdirSync(path.join(root, 'src'), { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.endsWith('sdk.js'))
+      .filter((f) => extractFirebaseCdnUrls(readFileSync(path.join(root, 'src', f), 'utf8')).length);
+    expect(others).toEqual([]);
+  });
+
+  test('covers every www.gstatic.com URL the app mentions', () => {
     // Deliberately broader than the helper's import-specifier pattern: any
     // gstatic Firebase URL in the file, however it is imported, must be
     // precached, or the app will fail to start offline.
@@ -25,7 +31,7 @@ describe('Firebase SDK precache list', () => {
     for (const url of mentioned) expect(precached).toContain(url);
   });
 
-  test('includes the core app module and the lazily imported storage module', () => {
+  test('includes the core app module and the storage module', () => {
     const urls = extractFirebaseCdnUrls(firebaseSource);
     expect(urls.some((u) => u.endsWith('/firebase-app.js'))).toBe(true);
     expect(urls.some((u) => u.endsWith('/firebase-storage.js'))).toBe(true);

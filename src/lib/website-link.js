@@ -18,7 +18,7 @@
 // After walk, the merge) treats it exactly like a sale typed in by hand.
 //
 // planWebsitePublish is the decision half of the one transaction that marks
-// orders done and publishes the stock feed: src/firebase.js reads the server's
+// orders done and publishes the stock feed: src/data/firebase/website.js reads the server's
 // copy of the books and the orders, hands them to it, and writes what it
 // returns. Keeping that here is what makes the transaction testable.
 

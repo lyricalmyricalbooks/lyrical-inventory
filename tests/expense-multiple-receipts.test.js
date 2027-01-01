@@ -72,7 +72,7 @@ describe('Test Profile receipts', () => {
   it('keeps a picked receipt in the tab instead of refusing or reaching the cloud', async () => {
     const store = new Map();
     const backend = createSandboxBackend({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) });
-    const url = await backend._fbUploadReceipt(new Blob(['x'], { type: 'image/jpeg' }));
+    const url = await backend.uploadReceipt(new Blob(['x'], { type: 'image/jpeg' }));
     expect(url).toMatch(/^blob:/);
   });
 });
@@ -91,7 +91,7 @@ describe('Several receipts on one expense (publisher)', () => {
     app = await loadApp({
       books: [makeBook({ id: BOOK }), makeBook({ id: 'second' })],
       overrides: {
-        _fbUploadReceipt: async (file, path) => {
+        uploadReceipt: async (file, path) => {
           uploads.push(path);
           duringUpload?.();
           return `https://firebasestorage.googleapis.com/v0/b/x/o/${encodeURIComponent(file.name)}`;

@@ -11,7 +11,7 @@
 // way Firestore hands a new listener the documents already there.
 import { planWebsitePublish } from '../../src/lib/website-link.js';
 
-export function installFakeWebsite(win, cloud) {
+export function installFakeWebsite(win, door, cloud) {
   const web = {
     docs: {},          // the server's websiteOrders, by id
     publishes: [],     // every publish the app sent, oldest first
@@ -54,11 +54,11 @@ export function installFakeWebsite(win, cloud) {
     return { ok: true, at: now, feeds: plan.feeds.length, accepted: plan.accepted, refused: plan.refused, sent: plan.sent, current: plan.current, blocked: [], unavailable: [] };
   }
 
-  Object.assign(win, {
-    _fbWatchWebsiteOrders: (cb) => { web.ordersCb = cb; if (Object.keys(web.docs).length) web.deliver(); return () => {}; },
-    _fbWatchWebsiteLinkStatus: (cb) => { web.statusCb = cb; if (web.status) cb(web.status); return () => {}; },
-    _fbMarkLinkSwitchedOn: async (at) => at,
-    _fbPublishWebsiteLink: publish,
+  Object.assign(door, {
+    watchWebsiteOrders: (cb) => { web.ordersCb = cb; if (Object.keys(web.docs).length) web.deliver(); return () => {}; },
+    watchWebsiteLinkStatus: (cb) => { web.statusCb = cb; if (web.status) cb(web.status); return () => {}; },
+    markLinkSwitchedOn: async (at) => at,
+    publishWebsiteLink: publish,
   });
   win.__shotsWeb = web;
   return web;

@@ -22,8 +22,10 @@ export const OLD_COPY_STORE = 'books';
  *   readFull () => Promise<{ json, ts }|null>  the whole record
  *   cache    { get(id) => Promise<{ ts, json }|null>, put(id, value) => Promise }
  * Read failures propagate, as the uncached read's did; cache failures never do.
+ * @param {string} bookId
+ * @param {{ readTs: () => Promise<number | null>, readFull: () => Promise<{ json: string, ts: number } | null>, cache?: any }} sources
  */
-export async function readOldCopyCached(bookId, { readTs, readFull, cache = null } = {}) {
+export async function readOldCopyCached(bookId, { readTs, readFull, cache = null }) {
   const ts = await readTs();
   if (typeof ts === 'number' && cache) {
     let kept = null;

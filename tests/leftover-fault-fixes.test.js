@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mainJs } from './helpers/extract-decl.js';
+import { cloudSource } from './helpers/cloud-source.js';
 
-// Wiring checks for small fixes in main.js / firebase.js, whose functions are
+// Wiring checks for small fixes in main.js / data/firebase/, whose functions are
 // too entangled with the page to run in isolation.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const firebaseJs = readFileSync(path.resolve(__dirname, '../src/firebase.js'), 'utf8');
 
 describe('Open Call outbox', () => {
   it('"Send all" holds back unsubscribed addresses', () => {
@@ -54,8 +54,8 @@ describe('leftover fault fixes', () => {
   });
 
   it('deleting a Firestore book lists its submissions from Firestore, not the Realtime Database', () => {
-    const start = firebaseJs.indexOf('if (window._useFirestoreForBook(bookId)) {\n      // Atomic');
-    const block = firebaseJs.slice(start, firebaseJs.indexOf('// Always wipe RTDB copies'));
+    const start = cloudSource.indexOf('if (bookIsMoved(bookId)) {\n      // Atomic');
+    const block = cloudSource.slice(start, cloudSource.indexOf('// Always wipe RTDB copies'));
     expect(block).toMatch(/getDocs\(collection\(fs, 'submissions', bookId, type\)\)/);
     expect(block).not.toMatch(/get\(ref\(db/);
   });

@@ -9,6 +9,7 @@ import { PICKER_CURRENCIES, roundCents, setSelectCurrency } from '../src/lib/mon
 import { scannedGst, typedGst } from '../src/lib/receipt-gst.js';
 import * as scanChecks from '../src/lib/receipt-scan-checks.js';
 import { anyAiReady } from '../src/lib/claude-chat.js';
+import { cloud } from '../src/data/cloud.js';
 
 const INDEX_HTML = fs.readFileSync(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../index.html'), 'utf8'
@@ -67,6 +68,7 @@ function harness({
       '_runExtractionPool', 'applyBatchScanFix', '_batchErrorWithout', 'gstOf'
     ],
     deps: {
+      cloud,
       PICKER_CURRENCIES, scannedGst, typedGst,
       // ── rendering: stubbed, since none of it is what's under test here
       $: (id) => (id === 'bx-trip' ? { value: trip } : null),
@@ -598,7 +600,7 @@ describe('batch expense — posting to a book ledger', () => {
     // One email per receipt is how a batch of fourteen becomes fourteen
     // ignored notifications.
     const sent = [];
-    window._fbSubmitActivity = async (_book, _kind, entry) => { sent.push(entry); };
+    cloud.submitActivity = async (_book, _kind, entry) => { sent.push(entry); };
     const h = harness({ taxCenter: emptyTaxCenter(), bookState: { expenses: [] }, author: true });
 
     const out = await h.postProject([row(), row(), row()]);
@@ -612,7 +614,7 @@ describe('batch expense — posting to a book ledger', () => {
 
   it('reports the rows an author submission dropped without losing the rest', async () => {
     let n = 0;
-    window._fbSubmitActivity = async () => { if (++n === 2) throw new Error('permission denied'); };
+    cloud.submitActivity = async () => { if (++n === 2) throw new Error('permission denied'); };
     const h = harness({ taxCenter: emptyTaxCenter(), bookState: { expenses: [] }, author: true });
 
     const out = await h.postProject([row({ uid: 'a' }), row({ uid: 'b' }), row({ uid: 'c' })]);
@@ -669,7 +671,7 @@ describe('batch expense — submit guards', () => {
 
   it('keeps only the failed rows staged so a retry cannot double-post the rest', async () => {
     let n = 0;
-    window._fbSubmitActivity = async () => { if (++n === 2) throw new Error('offline'); };
+    cloud.submitActivity = async () => { if (++n === 2) throw new Error('offline'); };
     const h = harness({ taxCenter: emptyTaxCenter(), bookState: { expenses: [] }, author: true });
     h.setDest('project');
     h.setRows([row({ uid: 'a' }), row({ uid: 'b' }), row({ uid: 'c' })]);

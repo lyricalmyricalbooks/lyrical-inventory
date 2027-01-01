@@ -11,6 +11,7 @@ import { cleanEnterpriseRules } from '../lib/bank-rules.js';
 import { dismissalKey } from '../lib/receipt-dismissals.js';
 import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { changeBook } from '../actions/change-book.js';
+import { cloud } from '../data/cloud.js';
 
 const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 const LATER = 'Your bank lines are still opening, so nothing was undone. Try again in a moment.';
@@ -21,7 +22,7 @@ let desk = null;
 let openFor = '';
 /** @type {Promise<any> | null} */
 let opening = null;
-const who = () => window._fbAuth?.currentUser?.uid || '';
+const who = () => cloud.auth?.currentUser?.uid || '';
 /** Open the bank lines of whoever is signed in. Safe to call any number of times. */
 export function readyBank() {
   if (desk && openFor === who()) return Promise.resolve(desk);

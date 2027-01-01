@@ -37,7 +37,7 @@ export function firebaseFinding(pinned, latest) {
   if (!pinned || !latest) return '';
   const latestMajor = Number(String(latest).split('.')[0]);
   if (!(latestMajor > pinned.major)) return '';
-  return `The app loads Firebase ${pinned.version}, and ${latest} is out (a new major version). Read the release notes and move src/firebase.js and the service worker's cached copy together.`;
+  return `The app loads Firebase ${pinned.version}, and ${latest} is out (a new major version). Read the release notes and move src/data/firebase/sdk.js and the service worker's cached copy together.`;
 }
 
 async function main() {
@@ -45,7 +45,7 @@ async function main() {
   const nvmrc = fs.readFileSync(path.join(root, '.nvmrc'), 'utf8').trim();
   findings.push(nodeFinding(nvmrc.replace(/^v/, '').split('.')[0]));
   if (!process.argv.includes('--offline')) {
-    const pinned = pinnedFirebase(fs.readFileSync(path.join(root, 'src/firebase.js'), 'utf8'));
+    const pinned = pinnedFirebase(fs.readFileSync(path.join(root, 'src/data/firebase/sdk.js'), 'utf8'));
     try {
       const res = await fetch('https://registry.npmjs.org/firebase/latest');
       findings.push(firebaseFinding(pinned, (await res.json()).version));

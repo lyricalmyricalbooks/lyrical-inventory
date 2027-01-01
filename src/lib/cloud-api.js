@@ -2,6 +2,7 @@
 // per-feature rollback routing (`settings/backendRoutes`), idempotency keys,
 // and the offline-safe Firestore `sheetsOutbox` helper.
 import { isTestProfileActive } from './test-profile.js';
+import { cloud } from '../data/cloud.js';
 
 export const CLOUD_REGION = 'us-central1';
 export const CLOUD_PROJECT_ID = 'lyricalmyrical-37c46';
@@ -40,11 +41,11 @@ export function getCachedBackendRoutes() {
 }
 
 export async function loadBackendRoutes() {
-  if (typeof window === 'undefined' || typeof window._fbReadBackendRoutes !== 'function') {
+  if (typeof window === 'undefined' || typeof cloud.readBackendRoutes !== 'function') {
     return _routesCache;
   }
   try {
-    const raw = await window._fbReadBackendRoutes();
+    const raw = await cloud.readBackendRoutes();
     _routesCache = raw && typeof raw === 'object' ? { ...raw } : {};
     _routesLoaded = true;
   } catch (_) { /* keep cached routes */ }
@@ -100,12 +101,12 @@ export async function callCloud(fnName, op, payload = {}, opts = {}) {
   if (isTestProfileActive()) {
     throw new Error('Cloud Functions are not called in the Test Profile');
   }
-  if (typeof window === 'undefined' || typeof window._fbCallCloud !== 'function') {
+  if (typeof window === 'undefined' || typeof cloud.callServer !== 'function') {
     throw new Error('Firebase Cloud Functions client is not ready yet');
   }
   const req = { op, payload };
   if (opts.idempotencyKey) req.idempotencyKey = String(opts.idempotencyKey);
-  return window._fbCallCloud(fnName, req);
+  return cloud.callServer(fnName, req);
 }
 
 let _drainTimer = null;
@@ -115,10 +116,10 @@ let _drainTimer = null;
  * collection and schedules a debounced server drain (`sheets` callable).
  */
 export async function queueSheetsOutbox(sheetsId, payload) {
-  if (isTestProfileActive() || typeof window === 'undefined' || typeof window._fbWriteSheetsOutbox !== 'function') {
+  if (isTestProfileActive() || typeof window === 'undefined' || typeof cloud.writeSheetsOutbox !== 'function') {
     return { skipped: true };
   }
-  const out = await window._fbWriteSheetsOutbox(sheetsId, payload);
+  const out = await cloud.writeSheetsOutbox(sheetsId, payload);
   if (_drainTimer) clearTimeout(_drainTimer);
   _drainTimer = setTimeout(() => {
     _drainTimer = null;

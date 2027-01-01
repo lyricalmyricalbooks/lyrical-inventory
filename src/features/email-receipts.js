@@ -41,6 +41,7 @@ import {
   _buildDuplicateExpenseIndex, _duplicateExpenseKey, _findDuplicateExpense, _isLikelyDuplicateExpense,
 } from './receipt-duplicates.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 export async function _attachShippoEmailToMatchedExpenses(matchedExpenses, receiptFiles, { invoiceId = '', msgId = '' } = {}) {
   const cleanFiles = (Array.isArray(receiptFiles) ? receiptFiles : []).filter(Boolean);
@@ -267,8 +268,8 @@ export function startEmailInboxWatcher() {
   if (window.IS_PUBLISHER && !isAuthor()) {
     startReceiptFinder(screens.receiptFinderDependencies()).catch(error => console.error('[receipt-finder] Could not restore outbox', error));
   }
-  if (isAuthor() || typeof window._fbWatchEmailInbox !== 'function') return;
-  window._fbWatchEmailInbox(items => {
+  if (isAuthor() || typeof cloud.watchEmailInbox !== 'function') return;
+  cloud.watchEmailInbox(items => {
     mail.inboxItems = filterDismissedReceipts(Array.isArray(items) ? items : []);
     const ids = new Set(mail.inboxItems.map(i => i._inboxId));
     // Only toast for items that landed after the first snapshot, so we don't
@@ -722,7 +723,7 @@ export async function _saveDraftReceiptFiles(item, ctx) {
   if (item.savedFiles?.length) return item.savedFiles.slice();
   const { gmailSavedByMsg, savedReceiptPaths, draftIdx, meta = null, pastedText = '' } = ctx;
   const canSaveLocal = typeof saveReceiptToLocalFile === 'function';
-  const canSaveCloud = typeof window !== 'undefined' && typeof window._fbUploadReceipt === 'function' && typeof uploadReceiptToCloud === 'function';
+  const canSaveCloud = typeof window !== 'undefined' && typeof cloud.uploadReceipt === 'function' && typeof uploadReceiptToCloud === 'function';
   const metaFor = idx => (meta ? { ...meta, index: idx } : null);
 
   const saveFileWithFallback = async (localFile, cloudFile, idx) => {
@@ -1206,14 +1207,14 @@ export async function _fileReceiptDrafts(drafts, { fallbackCat = 'Other', attach
   if (saved) {
     for (const d of done) {
       for (const url of (d._cloudToDelete || [])) {
-        try { await window._fbDeleteReceipt(url); } catch (_) { /* a stray staging file is harmless */ }
+        try { await cloud.deleteReceipt(url); } catch (_) { /* a stray staging file is harmless */ }
       }
       delete d._cloudToDelete;
     }
   }
   const inboxIds = saved ? done.map(d => d._inboxId).filter(Boolean) : [];
-  if (inboxIds.length && typeof window._fbDeleteInboxItem === 'function') {
-    await Promise.all(inboxIds.map(id => window._fbDeleteInboxItem(id)));
+  if (inboxIds.length && typeof cloud.deleteInboxItem === 'function') {
+    await Promise.all(inboxIds.map(id => cloud.deleteInboxItem(id)));
     // ⚡ Bolt Optimization: Replace O(N) Array.includes with O(1) Set.has inside filter loop
     const inboxIdsSet = new Set(inboxIds);
     mail.inboxItems = mail.inboxItems.filter(i => !inboxIdsSet.has(i._inboxId));

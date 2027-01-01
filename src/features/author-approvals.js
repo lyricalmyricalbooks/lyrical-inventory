@@ -11,6 +11,7 @@ import { confirmDialog } from '../lib/modal.js';
 import { isDirectToArtistSale } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { cloud } from '../data/cloud.js';
 
 // Guard against double-taps: a second click on Approve/Reject while the first
 // is still awaiting the Firestore delete would record the same sale/expense
@@ -51,7 +52,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
       // Recorded on an earlier approval whose queue entry could not be removed.
       // Never record it again; just try to clear the leftover entry.
       _approvedSubmissionKeys.add(flightKey);
-      const cleared = await window._fbDeleteSubmission(bookId, type, subKey) !== false;
+      const cleared = await cloud.deleteSubmission(bookId, type, subKey) !== false;
       showToast(cleared
         ? '\u2713 Already in the ledger - removed the leftover from the pending list'
         : '\u26a0 Already in the ledger, but it could not be cleared from the pending list. Do not approve it again.', cleared ? 'ok' : 'warn');
@@ -69,7 +70,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
           : '⚠ This request has no receipts in it. Reject it instead.', 'warn', 6000);
         return;
       }
-      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+      if (await cloud.deleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Receipts added, but the request could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast(`✓ ${done.added} receipt${done.added === 1 ? '' : 's'} added to "${done.expense.desc}"`);
@@ -78,7 +79,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
     } else if (type === 'expenses') {
       raw.fromSubmission = submissionRef(type, subKey);
       changeBook(bookId, 'Author expense approved', (now) => { (now.expenses ||= []).unshift(raw); });
-      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+      if (await cloud.deleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Expense added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Expense approved and added to ledger');
@@ -99,7 +100,7 @@ async function approveSubmission(type, subKey, { bookId = activeBook, asked = fa
       } else {
         withActiveBook(bookId, () => recordOrder(raw.num, raw.chan, raw.qty, raw.price, raw.notes, raw.payment, { date: raw.date, enteredBy: 'Artist', extra: { fromSubmission: submissionRef(type, subKey) } }));
       }
-      if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+      if (await cloud.deleteSubmission(bookId, type, subKey) === false) {
         _approvedSubmissionKeys.add(flightKey);
         showToast('⚠ Sale added, but it could not be cleared from the pending list. Do not approve it again.', 'warn');
       } else showToast('✓ Sale approved and added to ledger');
@@ -127,7 +128,7 @@ async function rejectSubmission(type, subKey, { bookId = activeBook, asked = fal
   if (!asked && !(await confirmDialog('Reject this submission from the author?', { okLabel: 'Reject', danger: true }))) return false;
   _submissionsInFlight.add(flightKey);
   try {
-    if (await window._fbDeleteSubmission(bookId, type, subKey) === false) {
+    if (await cloud.deleteSubmission(bookId, type, subKey) === false) {
       showToast('⚠ Could not remove it. Check your connection and try again.', 'warn');
       return false;
     }

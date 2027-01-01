@@ -62,12 +62,12 @@ describe('an expense logged while the Tax Centre is still loading', () => {
       books: [book],
       storage: { fs_mode_global: 'true', fs_mode_harbour: 'true' },
       overrides: {
-        _fbLoadModeFlags: () => server,
-        _fbLoadCatalog: async () => { await server; return JSON.parse(JSON.stringify(catalog)); },
-        _fbLoadSettings: async (key) => (key === 'taxCenter' ? { businessExpenses: [stamps, paper] } : null),
-        _fbPeekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
-        _fbPeekCachedBook: async (id) => (id === 'harbour' ? { hist: [] } : null),
-        _fbPeekCachedSetting: async (key) => (key === 'taxCenter' ? { businessExpenses: [paper] } : null),
+        loadStorageFlags: () => server,
+        loadCatalog: async () => { await server; return JSON.parse(JSON.stringify(catalog)); },
+        loadSettings: async (key) => (key === 'taxCenter' ? { businessExpenses: [stamps, paper] } : null),
+        peekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
+        peekCachedBook: async (id) => (id === 'harbour' ? { hist: [] } : null),
+        peekCachedSetting: async (key) => (key === 'taxCenter' ? { businessExpenses: [paper] } : null),
       },
     });
     main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));

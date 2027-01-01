@@ -7,6 +7,7 @@
 // merged ledger rather than this device's pre-merge copy.
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 const SALE = { num: 'S-1', chan: 'Website', qty: 2, price: 40, date: '2026-03-01', cur: 'CAD' };
@@ -208,7 +209,7 @@ describe('when another device wrote in the meantime (merged result)', () => {
   function mergeWithOtherDevice({ conflicts = [] } = {}) {
     app.cloud.saveImpl = (bookId, json) => {
       const mine = JSON.parse(json);
-      // As the real merge does (_normalizeMergedState), the other device's
+      // As the real merge does (finishMerge), the other device's
       // copy also comes off the count on hand.
       const merged = { ...mine, hist: [OTHER, ...mine.hist], revenue: mine.revenue + 40, stock: mine.stock - OTHER.qty };
       app.cloud.books[bookId] = JSON.stringify(merged);
@@ -261,13 +262,13 @@ describe('when another device wrote in the meantime (merged result)', () => {
 
 describe('a book that never loaded', () => {
   it('is marked as not-real-data when its load fails, and then refuses to save', async () => {
-    const realLoad = app.window._fbLoad;
-    app.window._fbLoad = async () => { throw new Error('unavailable'); };
+    const realLoad = door.loadBook;
+    door.loadBook = async () => { throw new Error('unavailable'); };
     delete app.main.states[BOOK]; // never loaded on this device
     try {
       await app.window.forceSync();
     } finally {
-      app.window._fbLoad = realLoad;
+      door.loadBook = realLoad;
     }
     expect(app.toast()).toMatch(/not real data/);
     expect(app.cloud.errorReports.map(e => e.kind)).toContain('load-book-failed');
@@ -283,12 +284,12 @@ describe('a book that never loaded', () => {
   it('keeps the book already on screen when a later reload fails', async () => {
     recordSale();
     const kept = state();
-    const realLoad = app.window._fbLoad;
-    app.window._fbLoad = async () => { throw new Error('unavailable'); };
+    const realLoad = door.loadBook;
+    door.loadBook = async () => { throw new Error('unavailable'); };
     try {
       await app.main.loadBook(BOOK);
     } finally {
-      app.window._fbLoad = realLoad;
+      door.loadBook = realLoad;
     }
     expect(state()).toBe(kept);
     expect(state()._loadFailed).toBeUndefined();

@@ -87,7 +87,7 @@ describe('the app with a broken submission or screen', () => {
   beforeAll(async () => {
     app = await loadApp({
       books: [makeBook({ id: 'harbour' })],
-      overrides: { _fbWatchSubmissions: (bookId, cb) => { subWatchers[bookId] = cb; return () => {}; } },
+      overrides: { watchSubmissions: (bookId, cb) => { subWatchers[bookId] = cb; return () => {}; } },
     });
   }, 30000);
   beforeEach(() => app.resetBook('harbour', { hist: [] }));

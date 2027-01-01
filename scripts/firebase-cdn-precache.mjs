@@ -1,11 +1,11 @@
 // Build-time helper: which Firebase SDK files must the service worker precache?
 //
-// src/firebase.js imports the Firebase SDK straight from www.gstatic.com, and
-// src/main.js imports src/firebase.js statically. If those gstatic modules
+// src/data/firebase/sdk.js imports the Firebase SDK straight from www.gstatic.com, and
+// src/main.js loads it at the start, through src/firebase.js. If those gstatic modules
 // can't be fetched, no app code runs at all — the app opens to a blank shell.
 // Precaching them is what lets the app start with no signal.
 //
-// The list is read from src/firebase.js itself rather than written out by
+// The list is read from that file itself rather than written out by
 // hand, so bumping the SDK version there can't leave the precache pointing at
 // the old files (the app would then boot online but not offline, and nothing
 // would say so).

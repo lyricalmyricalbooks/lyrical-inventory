@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+let cloud;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
@@ -17,7 +18,8 @@ async function loadReporter({ logImpl, describe } = {}) {
   vi.resetModules();
   const calls = [];
   window.IS_PUBLISHER = true;
-  window._fbLogClientError = logImpl || (async (e) => { calls.push(e); });
+  ({ cloud } = await import('../src/data/cloud.js'));
+  cloud.logClientError = logImpl || (async (e) => { calls.push(e); });
   const { reportClientError, sendClientErrors, describeAppInErrors } = await import('../src/lib/client-errors.js');
   describeAppInErrors(describe || { role: () => 'anon', book: () => 'book-1' });
   return { reportClientError, flush: sendClientErrors, calls, win: window };
@@ -80,13 +82,13 @@ describe('client error reporting', () => {
 
   it('does not throw when no Firestore sink is installed yet', async () => {
     const early = await loadReporter();
-    delete early.win._fbLogClientError;
+    delete cloud.logClientError;
     expect(() => early.reportClientError('error', 'during startup')).not.toThrow();
     await flushAsync();
 
     // Buffered, not dropped: once the sink appears the report goes out.
     const sent = [];
-    early.win._fbLogClientError = async (e) => { sent.push(e); };
+    cloud.logClientError = async (e) => { sent.push(e); };
     early.flush();
     await flushAsync();
     expect(sent).toHaveLength(1);

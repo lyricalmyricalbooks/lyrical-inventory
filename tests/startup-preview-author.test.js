@@ -21,10 +21,10 @@ describe('startup preview for an artist', () => {
       user: { email: 'Ada@Example.com', uid: 'ada', emailVerified: true },
       storage: { fs_mode_global: 'true', fs_mode_harbour: 'true' },
       overrides: {
-        _fbLoadModeFlags: () => server,
-        _fbLoadCatalog: async () => { await server; return JSON.parse(JSON.stringify(catalog)); },
-        _fbPeekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
-        _fbPeekCachedBook: async (id) => { peeked.push(id); return { invoiceSeq: 7 }; },
+        loadStorageFlags: () => server,
+        loadCatalog: async () => { await server; return JSON.parse(JSON.stringify(catalog)); },
+        peekCachedCatalog: async () => JSON.parse(JSON.stringify(catalog)),
+        peekCachedBook: async (id) => { peeked.push(id); return { invoiceSeq: 7 }; },
       },
     });
     main = (await import('./helpers/app-names.js')).appNames(await import('../src/main.js'));

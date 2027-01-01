@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAttentionSignals } from '../src/lib/attention-signals.js';
 import { dueText, taxDates, taxReminders, taxYear } from '../src/lib/tax-dates.js';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 const run = (more) => taxDates({ year: 2026, today: '2027-01-10', stockSaved: true, gst: { registered: 'yes', often: 'year' }, type: 'sole', ...more });
 const list = (more) => run(more).filter((d) => !d.own).map((d) => [d.id, d.date]);
@@ -72,7 +73,7 @@ describe('ticking a date off', () => {
   beforeEach(() => { delete app.main.TAX_CENTER.taxDone; app.main.TAX_CENTER.gst = { registered: 'no' }; app.main.TAX_CENTER.incomeTax = { type: 'sole' }; });
 
   it('puts the date back when the save fails, and never says it is done', async () => {
-    const save = vi.spyOn(window, '_fbSaveSettings').mockResolvedValue(false);
+    const save = vi.spyOn(cloud, 'saveSettings').mockResolvedValue(false);
     const said = [];
     const watch = new MutationObserver(() => said.push(document.body.textContent));
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -88,7 +89,7 @@ describe('ticking a date off', () => {
   });
 
   it('pressed Done then Undo with neither saved, goes back to not done', async () => {
-    const save = vi.spyOn(window, '_fbSaveSettings').mockResolvedValue(false);
+    const save = vi.spyOn(cloud, 'saveSettings').mockResolvedValue(false);
     await Promise.all([dates.markTaxDone('pay:2026'), dates.markTaxDone('pay:2026', false)]);
     save.mockRestore();
     expect(app.main.TAX_CENTER.taxDone).toEqual({});

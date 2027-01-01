@@ -26,6 +26,7 @@ import { postToSheets } from '../core/sheet-queue.js';
 import { openSyncClashes } from '../features/sync-review.js';
 import { openEditBookField, openTodoItem } from '../features/todo-actions.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
+import { cloud } from '../data/cloud.js';
 
 export function showHelperDesk(name) {
   if (TEST_PROFILE_ACTIVE || !(name === 'intel' || window.shopAgent || storageGet('lm-agent-enabled') === '1')) return;
@@ -50,10 +51,10 @@ export function showHelperDesk(name) {
     fixControl: (fix, cls) => fixControlHtml(fix, cls),
     sheets: () => sheetsUrl,
     hasSheets: () => hasBackend('sheets', sheetsUrl),
-    isFirestoreBook: (bookId) => !!window._useFirestoreForBook?.(bookId),
+    isFirestoreBook: (bookId) => !!cloud.bookIsMoved?.(bookId),
     bankData: () => {
       try {
-        const uid = window._fbAuth?.currentUser?.uid || '';
+        const uid = cloud.auth?.currentUser?.uid || '';
         return JSON.parse(localStorage.getItem(`lyrical-bank-check-v1:${uid}`) || 'null');
       } catch { return null; }
     },
@@ -79,7 +80,7 @@ export function showHelperDesk(name) {
         throw err;
       }
     },
-    sheetRowState: (id) => window._fbSheetsOutboxState?.(id),
+    sheetRowState: (id) => cloud.sheetsOutboxState?.(id),
     removeExpense: removeBookExpense,
     onExpenseSaved: (bookId, expense) => {
       const st = states[bookId];

@@ -1,6 +1,6 @@
 /**
  * An in-memory Firestore behind the SDK stubs (tests/helpers/stubs/firebase-sdk.js),
- * for suites that need src/firebase.js's REAL read/merge/write code rather
+ * for suites that need src/data/firebase/'s REAL read/merge/write code rather
  * than the whole-function fakes in fake-cloud.js.
  *
  *   const store = createFakeFirestore();

@@ -41,7 +41,7 @@ describe('in the running app', () => {
   beforeAll(async () => {
     app = await loadApp({
       books: [makeBook({ id: 'bk', listPrice: 40, maxPrint: 100 })],
-      overrides: { _fbWatch: (bookId, cb) => { watchers[bookId] = cb; return () => {}; } },
+      overrides: { watchBook: (bookId, cb) => { watchers[bookId] = cb; return () => {}; } },
     });
   }, 30000);
 

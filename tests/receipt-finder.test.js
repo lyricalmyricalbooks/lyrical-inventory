@@ -3,6 +3,7 @@ import { setRoutesCacheForTest } from '../src/lib/cloud-api.js';
 import { receiptQuery, receiptMoney, receiptDate, normalizeFoundReceipt, receiptProblems, receiptDuplicate, receiptReviewStatus, receiptExpense, mergeFinderSnapshot, receiptSkipReason, emailSenderName, emailDay, receiptWaitReason } from '../src/lib/receipt-finder.js';
 import { createReceiptFinderClient, extractFoundReceipts, decodeGmailBase64, gmailMessage, checkReceiptFinderService, testReceiptAiService, describeAiTest } from '../src/lib/receipt-finder-client.js';
 import { flushReceiptOutbox } from '../src/lib/receipt-finder-outbox.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const email = { id: 'mail1', account: 'publisher@example.com', fileParts: [{ attachmentId: 'pdf1' }] };
 const raw = { vendor: 'Printer', reference: 'INV-1', date: '2026-09-01', currency: 'CAD', amount: 113, subtotal: 100, tax: 13, shipping: 0, confidence: 0.95, paymentStatus: 'paid' };
@@ -170,7 +171,7 @@ describe('read-only Gmail and protected extraction', () => {
       return {};
     });
     const fetchImpl = vi.fn();
-    window._fbCallCloud = callSpy;
+    door.callServer = callSpy;
     try {
       const client = createReceiptFinderClient({ token: () => '', fetchImpl, useCloud: () => true });
       await expect(client.profile()).resolves.toEqual({ emailAddress: 'shop@example.com' });
@@ -181,7 +182,7 @@ describe('read-only Gmail and protected extraction', () => {
       expect(att.base64).toBe('YWJj');
       expect(fetchImpl).not.toHaveBeenCalled();
     } finally {
-      delete window._fbCallCloud;
+      delete door.callServer;
     }
   });
   it('checks Cloud AI status and guards Legacy Script testReceiptAiService against empty or HTML replies', async () => {
@@ -191,7 +192,7 @@ describe('read-only Gmail and protected extraction', () => {
       if (req.op === 'testreceiptai') return { ok: true, aiOk: true, model: 'gemini-3.8-flash' };
       return {};
     });
-    window._fbCallCloud = callSpy;
+    door.callServer = callSpy;
     try {
       const check = await checkReceiptFinderService({ endpoint: '' });
       expect(check.level).toBe('ready');
@@ -205,7 +206,7 @@ describe('read-only Gmail and protected extraction', () => {
       })).rejects.toThrow(/web page instead of an answer/);
     } finally {
       setRoutesCacheForTest({});
-      delete window._fbCallCloud;
+      delete door.callServer;
     }
   });
   it('allows scans to continue on OpenRouter fallback and names Secret Manager on Cloud AI errors', () => {

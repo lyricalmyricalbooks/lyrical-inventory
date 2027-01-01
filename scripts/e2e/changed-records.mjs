@@ -11,14 +11,14 @@ await rig.run(async () => {
     const { PRACTICE_TOTAL, practiceKey } = await import('/src/agent/practice-result.js');
     const M = window.__shotsMain;
     const model = 'made-up/model';
-    window._fbSaveSettings = async () => true;
+    window.__shotsDoor.saveSettings = async () => true;
     Object.assign(M.TAX_CENTER.settings, { aiProvider: 'vertex', vertexModel: model, vertexLocation: 'global' });
     M.TAX_CENTER.recurring = [{ id: 'r1', desc: 'Newsletter service', cat: 'Software & Subscriptions', amount: 26, currency: 'CAD', frequency: 'monthly', startDate: '2099-01-01', endDate: '', lastInjected: '', paused: false, rateChanges: [] }];
     M.TAX_CENTER.trips = [{ id: 't1', name: 'Halifax Zine Fair', destination: 'Halifax', startDate: '2099-08-08', endDate: '2099-08-09' }];
     localStorage.setItem('lm_intel_disclosure_v1', 'yes');
     const passed = { id: 'practice', kind: 'practice', key: practiceKey(model), at: new Date().toISOString(), print: '', verdicts: Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, 'right'])) };
     const rows = new Map([['practice', { id: 'practice', revision: 1, payload: JSON.stringify(passed) }]]);
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(_uid, record) {
         const next = { id: record.id, revision: (rows.get(record.id)?.revision || 0) + 1, payload: record.payload };
@@ -43,7 +43,7 @@ await rig.run(async () => {
       { ok: true, parts: [{ functionCall: { name: 'changeRecords', args: { changes } } }] },
       { ok: true, text: 'All of it is on one card for your yes.', parts: [{ text: 'All of it is on one card for your yes.' }] },
     ];
-    window._fbCallCloud = async (_fn, { op, payload }) => ((window.__sent ||= []).push(payload), op === 'vertexchat' ? answers.shift() : { ok: false, error: 'Not here' });
+    window.__shotsDoor.callServer = async (_fn, { op, payload }) => ((window.__sent ||= []).push(payload), op === 'vertexchat' ? answers.shift() : { ok: false, error: 'Not here' });
     window.switchTab('intel');
   });
   await page.locator('[data-agent="enable"]').click();

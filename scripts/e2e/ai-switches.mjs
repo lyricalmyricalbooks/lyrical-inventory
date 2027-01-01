@@ -6,7 +6,7 @@ const { page, check } = rig;
 await rig.run(async () => {
   page.setDefaultTimeout(8000);
   await page.evaluate(() => {
-    window.agentCloud = { async pull() { return []; }, async push(_uid, record) { return { ...record, revision: record.revision + 1 }; } };
+    window.__shotsDoor.desk = { async pull() { return []; }, async push(_uid, record) { return { ...record, revision: record.revision + 1 }; } };
     const site = (window.__site = { on: true, off: false, inventoryOff: false });
     const before = window.fetch;
     window.fetch = async (url, init) => {
@@ -17,9 +17,9 @@ await rig.run(async () => {
       if (note && site.off) return Response.json({ off: true, error: 'Off' }, { status: 409 });
       return Response.json(note ? { note: { at: new Date().toISOString(), items: [] }, rules: [], goals: [] } : site);
     };
-    window._fbGetIdToken = async () => 'made-up';
+    window.__shotsDoor.getIdToken = async () => 'made-up';
     window.__ai = { off: false, asked: 0 };
-    window._fbCallCloud = async (_fn, { op, payload }) => {
+    window.__shotsDoor.callServer = async (_fn, { op, payload }) => {
       if (op === 'vertexchat' || op === 'vertexread') window.__ai.asked += 1;
       if (op !== 'aimeter') return { ok: false, error: 'Not here' };
       if (payload.off !== undefined) window.__ai.off = payload.off;

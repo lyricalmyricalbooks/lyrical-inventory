@@ -2,6 +2,7 @@
 // when the first approval wrote the ledger but could not delete the queue entry.
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
+import { cloud } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 let app;
@@ -25,7 +26,7 @@ describe('approveSubmission after a failed queue delete', () => {
   it('does not record the same sale twice, even after the in-session guard is gone', async () => {
     const s = await app.resetBook(BOOK, { stock: 100 });
     queueSale('s1');
-    app.window._fbDeleteSubmission = vi.fn(async () => false);
+    cloud.deleteSubmission = vi.fn(async () => false);
     await app.window.approveSubmission('sales', 's1');
     expect(s.hist.filter(h => h.num === 'A-1')).toHaveLength(1);
     expect(s.hist[0].fromSubmission).toBe('sales:s1');
@@ -33,11 +34,11 @@ describe('approveSubmission after a failed queue delete', () => {
 
     // A reload forgets the in-memory guard but the ledger row remembers.
     app.main.states[BOOK].hist = JSON.parse(JSON.stringify(s.hist));
-    app.window._fbDeleteSubmission = vi.fn(async () => true);
+    cloud.deleteSubmission = vi.fn(async () => true);
     await app.window.approveSubmission('sales', 's1');
     expect(app.main.states[BOOK].hist.filter(h => h.num === 'A-1')).toHaveLength(1);
     expect(app.main.states[BOOK].stock).toBe(stockAfterFirst);
-    expect(app.window._fbDeleteSubmission).toHaveBeenCalledTimes(1); // leftover cleared
+    expect(cloud.deleteSubmission).toHaveBeenCalledTimes(1); // leftover cleared
   });
 
   it('does not duplicate an expense whose ledger row carries the submission key', async () => {
@@ -45,7 +46,7 @@ describe('approveSubmission after a failed queue delete', () => {
       expenses: [{ id: 'exp-1', date: '2025-03-01', cat: 'Printing', desc: 'Proofs', amount: 30, fromSubmission: 'expenses:e1' }],
     });
     queueSale('s2');
-    app.window._fbDeleteSubmission = vi.fn(async () => true);
+    cloud.deleteSubmission = vi.fn(async () => true);
     await app.window.approveSubmission('expenses', 'e1');
     expect(app.main.states[BOOK].expenses).toHaveLength(1);
     expect(s.expenses).toHaveLength(1);

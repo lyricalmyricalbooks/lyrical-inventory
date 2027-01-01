@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cloudSource } from './helpers/cloud-source.js';
 
 // The rules files can't be executed here (that needs the Firebase emulators),
 // so this pins down the decisions they encode: which settings documents a
@@ -219,8 +220,8 @@ describe('website link rules', () => {
     expect(lib).toContain('export const LINK_MAP_MAX = 300;');
   });
 
-  it('the app writes exactly those fields (src/firebase.js and the pure planner agree with the rules)', () => {
-    const fb = read('src/firebase.js');
+  it('the app writes exactly those fields (src/data/firebase/ and the pure planner agree with the rules)', () => {
+    const fb = cloudSource;
     const lib = read('src/lib/website-link.js');
     // Orders: only imported, pending and dotted app.* paths.
     expect(lib).toMatch(/imported: \{/);

@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { planWebsitePublish } from '../src/lib/website-link.js';
 import { tradeOrder } from './helpers/trade-order.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 const BOOK = 'harbour';
 const books = [makeBook({ id: BOOK, title: 'Harbour Lights', currency: 'CA$', listPrice: 40, maxPrint: 100 })];
@@ -89,16 +90,16 @@ beforeAll(async () => {
   app = await loadApp({
     books,
     overrides: {
-      _fbWatchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
-      _fbWatchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(CONSENTED); return () => {}; },
-      // The server keeps the first day recorded (a transaction in firebase.js).
-      _fbMarkLinkSwitchedOn: async (at) => {
+      watchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
+      watchWebsiteLinkStatus: (cb) => { link.statusCb = cb; cb(CONSENTED); return () => {}; },
+      // The server keeps the first day recorded (a transaction in data/firebase/website.js).
+      markLinkSwitchedOn: async (at) => {
         if (link.serverConsentAt) return link.serverConsentAt;
         link.consentWrites.push({ importConsentAt: at });
         link.serverConsentAt = at;
         return at;
       },
-      _fbPublishWebsiteLink: fakePublish,
+      publishWebsiteLink: fakePublish,
     },
   });
   feature = await import('../src/features/website-link.js');
@@ -458,13 +459,13 @@ describe('review fixes, through the real app', () => {
 describe('the storage check', () => {
   const doc = () => app.window.document;
   const card = () => doc().getElementById('web-link-card');
-  // The old copy as _fbReadOldBookCopy returns it, with the time it was last written.
+  // The old copy as readOldBookCopy returns it, with the time it was last written.
   const oldCopy = (state, ts = 1700000000000) => async (_id, { withStamp = false } = {}) => (withStamp ? { state, ts } : state);
 
   it('says every book is in the new storage when its old copy has nothing the new one lacks', async () => {
     await app.resetBook(BOOK, { hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
-    app.window._fbReadOldBookCopy = oldCopy({ hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
-    app.window._fbReadNewBookCopy = async () => ({ hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
+    door.readOldBookCopy = oldCopy({ hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
+    door.readNewBookCopy = async () => ({ hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().textContent).toContain('Harbour Lights — 1 sale'));
     expect(card().textContent).toContain('books are in the new storage, with every record from the old one');
@@ -473,8 +474,8 @@ describe('the storage check', () => {
   it('checks the server’s copy, not this device’s: a record not uploaded yet still counts as missing', async () => {
     const sale = { uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' };
     await app.resetBook(BOOK, { hist: [sale] });
-    app.window._fbReadOldBookCopy = oldCopy({ hist: [sale] });
-    app.window._fbReadNewBookCopy = async () => ({ hist: [] });
+    door.readOldBookCopy = oldCopy({ hist: [sale] });
+    door.readNewBookCopy = async () => ({ hist: [] });
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().textContent).toContain('1 record is only in the old storage'));
   });
@@ -482,10 +483,10 @@ describe('the storage check', () => {
   it('lists records only the old copy has, and copies them over only when asked', async () => {
     await app.resetBook(BOOK, { hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
     const missing = { uid: 'b', chan: 'In Person', qty: 2, price: 20, date: '2026-07-01' };
-    app.window._fbReadOldBookCopy = oldCopy({ hist: [missing, { uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
+    door.readOldBookCopy = oldCopy({ hist: [missing, { uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] });
     // The server holds the last save made after the check started, else the book as it was.
     const before = app.cloud.lastSave(BOOK);
-    app.window._fbReadNewBookCopy = async () => {
+    door.readNewBookCopy = async () => {
       const now = app.cloud.lastSave(BOOK);
       return now && now !== before ? now.state : { hist: [{ uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' }] };
     };
@@ -505,8 +506,8 @@ describe('the storage check', () => {
     const kept = { uid: 'a', chan: 'Book Fair', qty: 1, price: 20, date: '2026-06-01' };
     const deleted = { uid: 'gone', chan: 'In Person', qty: 1, price: 20, date: '2026-05-01' };
     await app.resetBook(BOOK, { hist: [kept] });
-    app.window._fbReadOldBookCopy = oldCopy({ hist: [deleted, kept] }, 111);
-    app.window._fbReadNewBookCopy = async () => {
+    door.readOldBookCopy = oldCopy({ hist: [deleted, kept] }, 111);
+    door.readNewBookCopy = async () => {
       const saved = app.cloud.lastSave(BOOK);
       return saved ? saved.state : { hist: [kept] };
     };
@@ -521,7 +522,7 @@ describe('the storage check', () => {
     expect(app.cloud.lastSave(BOOK).state.oldCopyReviewedTs).toBe(111);
 
     // Something new written to the old storage brings the warning back.
-    app.window._fbReadOldBookCopy = oldCopy({ hist: [deleted, kept] }, 222);
+    door.readOldBookCopy = oldCopy({ hist: [deleted, kept] }, 222);
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().textContent).toContain('1 record is only in the old storage'));
   });
@@ -530,8 +531,8 @@ describe('the storage check', () => {
     const entry = { bookId: BOOK, type: 'sales', id: 's1', data: JSON.stringify({ date: '2026-05-01', chan: 'In Person', qty: 2 }) };
     let left = { settings: ['mailingList', 'bankCheckLines1', 'bankCheckLines2'], backups: ['sb-1'], entries: [entry] };
     const copies = [];
-    app.window._fbReadOldExtras = async () => left;
-    app.window._fbCopyOldExtras = async (what) => { copies.push(what); left = { settings: [], backups: [], entries: [entry] }; return 4; };
+    door.readOldExtras = async () => left;
+    door.copyOldExtras = async (what) => { copies.push(what); left = { settings: [], backups: [], entries: [entry] }; return 4; };
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().querySelector('[data-wl-action="copy-old-extras"]')).toBeTruthy());
     const names = [...card().querySelector('[data-wl-action="copy-old-extras"]').closest('.wl-item').querySelectorAll('li')].map(li => li.textContent);
@@ -545,11 +546,11 @@ describe('the storage check', () => {
   });
 
   it('says so when settings and backups could not be compared, never that they are all there', async () => {
-    app.window._fbReadOldExtras = async () => { throw new Error('offline'); };
+    door.readOldExtras = async () => { throw new Error('offline'); };
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().textContent).toContain('couldn’t be compared'));
     expect(card().textContent).not.toContain('Settings and backups are all in the new storage');
-    delete app.window._fbReadOldExtras;
+    delete door.readOldExtras;
   });
 });
 

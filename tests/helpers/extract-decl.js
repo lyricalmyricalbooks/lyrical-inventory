@@ -135,6 +135,8 @@ export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   deps = { on, now, calls, callList, ...deps };
   // What another screen does is asked for through `screens` (src/core/screens.js); a test gives it by its plain name.
   deps.screens ??= deps;
+  // And the cloud through its one door (src/data/cloud.js); a test that looks at it gives its own.
+  deps.cloud ??= {};
   const depNames = Object.keys(deps);
   // eslint-disable-next-line no-new-func
   const factory = new Function(...depNames, `${body}\n${moduleState}\nreturn (${returns});`);

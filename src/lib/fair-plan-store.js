@@ -12,6 +12,7 @@ import { mergeSettingDoc } from './merge-state.js';
 import { loadQrPresets } from './qr-presets.js';
 import { storageRead, storageSet } from './safe-storage.js';
 import { loadStPresets } from './sales-tracker-presets.js';
+import { cloud } from '../data/cloud.js';
 
 export const FAIR_SETTING = 'fairPlans';
 const KEY = 'lm-fair-plans-v1';
@@ -29,8 +30,8 @@ let sending = null;
 let timer = null;
 const listeners = new Set();
 
-const uidNow = () => window._fbAuth?.currentUser?.uid || '';
-const shared = () => window.IS_PUBLISHER === true && typeof window._fbLoadSettings === 'function' && typeof window._fbSaveSettings === 'function';
+const uidNow = () => cloud.auth?.currentUser?.uid || '';
+const shared = () => window.IS_PUBLISHER === true && typeof cloud.loadSettings === 'function' && typeof cloud.saveSettings === 'function';
 const tell = () => { for (const fn of listeners) { try { fn(); } catch (e) { console.error('Fair plans listener failed', e); } } };
 
 function keepHere() {
@@ -92,13 +93,13 @@ export function loadFairPlans({ force = false } = {}) {
   const who = uid;
   reading = (async () => {
     try {
-      const cloud = await window._fbLoadSettings(FAIR_SETTING, { strict: true });
+      const saved = await cloud.loadSettings(FAIR_SETTING, { strict: true });
       if (uidNow() !== who) return;
       readAt = Date.now();
       const before = JSON.stringify(plansToDoc(plans));
-      const cloudJson = JSON.stringify(cloud || {});
-      if (cloud) {
-        const doc = unsent ? mergeSettingDoc(base || '{}', cloudJson, plansToDoc(plans)).value : cloud;
+      const cloudJson = JSON.stringify(saved || {});
+      if (saved) {
+        const doc = unsent ? mergeSettingDoc(base || '{}', cloudJson, plansToDoc(plans)).value : saved;
         plans = plansFromDoc(doc);
       }
       base = cloudJson;
@@ -121,7 +122,7 @@ export async function sendFairPlans() {
   const upTo = edits;
   const who = uid;
   const doc = plansToDoc(plans);
-  sending = window._fbSaveSettings(FAIR_SETTING, doc).then((ok) => {
+  sending = cloud.saveSettings(FAIR_SETTING, doc).then((ok) => {
     if (!ok || uid !== who) return;
     base = JSON.stringify(doc);
     if (edits === upTo) unsent = false;

@@ -10,6 +10,7 @@ import {
   readSubscriptionMonitorState,
   syncConnectedBanksInBackground,
 } from '../src/lib/subscription-watch.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 function monthsAgoIso(monthsAgo, day) {
   const now = new Date();
@@ -37,15 +38,15 @@ describe('live subscription monitoring integration', () => {
 
   beforeAll(async () => {
     app = await loadApp({});
-    origSaveSettings = app.window._fbSaveSettings;
+    origSaveSettings = door.saveSettings;
     ({ reconcileSubscriptionsLive } = await import('../src/features/taxcentre.js'));
   }, 30000);
 
   beforeEach(async () => {
     origFetch = globalThis.fetch;
-    app.window._fbSaveSettings = origSaveSettings;
-    if (app.window._fbAuth) {
-      app.window._fbAuth.currentUser = {
+    door.saveSettings = origSaveSettings;
+    if (door.auth) {
+      door.auth.currentUser = {
         uid: 'publisher',
         email: 'lyricalmyricalbooks@gmail.com',
         getIdToken: async () => 'tok',
@@ -66,7 +67,7 @@ describe('live subscription monitoring integration', () => {
 
   afterEach(() => {
     globalThis.fetch = origFetch;
-    app.window._fbSaveSettings = origSaveSettings;
+    door.saveSettings = origSaveSettings;
     _resetSubscriptionMonitorWatch();
   });
 
@@ -74,7 +75,7 @@ describe('live subscription monitoring integration', () => {
     const start = monthsAgoIso(4, 9);
     const charge1Date = monthsAgoIso(2, 9);
     const charge2Date = monthsAgoIso(1, 9);
-    const uid = app.window._fbAuth?.currentUser?.uid || 'publisher';
+    const uid = door.auth?.currentUser?.uid || 'publisher';
 
     app.cloud.settings.taxCenter = {
       businessExpenses: [
@@ -213,7 +214,7 @@ describe('live subscription monitoring integration', () => {
   it('rolls back TAX_CENTER and skips bank updates or alerts when saveTaxCenter fails', async () => {
     const d1 = monthsAgoIso(2, 16);
     const d2 = monthsAgoIso(1, 16);
-    const uid = app.window._fbAuth?.currentUser?.uid || 'publisher';
+    const uid = door.auth?.currentUser?.uid || 'publisher';
     app.cloud.settings.taxCenter = {
       businessExpenses: [],
       recurring: [
@@ -245,7 +246,7 @@ describe('live subscription monitoring integration', () => {
     await app.main.loadTaxCenter();
 
     const bankSaves = vi.fn(async () => {});
-    app.window._fbSaveSettings = async (key, data) => {
+    door.saveSettings = async (key, data) => {
       if (key === 'taxCenter') return false;
       bankSaves(key, data);
       return origSaveSettings(key, data);

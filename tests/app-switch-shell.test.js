@@ -43,10 +43,10 @@ beforeAll(async () => {
   app = await loadApp({
     books,
     overrides: {
-      _fbWatchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
-      _fbWatchWebsiteLinkStatus: (cb) => { cb({ website: { at: new Date().toISOString() }, app: { importConsentAt: '2026-10-01T00:00:00.000Z' } }); return () => {}; },
-      _fbMarkLinkSwitchedOn: async (at) => at,
-      _fbPublishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
+      watchWebsiteOrders: (cb) => { link.ordersCb = cb; return () => {}; },
+      watchWebsiteLinkStatus: (cb) => { cb({ website: { at: new Date().toISOString() }, app: { importConsentAt: '2026-10-01T00:00:00.000Z' } }); return () => {}; },
+      markLinkSwitchedOn: async (at) => at,
+      publishWebsiteLink: async () => ({ ok: true, at: new Date().toISOString(), feeds: 0, accepted: [], refused: [], sent: [], current: [], blocked: [], unavailable: [] }),
     },
   });
 }, 30000);

@@ -2,6 +2,7 @@
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { loadApp, makeBook } from './helpers/load-app.js';
 import { receiptRefName } from '../src/lib/expense-receipts.js';
+import { cloud as door } from '../src/data/cloud.js';
 
 let app;
 let win;
@@ -33,7 +34,7 @@ function setFilesOnInput(input, files) {
 describe('edit-expense receipt saving & UI', () => {
   it('falls back to cloud via saveReceiptBestEffort, attaches multiple files, and stamps receiptCloudAt', async () => {
     const uploaded = [];
-    win._fbUploadReceipt = async (file, path, opts) => {
+    door.uploadReceipt = async (file, path, opts) => {
       uploaded.push({ name: file.name, path, contentType: opts?.contentType });
       return `https://firebasestorage.googleapis.com/v0/b/x/o/receipts%2F${encodeURIComponent(path)}?alt=media&token=abc`;
     };
@@ -66,7 +67,7 @@ describe('edit-expense receipt saving & UI', () => {
   });
 
   it('prompts with the failure reason instead of silently dropping a receipt, and stays open on Keep editing', async () => {
-    win._fbUploadReceipt = async () => {
+    door.uploadReceipt = async () => {
       throw new Error('Permission denied for cloud receipt upload — make sure you are signed in.');
     };
 
@@ -118,7 +119,7 @@ describe('submitTaxExpense reliability', () => {
     // The previous test's confirm is still fading out (closeM hides it 240 ms
     // later); a confirm opened before then would be hidden by that timer.
     await new Promise(r => setTimeout(r, 300));
-    win._fbUploadReceipt = async () => {
+    door.uploadReceipt = async () => {
       throw new Error('Only image (JPG, PNG, WebP, HEIC) and PDF receipts can be saved to the cloud.');
     };
 
@@ -144,7 +145,7 @@ describe('submitTaxExpense reliability', () => {
 describe('uploadReceiptToCloud and saveReceiptBestEffort contracts', () => {
   it('fails fast when offline, infers MIME from the extension, and rejects unsupported types', async () => {
     const calls = [];
-    win._fbUploadReceipt = async (_file, path, opts) => {
+    door.uploadReceipt = async (_file, path, opts) => {
       calls.push(opts?.contentType);
       return `https://firebasestorage.googleapis.com/v0/b/x/o/${encodeURIComponent(path)}`;
     };
@@ -163,12 +164,12 @@ describe('uploadReceiptToCloud and saveReceiptBestEffort contracts', () => {
   });
 
   it('falls back to the cloud with no folder connected and reports why when that fails too', async () => {
-    win._fbUploadReceipt = async () => 'https://firebasestorage.googleapis.com/v0/b/x/o/r.jpg';
+    door.uploadReceipt = async () => 'https://firebasestorage.googleapis.com/v0/b/x/o/r.jpg';
     const ok = await win.saveReceiptBestEffort(new File(['x'], 'r.jpg', { type: 'image/jpeg' }), 'General', {});
     expect(ok.storage).toBe('cloud');
     expect(ok.ref).toContain('firebasestorage');
 
-    win._fbUploadReceipt = async () => { throw new Error('boom'); };
+    door.uploadReceipt = async () => { throw new Error('boom'); };
     const bad = await win.saveReceiptBestEffort(new File(['x'], 'r.jpg', { type: 'image/jpeg' }), 'General', {});
     expect(bad).toMatchObject({ storage: 'none', ref: '', error: 'boom' });
   });

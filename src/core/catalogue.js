@@ -4,6 +4,7 @@ import { parkSyncItemsForMissingBooks } from './waiting-changes.js';
 import { isTestBook } from '../lib/test-book.js';
 import { showToast } from '../lib/toast.js';
 import { TEST_PROFILE_ACTIVE } from '../test-profile-boot.js';
+import { cloud } from '../data/cloud.js';
 
 // BOOKS / BOOK_LIST live in ./core/store.js (setBooks keeps them in step).
 // IDs of DEFAULT_BOOKS that the user has explicitly removed. Persisted in the
@@ -93,10 +94,10 @@ export function saveCatalogWithDeletions() {
   // Keep the rules-readable ownership map in step with the catalog so the
   // tightened security rules can verify author→book ownership. Publisher-only —
   // authors can't write settings (rules reject), so skip to avoid noisy errors.
-  if (window.IS_PUBLISHER && typeof window._fbSaveBookOwners === 'function') {
-    window._fbSaveBookOwners(ownersFromBooks());
+  if (window.IS_PUBLISHER && typeof cloud.saveBookOwners === 'function') {
+    cloud.saveBookOwners(ownersFromBooks());
   }
-  return Promise.resolve(window._fbSaveCatalog({ ...BOOKS, _deletedDefaults: deletedDefaultIds, _posExtra: posExtraBooks }))
+  return Promise.resolve(cloud.saveCatalog({ ...BOOKS, _deletedDefaults: deletedDefaultIds, _posExtra: posExtraBooks }))
     .then(saved => {
       if (saved) afterCatalogueSave.forEach((fn) => fn());
       return saved;
@@ -135,7 +136,7 @@ export const DEFAULT_BOOKS = {
 // the store they then confirmed (initStartup); otherwise this reads it now.
 export async function loadCatalog(early = null) {
   try {
-    const stored = await (early || window._fbLoadCatalog()); // handles FS → RTDB fallback internally
+    const stored = await (early || cloud.loadCatalog()); // handles FS → RTDB fallback internally
     catalogLoadFailed = false;
     // The server's catalog is in: the on-device preview (showStartupPreview)
     // must not paint over it from here on.

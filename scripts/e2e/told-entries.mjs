@@ -14,7 +14,7 @@ await rig.run(async () => {
     localStorage.setItem('lm_intel_disclosure_v1', 'yes');
     const passed = { id: 'practice', kind: 'practice', key: practiceKey(model), at: new Date().toISOString(), print: '', verdicts: Object.fromEntries(Array.from({ length: PRACTICE_TOTAL }, (_, i) => [i, 'right'])) };
     const rows = new Map([['practice', { id: 'practice', revision: 1, payload: JSON.stringify(passed) }]]);
-    window.agentCloud = {
+    window.__shotsDoor.desk = {
       async pull() { return [...rows.values()]; },
       async push(_uid, record) {
         const next = { id: record.id, revision: (rows.get(record.id)?.revision || 0) + 1, payload: record.payload };
@@ -38,7 +38,7 @@ await rig.run(async () => {
       call({ replaces: true, entries: told(35) }), say('The table is $35 now. It is ready for your yes.'),
     ];
     window.__sent = [];
-    window._fbCallCloud = async (_fn, { op, payload }) => {
+    window.__shotsDoor.callServer = async (_fn, { op, payload }) => {
       if (op !== 'vertexchat') return { ok: false, error: 'Not here' };
       window.__sent.push(payload);
       return answers.shift() || say('Done looking.');
@@ -100,7 +100,7 @@ await rig.run(async () => {
       { type: 'sale', bookId: 'harbour', copies: h.qty, priceEach: h.price, date: h.date }, { type: 'sale', bookId: 'harbour', copies: 2, priceEach: 25, date: day }, { type: 'sale', bookId: 'meadow', copies: 1, priceEach: 20, date: day },
     ] } } }] };
     window.__sent = [];
-    window._fbCallCloud = async (_fn, { op, payload }) => {
+    window.__shotsDoor.callServer = async (_fn, { op, payload }) => {
       if (op !== 'vertexchat') return { ok: false, error: 'Not here' };
       window.__sent.push(payload);
       return window.__sent.length === 1 ? call : { ok: true, text: 'Two sales are ready for your yes. One was already in your records, so I left it unticked.', parts: [{ text: 'Two sales are ready for your yes. One was already in your records, so I left it unticked.' }] };
