@@ -1,5 +1,6 @@
 /** The subscriptions list: what repeats, its summary, its filters and its price log. */
 import { on } from '../lib/actions.js';
+import { draw } from '../lib/draw.js';
 import { readSubscriptionMonitorState } from '../lib/subscription-watch.js';
 import { subscriptionHealthStatus } from '../lib/subscription-monitor.js';
 import { hasReceiptProof, ordinalDay, receiptDayHint, subscriptionLines } from '../lib/subscription-receipts.js';
@@ -234,7 +235,7 @@ function _tcRenderRecurringSummary(subs, summary, baseCurrency) {
     ? `<div class="rec-stat-note rec-stat-change" title="${escapeHtml(change.sub.desc || '')} goes from ${escapeHtml(fmt(change.from, change.sub.currency || baseCurrency))} to ${escapeHtml(fmt(change.to, change.sub.currency || baseCurrency))} on ${escapeHtml(change.date)}">${change.delta < 0 ? '↓' : '↑'} ${escapeHtml(fmt(summary.monthlyBaseAfterChange, baseCurrency))} from ${escapeHtml(change.date)} · ${escapeHtml(change.sub.desc || 'a subscription')}</div>`
     : '';
 
-  el.innerHTML = `
+  draw(el, `
     <div class="rec-stat is-lead">
       <div class="rec-stat-val">${fmt(summary.monthlyBase, baseCurrency)}</div>
       <div class="rec-stat-lbl">Committed per month</div>
@@ -250,7 +251,7 @@ function _tcRenderRecurringSummary(subs, summary, baseCurrency) {
     <div class="rec-stat">
       <div class="rec-stat-val">${summary.activeCount + summary.scheduledCount}</div>
       <div class="rec-stat-lbl">Live${summary.pausedCount ? ` · ${summary.pausedCount} paused` : ''}${summary.endedCount ? ` · ${summary.endedCount} ended` : ''}</div>
-    </div>`;
+    </div>`);
 }
 
 function _tcRenderRecurringFilters(counts) {
@@ -264,11 +265,11 @@ function _tcRenderRecurringFilters(counts) {
     ['paused', 'Paused', counts.paused],
     ['ended', 'Ended', counts.ended],
   ].filter(([id, , n]) => id === 'all' || n > 0);
-  el.innerHTML = tabs.map(([id, label, n]) => `
+  draw(el, tabs.map(([id, label, n]) => `
     <button type="button" class="rec-filter${_tcRecurringFilter === id ? ' is-on' : ''}"
       aria-pressed="${_tcRecurringFilter === id}" ${on.click('tcSetRecurringFilter', String(id))}>
       ${label}<span class="rec-filter-count">${n}</span>
-    </button>`).join('');
+    </button>`).join(''));
 }
 
 function _tcRenderRecurringSubscriptions() {
@@ -317,7 +318,7 @@ function _tcRenderRecurringSubscriptions() {
     if (wrap) wrap.style.display = 'none';
     if (empty) {
       empty.style.display = '';
-      empty.innerHTML = `
+      draw(empty, `
         <div class="empty-state">
           <div class="e-icon">🔁</div>
           <span class="tc-empty-desk">No recurring costs tracked yet. Add hosting, software or rent once and it
@@ -326,7 +327,7 @@ function _tcRenderRecurringSubscriptions() {
           <div class="tc-empty-action">
             <button class="btn gold" ${on.click('openRecurringEditor')}>+ Add subscription</button>
           </div>
-        </div>`;
+        </div>`);
     }
     recBody.innerHTML = '';
     return;
@@ -334,7 +335,7 @@ function _tcRenderRecurringSubscriptions() {
   if (wrap) wrap.style.display = '';
   if (empty) { empty.style.display = 'none'; empty.innerHTML = ''; }
 
-  recBody.innerHTML = rows.map(r => {
+  draw(recBody, rows.map(r => {
     const health = subscriptionHealthStatus(
       r.s,
       sugResult.evidenceBySubId?.get(r.s.id) || null,
@@ -342,7 +343,7 @@ function _tcRenderRecurringSubscriptions() {
     );
     return _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [], health);
   }).join('')
-    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" ${on.click('tcSetRecurringFilter', 'all')}>Show all</button></div></td></tr>`;
+    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" ${on.click('tcSetRecurringFilter', 'all')}>Show all</button></div></td></tr>`);
 }
 
 export {

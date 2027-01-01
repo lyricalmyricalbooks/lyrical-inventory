@@ -1,5 +1,6 @@
 /** Searching Gmail for receipts, ticking emails, previewing them, and saving their files without the assistant. */
 import { hasBackend, isCloudRoute } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
@@ -49,9 +50,9 @@ export const GMAIL_RECEIPT_PRESETS = [
 export function renderGmailChips() {
   const chipsContainer = $('email-gmail-chips');
   if (!chipsContainer) return;
-  chipsContainer.innerHTML = GMAIL_RECEIPT_PRESETS.map((p, idx) => {
+  draw(chipsContainer, GMAIL_RECEIPT_PRESETS.map((p, idx) => {
     return `<button type="button" class="filter-chip${idx === mail.presetIdx ? ' active' : ''}" ${on.click('applyGmailPresetQuery', idx)}>${escapeHtml(p.label)}</button>`;
-  }).join('');
+  }).join(''));
 }
 
 export function applyGmailPresetQuery(index) {
@@ -91,11 +92,11 @@ export async function searchGmailEmails() {
 
   const listWrap = $('email-gmail-list-wrap');
   if (listWrap) {
-    listWrap.innerHTML = `
+    draw(listWrap, `
       <div style="padding:40px 20px;text-align:center;">
         <div class="spinner" style="width:20px;height:20px;margin-bottom:12px;"></div>
         <div style="font-size:13px;color:var(--os-muted);">Searching Gmail inbox (Apps Script)…</div>
-      </div>`;
+      </div>`);
   }
 
   // Apps Script reports its own errors as HTTP 200 + {error: ...} — that is a
@@ -128,11 +129,11 @@ export async function searchGmailEmails() {
       const isNetworkDrop = /failed to fetch|networkerror|load failed/i.test(err.message || '');
       if (attempt < MAX_RETRIES && (err.retryable || isNetworkDrop)) {
         if (listWrap) {
-          listWrap.innerHTML = `
+          draw(listWrap, `
             <div style="padding:40px 20px;text-align:center;">
               <div class="spinner" style="width:20px;height:20px;margin-bottom:12px;"></div>
               <div style="font-size:13px;color:var(--os-muted);">Retrying… (${attempt}/${MAX_RETRIES})</div>
-            </div>`;
+            </div>`);
         }
         await new Promise(r => setTimeout(r, 600));
       } else {
@@ -166,11 +167,11 @@ export async function searchGmailEmails() {
         ? 'The legacy script didn\'t return a readable response. Re-deploy the latest code from <b>Settings › Google Sheet</b> as a Web App (Execute as: <b>Me</b> · Who has access: <b>Anyone</b>) and authorize Gmail access when prompted, then try again.'
         : 'Check that the legacy Web App URL is correct and the latest code is deployed.';
     if (listWrap) {
-      listWrap.innerHTML = `
+      draw(listWrap, `
         <div class="empty-state" style="padding:20px;color:var(--os-text-bad);">
           ❌ Search failed: ${escapeHtml(msg)}<br>
           <span style="font-size:12.5px;color:var(--os-muted);margin-top:6px;display:block;">${hint}</span>
-        </div>`;
+        </div>`);
     }
     showToast(isCloudRoute('gmail') ? 'Gmail search failed — check Cloud services' : (isNetwork ? 'Gmail search failed: re-deploy legacy script' : 'Gmail search failed'), 'err');
   }
@@ -369,10 +370,10 @@ export function toggleAllGmailSelections(isChecked) {
 export function renderDirectGmailChips() {
   const chips = $('email-direct-chips');
   if (!chips) return;
-  chips.innerHTML = GMAIL_RECEIPT_PRESETS.map((preset, index) => `
+  draw(chips, GMAIL_RECEIPT_PRESETS.map((preset, index) => `
     <button type="button" class="filter-chip${index === mail.archivePresetIdx ? ' active' : ''}" aria-pressed="${index === mail.archivePresetIdx}" ${on.click('applyDirectGmailPresetQuery', index)}>
       ${escapeHtml(preset.label)}
-    </button>`).join('');
+    </button>`).join(''));
 }
 
 export function applyDirectGmailPresetQuery(index) {
@@ -398,7 +399,7 @@ function _directGmailQuery() {
 // list showing its "pick the emails" invitation as though nothing went wrong.
 function _directGmailNotice(icon, title, sub) {
   const list = $('email-direct-list-wrap');
-  if (list) list.innerHTML = `<div class="email-zero-state"><div class="email-zero-state-icon" aria-hidden="true">${icon}</div><div class="email-zero-state-title">${escapeHtml(title)}</div><div class="email-zero-state-sub">${escapeHtml(sub)}</div></div>`;
+  if (list) draw(list, `<div class="email-zero-state"><div class="email-zero-state-icon" aria-hidden="true">${icon}</div><div class="email-zero-state-title">${escapeHtml(title)}</div><div class="email-zero-state-sub">${escapeHtml(sub)}</div></div>`);
 }
 
 export async function searchDirectGmailEmails() {
@@ -416,7 +417,7 @@ export async function searchDirectGmailEmails() {
   const list = $('email-direct-list-wrap');
   const label = btn?.textContent || 'Search Gmail';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Searching…'; }
-  if (list) list.innerHTML = '<div class="email-zero-state"><div class="spinner"></div><div class="email-zero-state-sub">Reading your Gmail search…</div></div>';
+  if (list) draw(list, '<div class="email-zero-state"><div class="spinner"></div><div class="email-zero-state-sub">Reading your Gmail search…</div></div>');
 
   try {
     const data = await _gmailAction(
@@ -452,7 +453,7 @@ export function renderDirectGmailEmailsList() {
   if (!list) return;
   if (!mail.archiveFound.length) {
     const account = mail.archiveSearchMeta?.account ? ` in ${escapeHtml(mail.archiveSearchMeta.account)}` : '';
-    list.innerHTML = `<div class="email-zero-state"><div class="email-zero-state-icon">📭</div><div class="email-zero-state-title">No emails matched</div><div class="email-zero-state-sub">Try a wider search${account}, such as “receipt” or “invoice”.</div></div>`;
+    draw(list, `<div class="email-zero-state"><div class="email-zero-state-icon">📭</div><div class="email-zero-state-title">No emails matched</div><div class="email-zero-state-sub">Try a wider search${account}, such as “receipt” or “invoice”.</div></div>`);
     return;
   }
 
@@ -478,7 +479,7 @@ export function renderDirectGmailEmailsList() {
     </li>`;
   }).join('');
   const account = mail.archiveSearchMeta?.account ? `<b>${escapeHtml(mail.archiveSearchMeta.account)}</b>` : 'Gmail';
-  list.innerHTML = `<div class="email-list-meta-header"><label class="email-select-all"><input type="checkbox" id="direct-gmail-select-all" ${allSelected ? 'checked' : ''} ${on.change('toggleAllDirectGmailSelections', now('checked'))}><span>Select all</span></label><span class="email-list-meta-count"><span class="email-list-meta-account">✓ ${account}</span><span class="email-list-meta-tally">${mail.archiveFound.length} shown</span></span><button type="button" class="btn sm" ${on.click('searchDirectGmailEmails')}>↻ Refresh</button></div><ul class="email-card-list">${rows}</ul>`;
+  draw(list, `<div class="email-list-meta-header"><label class="email-select-all"><input type="checkbox" id="direct-gmail-select-all" ${allSelected ? 'checked' : ''} ${on.change('toggleAllDirectGmailSelections', now('checked'))}><span>Select all</span></label><span class="email-list-meta-count"><span class="email-list-meta-account">✓ ${account}</span><span class="email-list-meta-tally">${mail.archiveFound.length} shown</span></span><button type="button" class="btn sm" ${on.click('searchDirectGmailEmails')}>↻ Refresh</button></div><ul class="email-card-list">${rows}</ul>`);
   _updateEmailExtractButtonLabel();
 }
 
@@ -512,14 +513,14 @@ export async function toggleDirectEmailPreview(msgId) {
   if (row.style.display !== 'none') { row.style.display = 'none'; btn.textContent = 'Preview'; return; }
   row.style.display = '';
   btn.textContent = 'Close';
-  drawer.innerHTML = '<div style="padding:16px;text-align:center;"><span class="spinner"></span></div>';
+  draw(drawer, '<div style="padding:16px;text-align:center;"><span class="spinner"></span></div>');
   try {
     const email = await _fetchEmailContent(msgId);
     const body = escapeHtml(String(email.body || '')).slice(0, 4000).replace(/\n/g, '<br>');
     const attachmentCount = (email.fileParts || []).length;
-    drawer.innerHTML = `<div class="email-preview-body">${body || 'No email body available.'}</div><div style="margin-top:8px;font-size:12.5px;color:var(--os-muted);">${attachmentCount ? `📎 ${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} will be archived with this email.` : 'This email will be archived as a receipt record.'}</div>`;
+    draw(drawer, `<div class="email-preview-body">${body || 'No email body available.'}</div><div style="margin-top:8px;font-size:12.5px;color:var(--os-muted);">${attachmentCount ? `📎 ${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} will be archived with this email.` : 'This email will be archived as a receipt record.'}</div>`);
   } catch (error) {
-    drawer.innerHTML = `<div style="padding:12px;color:var(--os-text-bad);">Could not load this email: ${escapeHtml(error.message || String(error))}</div>`;
+    draw(drawer, `<div style="padding:12px;color:var(--os-text-bad);">Could not load this email: ${escapeHtml(error.message || String(error))}</div>`);
   }
 }
 
@@ -566,11 +567,11 @@ export async function toggleEmailPreview(msgId) {
 
     const drawer = $('email-preview-drawer-' + msgId);
     if (drawer && !mail.contents[msgId]) {
-      drawer.innerHTML = `
+      draw(drawer, `
         <div style="padding:16px;text-align:center;">
           <div class="spinner" style="width:14px;height:14px;margin-bottom:6px;"></div>
           <div style="font-size:12.5px;color:var(--os-muted);">Fetching email contents &amp; attachments…</div>
-        </div>`;
+        </div>`);
 
       try {
         const data = await _gmailAction(
@@ -584,7 +585,7 @@ export async function toggleEmailPreview(msgId) {
         renderEmailPreviewContent(msgId, drawer);
       } catch (err) {
         console.error('[toggleEmailPreview]', err);
-        drawer.innerHTML = `<div style="padding:12px;color:var(--os-text-bad);font-size:12.5px;">Error loading content: ${escapeHtml(err.message || err)}</div>`;
+        draw(drawer, `<div style="padding:12px;color:var(--os-text-bad);font-size:12.5px;">Error loading content: ${escapeHtml(err.message || err)}</div>`);
       }
     } else if (drawer) {
       renderEmailPreviewContent(msgId, drawer);
@@ -627,13 +628,13 @@ export function renderEmailPreviewContent(msgId, container) {
     attachmentsHtml = `<div style="margin-top:6px;font-size:12.5px;color:var(--os-muted);font-style:italic;">No PDF or image attachments found.</div>`;
   }
 
-  container.innerHTML = `
+  draw(container, `
     <div style="display:flex;flex-direction:column;gap:4px;">
       <div style="font-weight:700;font-size:12.5px;color:var(--os-second);margin-bottom:4px;">Email Body Preview:</div>
       <div class="email-preview-body">${esc(truncatedBody)}</div>
       ${attachmentsHtml}
     </div>
-  `;
+  `);
 }
 
 export function _setEmailAttIncluded(msgId, idx, included) {

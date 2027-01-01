@@ -1,6 +1,7 @@
 /** The cash-flow chart and the month picked on it. */
 import { on } from '../lib/actions.js';
 import { BOOKS, states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt } from '../lib/money.js';
 import { buildCashFlowBuckets, cashFlowDelta, computeCashFlowMetrics } from '../lib/cashflow.js';
@@ -60,9 +61,9 @@ function _tcRenderCashFlowSummary(ctx) {
     const prevYear = String(Number(selectedYear) - 1);
     const prev = computeCashFlowMetrics(sources, prevYear);
     const prevNet = prev.grossSales - prev.operatingExpenses;
-    if (salesDeltaEl) salesDeltaEl.innerHTML = _tcDeltaChip(cashFlowDelta(cur.grossSales, prev.grossSales), prevYear, true);
-    if (expDeltaEl) expDeltaEl.innerHTML = _tcDeltaChip(cashFlowDelta(cur.operatingExpenses, prev.operatingExpenses), prevYear, false);
-    if (netDeltaEl) netDeltaEl.innerHTML = _tcDeltaChip(cashFlowDelta(netCashFlow, prevNet), prevYear, true);
+    if (salesDeltaEl) draw(salesDeltaEl, _tcDeltaChip(cashFlowDelta(cur.grossSales, prev.grossSales), prevYear, true));
+    if (expDeltaEl) draw(expDeltaEl, _tcDeltaChip(cashFlowDelta(cur.operatingExpenses, prev.operatingExpenses), prevYear, false));
+    if (netDeltaEl) draw(netDeltaEl, _tcDeltaChip(cashFlowDelta(netCashFlow, prevNet), prevYear, true));
   } else {
     if (salesDeltaEl) salesDeltaEl.innerHTML = '';
     if (expDeltaEl) expDeltaEl.innerHTML = '';
@@ -79,14 +80,14 @@ function _tcRenderCashFlowSummary(ctx) {
         <div class="cf-kpi-val ${valCls}">${value}</div>
         <div class="cf-kpi-label">${label}</div>
       </div>`;
-    kpisEl.innerHTML = [
+    draw(kpisEl, [
       chip('Profit Margin', profitMargin == null ? '—' : `${profitMargin.toFixed(1)}%`, marginCls, 'Net cash flow ÷ gross sales'),
       chip('Transactions', String(cur.txnCount), '', 'Number of sales in this period'),
       chip('Avg Sale', avgSale == null ? '—' : fmt(avgSale, baseCurrency), '', 'Gross sales ÷ transactions'),
       chip('Artist Payouts', fmt(artistPayouts, baseCurrency), 'cf-kpi-muted', 'Earnings paid or retained by artists — excluded from operating expenses'),
       ...(cur.artistDebtRecovered ? [chip('Author debt recovered', fmt(cur.artistDebtRecovered, baseCurrency), 'cf-kpi-muted', 'Debt cleared by combined payments — kept separate from new sales')] : []),
       chip('Net After Payouts', fmt(netAfterPayouts, baseCurrency), napCls, 'After artist payouts and debt repayments; combined payments count on their payment date'),
-    ].join('');
+    ].join(''));
   }
 
   // ---- FX rate-staleness banner -------------------------------------------
@@ -95,17 +96,15 @@ function _tcRenderCashFlowSummary(ctx) {
     const stale = (allLedger || []).filter(r => r.hasRateError).length;
     const estimated = (allLedger || []).filter(r => r.rateEstimated).length;
     if (stale > 0) {
-      fxEl.innerHTML =
-        `<div class="cf-fx-warn" role="status">
+      draw(fxEl, `<div class="cf-fx-warn" role="status">
           <span class="cf-fx-ic" aria-hidden="true">⚠</span>
           <span>${stale} transaction${stale === 1 ? '' : 's'} used a fallback exchange rate (1.0) — totals may be inaccurate. Refresh FX rates and reload.</span>
-        </div>`;
+        </div>`);
     } else if (estimated > 0) {
-      fxEl.innerHTML =
-        `<div class="cf-fx-warn" role="status">
+      draw(fxEl, `<div class="cf-fx-warn" role="status">
           <span class="cf-fx-ic" aria-hidden="true">⚠</span>
           <span>${estimated} foreign-currency sale${estimated === 1 ? ' is' : 's are'} shown at today's exchange rate for now. The rate from each sale's own date downloads the next time you're online, and the totals update then.</span>
-        </div>`;
+        </div>`);
     } else {
       fxEl.innerHTML = '';
     }
@@ -114,7 +113,7 @@ function _tcRenderCashFlowSummary(ctx) {
   // ---- Monthly / yearly mini bar chart (inline SVG) -----------------------
   const chartEl = $('tc-cf-chart');
   if (chartEl) {
-    chartEl.innerHTML = _tcBuildCashFlowChart(allLedger, selectedYear, baseCurrency);
+    draw(chartEl, _tcBuildCashFlowChart(allLedger, selectedYear, baseCurrency));
     _tcRenderSelectedCashFlowBucket();
   }
 }
@@ -139,7 +138,7 @@ function _tcRenderSelectedCashFlowBucket() {
   const key = data.selectedKey || '';
   const bucket = buckets.find((b) => b.key === key);
   if (!bucket) {
-    detailEl.innerHTML = '<div class="cf-chart-hint">Click a month or year to see its income and expense breakdown.</div>';
+    draw(detailEl, '<div class="cf-chart-hint">Click a month or year to see its income and expense breakdown.</div>');
     return;
   }
 
@@ -177,7 +176,7 @@ function _tcRenderSelectedCashFlowBucket() {
       <td class="r ${item.isIncome ? 'cf-detail-income' : 'cf-detail-expense'}">${escapeHtml(fmtSigned(item))}</td>
     </tr>`;
   const label = data.selectedYear === 'all' ? bucket.label : `${bucket.label} ${data.selectedYear}`;
-  detailEl.innerHTML = `
+  draw(detailEl, `
     <div class="cf-detail-card">
       <div class="cf-detail-head">
         <div>
@@ -200,7 +199,7 @@ function _tcRenderSelectedCashFlowBucket() {
         <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="r">Amount</th></tr></thead>
         <tbody>${visibleRows.length ? visibleRows.map(rowHtml).join('') : '<tr><td colspan="4">No transactions match this filter.</td></tr>'}</tbody>
       </table>
-    </div>`;
+    </div>`);
 }
 
 function tcSelectCashFlowBucket(key) {

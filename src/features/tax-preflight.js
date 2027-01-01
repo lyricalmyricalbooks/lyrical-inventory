@@ -1,6 +1,7 @@
 /** The check before tax season: what is still missing, and the full export. */
 import { on } from '../lib/actions.js';
 import { BOOK_LIST } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { openM, closeM } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt, getBookCurrencyCode } from '../lib/money.js';
@@ -53,7 +54,7 @@ function openTaxSeasonPreflightModal() {
 
   const container = $('tc-preflight-content');
   if (container) {
-    container.innerHTML = `
+    draw(container, `
       <div style="background:var(--os-inset);border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:14px 16px;margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
@@ -97,7 +98,7 @@ function openTaxSeasonPreflightModal() {
           </div>
         </div>
       </div>
-    `;
+    `);
   }
 
   const fixBtn = $('tc-preflight-fix-btn');

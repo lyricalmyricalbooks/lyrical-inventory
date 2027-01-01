@@ -4,6 +4,7 @@ import { updateAllOverview } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { BOOKS, activeBook, states } from '../core/store.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { deriveStockBreakdown, transferAuthorStock } from '../lib/inventory.js';
 import { closeM, openM } from '../lib/modal.js';
 import { showToast } from '../lib/toast.js';
@@ -83,7 +84,7 @@ export function updateStockTransferPreview() {
 
   if (qty > maxAllowed) {
     if (previewEl) {
-      previewEl.innerHTML = `<span style="color:var(--os-text-bad);">Cannot transfer ${qty} copies — only ${maxAllowed} copies currently ${_stDirection === 'to_author' ? 'at publisher warehouse' : 'held by author'}.</span>`;
+      draw(previewEl, `<span style="color:var(--os-text-bad);">Cannot transfer ${qty} copies — only ${maxAllowed} copies currently ${_stDirection === 'to_author' ? 'at publisher warehouse' : 'held by author'}.</span>`);
     }
     if (submitBtn) submitBtn.disabled = true;
     return;
@@ -95,7 +96,7 @@ export function updateStockTransferPreview() {
   const afterAuth = _stDirection === 'to_author' ? breakdown.authorHeld + qty : breakdown.authorHeld - qty;
 
   if (previewEl) {
-    previewEl.innerHTML = `<strong>Result:</strong> Publisher will have <strong>${afterPub}</strong> copies · Author will have <strong>${afterAuth}</strong> copies (${_stDirection === 'to_author' ? 'Handing off ' : 'Returning '}${qty} copies).`;
+    draw(previewEl, `<strong>Result:</strong> Publisher will have <strong>${afterPub}</strong> copies · Author will have <strong>${afterAuth}</strong> copies (${_stDirection === 'to_author' ? 'Handing off ' : 'Returning '}${qty} copies).`);
   }
 }
 

@@ -2,6 +2,7 @@
 import { now, on } from '../lib/actions.js';
 import { BOOKS, states } from '../core/store.js';
 import { ensurePdfJs } from './invoices.js';
+import { draw } from '../lib/draw.js';
 import { pdfSource } from '../lib/external-scripts.js';
 import { backfillMissingGmailReceipts, loadReceiptFolderHandle, resolveLocalReceiptFile } from './receipts.js';
 import { openM } from '../lib/modal.js';
@@ -325,7 +326,7 @@ function _tcRenderReceiptGallery() {
   const catSel = $('tc-gallery-category');
   if (catSel && catSel.options.length <= 1) {
     const cats = Array.from(new Set(allItems.map(i => i.cat).filter(Boolean))).sort();
-    catSel.innerHTML = '<option value="all">All Categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    draw(catSel, '<option value="all">All Categories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join(''));
   }
 
   // Filter items
@@ -348,16 +349,16 @@ function _tcRenderReceiptGallery() {
   window._tcGalleryRenderedItems = filtered;
 
   if (pageItems.length === 0) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
+    draw(grid, `<div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
       <div class="e-icon">🗂</div>
       <div>${_tcGallerySearch || _tcGalleryCategory !== 'all' ? 'No receipts match your search filter' : 'No receipts attached yet. Drop receipts when logging expenses.'}</div>
-    </div>`;
+    </div>`);
     const pg = $('tc-gallery-pagination');
     if (pg) pg.innerHTML = '';
     return;
   }
 
-  grid.innerHTML = pageItems.map((item, idx) => {
+  draw(grid, pageItems.map((item, idx) => {
     const isPdf = _tcIsPdfName(item.receiptRef);
     const globalIdx = pageStart + idx;
     const isCloud = item.receiptRef.startsWith('cloud://');
@@ -391,7 +392,7 @@ function _tcRenderReceiptGallery() {
         </div>
       </div>
     `;
-  }).join('');
+  }).join(''));
 
   // Render pagination controls
   const pgWrap = $('tc-gallery-pagination');
@@ -399,7 +400,7 @@ function _tcRenderReceiptGallery() {
     if (totalPages <= 1) {
       pgWrap.innerHTML = '';
     } else {
-      pgWrap.innerHTML = `
+      draw(pgWrap, `
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--os-muted);">
           <span>Showing ${pageStart + 1}–${Math.min(pageStart + TC_GALLERY_PAGE_SIZE, filtered.length)} of ${filtered.length} receipts</span>
           <div style="display:flex;gap:6px;">
@@ -408,7 +409,7 @@ function _tcRenderReceiptGallery() {
             <button class="btn sm" type="button" ${on.click('setTcGalleryPage', _tcGalleryPage + 1)} ${_tcGalleryPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
         </div>
-      `;
+      `);
     }
   }
 }
@@ -532,7 +533,7 @@ async function _tcRenderLightboxContent() {
         imgEl.onerror = () => {
           if (loadEl) {
             loadEl.style.display = 'block';
-            loadEl.innerHTML = '<div class="e-icon">⚠️</div><div>Image preview could not be displayed</div>';
+            draw(loadEl, '<div class="e-icon">⚠️</div><div>Image preview could not be displayed</div>');
           }
         };
       }
@@ -542,7 +543,7 @@ async function _tcRenderLightboxContent() {
   } catch (err) {
     if (loadEl) {
       loadEl.style.display = 'block';
-      loadEl.innerHTML = `<div class="e-icon">⚠️</div><div>Could not load preview (${escapeHtml(err.message || 'File offline')})</div>`;
+      draw(loadEl, `<div class="e-icon">⚠️</div><div>Could not load preview (${escapeHtml(err.message || 'File offline')})</div>`);
     }
   }
 }

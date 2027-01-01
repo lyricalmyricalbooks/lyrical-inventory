@@ -10,6 +10,7 @@ import {
 import { toCsv } from '../lib/csv.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { _prefersReducedMotion } from '../lib/modal.js';
 import { fmt, fmtD, getBookCurrencyCode, getSym, normalizeCurrencyCode } from '../lib/money.js';
@@ -264,15 +265,15 @@ function renderLedgerFilterBar(entries, filter, stores, described) {
     ? ` <span class="ledger-filter-scope">${described.parts.map((p) => escapeHtml(p)).join(' · ')}</span>`
     : '';
 
-  controls.innerHTML = `<label class="ledger-filter-field">
+  draw(controls, `<label class="ledger-filter-field">
         <span class="ledger-filter-label">Store</span>
         <select id="con-ledger-store" class="ledger-filter-select" ${on.change('setConLedgerStore', now('value'))}>
           <option value=""${filter.storeId ? '' : ' selected'}>All stores (${entries.length})</option>
           ${storeOpts}
         </select>
       </label>
-      <div class="ledger-filter-chips">${typeChips}${unpaidChip}${clearBtn}</div>`;
-  status.innerHTML = `<strong class="mono-num">${escapeHtml(described.headline)}</strong>${chipParts} <span class="ledger-filter-detail">${escapeHtml(described.detail)}</span>`;
+      <div class="ledger-filter-chips">${typeChips}${unpaidChip}${clearBtn}</div>`);
+  draw(status, `<strong class="mono-num">${escapeHtml(described.headline)}</strong>${chipParts} <span class="ledger-filter-detail">${escapeHtml(described.detail)}</span>`);
 }
 
 // The ledger has rows, but not for what was asked. Says which filter is doing
@@ -354,7 +355,7 @@ function renderLedger() {
     html += `<tr class="${voided}"><td class="mono-num" style="font-size:13px;color:var(--os-muted);">${fmtD(e.date)}</td><td style="font-weight:600;">${escapeHtml(e.storeName)}${editBtn}</td><td>${escapeHtml(e.type)}</td><td class="r">${e.qty}</td><td class="r">${e.type === 'Sale' ? e.rate + '%' : '—'}</td><td class="r" style="font-weight:600;">${e.amountDue > 0 ? fmt(e.amountDue, ledgerCur(e)) : '—'}</td><td style="font-size:13px;color:var(--os-muted);">${consignNotesCell(e)}</td><td>${pill(e)}${e.status === 'pending' && !e.voided ? ` <button class="btn sm" style="margin-left:6px;" ${on.click('markPaid', e.id)}>Mark paid</button>` : ''}${invBadge}</td></tr>`;
   }
   b.innerHTML = html;
-  if (foot) foot.innerHTML = consignmentLedgerFootHtml(consignmentLedgerTotals(matched, ledgerBookCode), ledgerTotalsScope(filter, storeName));
+  if (foot) draw(foot, consignmentLedgerFootHtml(consignmentLedgerTotals(matched, ledgerBookCode), ledgerTotalsScope(filter, storeName)));
 }
 
 // Export the current book's consignment ledger (shipments, sales, returns) as a

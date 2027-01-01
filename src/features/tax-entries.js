@@ -30,6 +30,7 @@ import { editArtistPayout, findArtistPayout, settlePayoutRequests, undoRecordedA
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
 import { csvCell, toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { payoutNetted } from '../lib/earnings.js';
 import { canonicalExpenseCategory } from '../lib/expense-categories.js';
 import { addExpenseRule, cleanExpenseRules, findExpenseRule, removeExpenseRule } from '../lib/expense-rules.js';
@@ -298,11 +299,11 @@ function renderEditExpenseReceipts() {
   if (!container || !_editingExpense) return;
   if (sig) sig.value = JSON.stringify(_editingExpense.files);
   if (!_editingExpense.files.length) {
-    container.innerHTML = '<span style="color:var(--os-muted);font-size:12.5px;">No receipts attached</span>';
+    draw(container, '<span style="color:var(--os-muted);font-size:12.5px;">No receipts attached</span>');
     return;
   }
 
-  container.innerHTML = _editingExpense.files.map((r, idx) => {
+  draw(container, _editingExpense.files.map((r, idx) => {
     let name = 'Receipt';
     let viewLink = '';
     if (typeof r === 'string' && r.startsWith('local://')) {
@@ -327,7 +328,7 @@ function renderEditExpenseReceipts() {
         <button class="btn tx sm" type="button" ${on.click('removeEditExpenseReceipt', idx)} style="color:var(--os-text-bad);" title="Remove receipt attachment">Remove</button>
       </div>
     </div>`;
-  }).join('');
+  }).join(''));
 }
 
 async function relinkEditExpenseReceipt(idx) {
@@ -424,7 +425,7 @@ function openEditExpense(type, bid, id) {
   // Populate dynamic category dropdown
   const catSelect = $('edit-exp-cat');
   if (catSelect) {
-    catSelect.innerHTML = TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+    draw(catSelect, TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join(''));
     // Fold legacy names (e.g. "Travel & Meals") so the picker preselects the current one.
     const editCat = canonicalExpenseCategory(exp.cat, 'Other');
     if (!TC_CATEGORIES.includes(editCat)) {
@@ -724,19 +725,19 @@ function showTripDetail(tripName) {
   if (rec?.purpose) recBits.push(`🎯 ${escapeHtml(rec.purpose)}`);
 
   $('tc-trip-detail-title').textContent = `✈ ${tripName}`;
-  $('tc-trip-detail-summary').innerHTML = `
+  draw($('tc-trip-detail-summary'), `
     <div style="display:flex;flex-direction:column;gap:8px;">
       <div>${count} expense${count === 1 ? '' : 's'} &bull; <span style="color:var(--os-dot-bad);font-weight:bold;">Trip total: -${fmt(total, baseCurrency)}</span></div>
       ${recBits.length ? `<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--os-muted);">${recBits.join('<span>·</span>')}</div>` : ''}
       ${rec?.notes ? `<div style="font-size:13px;color:var(--os-muted);font-style:italic;">${escapeHtml(rec.notes)}</div>` : ''}
       ${catPills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${catPills}</div>` : ''}
     </div>
-  `;
-  $('tc-trip-detail-body').innerHTML = rows
+  `);
+  draw($('tc-trip-detail-body'), rows
     || `<tr><td colspan="7" style="text-align:center;color:var(--os-muted);padding:26px 12px;font-size:13px;">
           <div style="margin-bottom:10px;">No expenses assigned to this trip yet.</div>
           <button class="btn gold" ${on.click('logExpenseForTrip')}>➕ Log the first expense</button>
-        </td></tr>`;
+        </td></tr>`);
   openM('tc-trip-detail');
 }
 
@@ -824,8 +825,8 @@ function showCategoryDetail(catName) {
   const limitNote = rate < 1
     ? ` · <span style="color:var(--os-muted);">Spent ${fmt(spent, baseCurrency)}, ${Math.round(rate * 100)}% deductible (CRA limit)</span>`
     : '';
-  $('tc-cat-detail-summary').innerHTML = `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--os-text-bad);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`;
-  $('tc-cat-detail-body').innerHTML = rows;
+  draw($('tc-cat-detail-summary'), `${count} transaction${count === 1 ? '' : 's'} · <span style="color:var(--os-text-bad);font-weight:bold;">${rate < 1 ? 'Deductible' : 'Total'}: - ${fmt(total, baseCurrency)}</span>${limitNote}`);
+  draw($('tc-cat-detail-body'), rows);
   openM('tc-cat-detail');
 }
 
@@ -1255,11 +1256,11 @@ function renderExpenseRules() {
   _wireRulesCard();
 
   const select = document.getElementById('tc-rule-cat');
-  if (select && !select.options.length) select.innerHTML = categoryOptions('Software & Subscriptions');
+  if (select && !select.options.length) draw(select, categoryOptions('Software & Subscriptions'));
 
   const rules = cleanExpenseRules(TAX_CENTER.expenseRules);
   if (!rules.length) {
-    list.innerHTML = '<div class="empty-state" style="padding:1rem;">No rules yet. Try one for a shop you buy from often, like "Canva" under Software &amp; Subscriptions.</div>';
+    draw(list, '<div class="empty-state" style="padding:1rem;">No rules yet. Try one for a shop you buy from often, like "Canva" under Software &amp; Subscriptions.</div>');
     return;
   }
   const rows = [...rules]
@@ -1273,7 +1274,7 @@ function renderExpenseRules() {
         <button type="button" class="btn danger-btn sm" data-action="rules.remove" data-id="${id}" aria-label="Remove the rule for ${name}">Remove</button>
       </li>`;
     }).join('');
-  list.innerHTML = `<ul class="tc-rules" aria-label="Your sorting rules">${rows}</ul>`;
+  draw(list, `<ul class="tc-rules" aria-label="Your sorting rules">${rows}</ul>`);
 }
 
 // ── Tax Centre keyboard shortcuts ──────────────────────────────────────

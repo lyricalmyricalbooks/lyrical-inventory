@@ -1,4 +1,5 @@
 // Settings, Letterhead: a letter on the press's own stationery, kept on this device, previewed as it is typed, and printed.
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { normalizeLetterhead, renderLetterhead, renderLetterheadElement, sanitizeLetterheadNode } from '../lib/letterhead.js';
 import { readJson, writeJson } from '../data/device.js';
@@ -27,7 +28,7 @@ function loadLetterhead() {
   if (letterheadLoaded) return;
   const saved = readLetterhead();
   LETTERHEAD_FIELDS.forEach(field => { if ($('lh-' + field)) $('lh-' + field).value = saved[field]; });
-  if ($('lh-body')) $('lh-body').innerHTML = saved.bodyHtml || escapeHtml(saved.body).replace(/\r\n|\n|\r/g, '<br>');
+  if ($('lh-body')) draw($('lh-body'), saved.bodyHtml || escapeHtml(saved.body).replace(/\r\n|\n|\r/g, '<br>'));
   letterheadLogo = saved.logo;
   letterheadLoaded = true;
   previewLetterhead();

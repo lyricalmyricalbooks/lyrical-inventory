@@ -8,6 +8,7 @@ import {
 } from './stripe-payments.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
 import { notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
 import { readJson, readStoredList, storageRead, storageSet, writeJson } from '../data/device.js';
@@ -349,9 +350,9 @@ function renderStripeSaleAutoToggle() {
     const rows = Object.entries(codes)
       .map(([id, code]) => ({ code, title: BOOKS[id]?.title || id }))
       .sort((a, b) => a.title.localeCompare(b.title));
-    list.innerHTML = rows.length
+    draw(list, rows.length
       ? rows.map(r => `<li><span class="sale-code">${escapeHtml(r.code)}</span><span>${escapeHtml(r.title)}</span></li>`).join('')
-      : '<li class="sale-codes-empty">Add a book to your catalogue to get its code.</li>';
+      : '<li class="sale-codes-empty">Add a book to your catalogue to get its code.</li>');
   }
 }
 

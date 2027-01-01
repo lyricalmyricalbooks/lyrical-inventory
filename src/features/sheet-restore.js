@@ -13,6 +13,7 @@ import { sheetDay, today } from '../lib/calendar-day.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { reconcileConsignmentMirrors } from '../lib/consignment.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { deriveOnHand, recalculateBookStatsFromHistory } from '../lib/inventory.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
@@ -151,13 +152,13 @@ export async function restoreBookDataFromSheets() {
       if (duplicateIds.size > 0) {
         summaryText += `<br><span style="color:var(--os-text-warn);font-weight:600;">⚠ Note: ${duplicateIds.size} duplicate event/order IDs detected in the spreadsheet (marked below). Only the last entry for each ID will be imported.</span>`;
       }
-      summary.innerHTML = summaryText;
+      draw(summary, summaryText);
     }
 
     const warnBox = $('import-warning-box');
     if (warnBox) {
       warnBox.classList.add('is-danger');
-      warnBox.innerHTML = '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.';
+      draw(warnBox, '<strong>This replaces everything recorded for this book</strong>: its sales, history and shop records become what is in the Google Sheet.');
     }
 
     const confirmBtn = $('import-confirm-btn');
@@ -168,7 +169,7 @@ export async function restoreBookDataFromSheets() {
     setImportReady(true);
 
     // Build preview table rows
-    $('import-preview-body').innerHTML = recordRows.map(r => {
+    draw($('import-preview-body'), recordRows.map(r => {
       const type = r.Type || 'order';
       const eventNum = r['Event/Num'] || '—';
       const date = parseAndValidateDate(r.Date);
@@ -200,7 +201,7 @@ export async function restoreBookDataFromSheets() {
           <td style="font-size:12.5px;color:var(--os-muted);">${escapeHtml(notes)}</td>
           <td>${badge}</td>
         </tr>`;
-    }).join('');
+    }).join(''));
 
     openM('import');
   } catch (err) {

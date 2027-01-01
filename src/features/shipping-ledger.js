@@ -8,6 +8,7 @@ import {
   orderAddressPatch, persistableVerification, storedVerificationIsCurrent, verificationVerdict,
 } from '../lib/address-verification.js';
 import { normalizeCountryCode, REGION_LABELS } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import {
@@ -100,7 +101,7 @@ async function verifyLedgerOrderAddress(bookId, orderIdentifier) {
   if (!order) { showToast('That order could not be found', 'err'); return; }
 
   const cell = document.querySelector(`[data-verify-cell="${CSS.escape(`${bookId}|${orderIdentifier}`)}"]`);
-  if (cell) cell.innerHTML = '<span class="ship-verify-pill checking">Checking…</span>';
+  if (cell) draw(cell, '<span class="ship-verify-pill checking">Checking…</span>');
 
   try {
     const { skipped, blocker, result } = await verifyOrderAddressRecord(token, order, bookId);
@@ -152,7 +153,7 @@ async function batchVerifyLedgerAddresses() {
   const CHUNK_SIZE = 5;
 
   for (let i = 0; i < selected.length; i += CHUNK_SIZE) {
-    if (status) status.innerHTML = `Verifying ${Math.min(i + CHUNK_SIZE, selected.length)}/${selected.length}…`;
+    if (status) draw(status, `Verifying ${Math.min(i + CHUNK_SIZE, selected.length)}/${selected.length}…`);
     const chunk = selected.slice(i, i + CHUNK_SIZE);
     // Sequential by design: the awaits are the rate limiter.
     const outcomes = await Promise.all(chunk.map(async ({ bookId, order }) => {
@@ -178,7 +179,7 @@ async function batchVerifyLedgerAddresses() {
     showToast('Verified, but the results could not be saved. Please try again.', 'err');
   }
 
-  if (status) { status.disabled = false; status.innerHTML = priorLabel ?? '⌖ Verify addresses'; }
+  if (status) { status.disabled = false; draw(status, priorLabel ?? '⌖ Verify addresses'); }
 
   const notes = [
     `Verified ${checked.length} address${checked.length === 1 ? '' : 'es'}`,

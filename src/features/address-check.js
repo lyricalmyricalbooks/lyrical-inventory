@@ -8,6 +8,7 @@ import {
   buildLegacyValidationPayload, describeShippoError, normalizeAddressVerification, SHIPPO_ADDRESSES_V1_URL,
   SHIPPO_VALIDATE_V2_URL, shouldAutoVerify, verificationVerdict,
 } from '../lib/address-verification.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
@@ -165,12 +166,12 @@ function renderDestinationVerification() {
   if (_destVerification.pending) {
     panel.hidden = false;
     panel.className = 'addr-verify pending';
-    panel.innerHTML = `<div class="addr-verify-skeleton" role="status" aria-live="polite">
+    draw(panel, `<div class="addr-verify-skeleton" role="status" aria-live="polite">
       <span class="sr-only">Checking this address with Shippo…</span>
       <span class="addr-verify-skeleton-bar wide"></span>
       <span class="addr-verify-skeleton-bar"></span>
       <span class="addr-verify-skeleton-bar narrow"></span>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -189,7 +190,7 @@ function renderDestinationVerification() {
 
   panel.hidden = false;
   panel.className = `addr-verify ${tone}${stale ? ' stale' : ''}`;
-  panel.innerHTML = `
+  draw(panel, `
     <div class="addr-verify-head">
       <span class="addr-verify-badge ${tone}">${escapeHtml(verdict.icon)} ${escapeHtml(verdict.label)}</span>
       <span class="addr-verify-meta">${escapeHtml(meta)}</span>
@@ -201,7 +202,7 @@ function renderDestinationVerification() {
     <p class="addr-verify-summary">${escapeHtml(verdict.summary)}</p>
     ${renderVerificationReasons(result.reasons)}
     ${stale ? '' : renderVerificationCorrections(result.corrections)}
-  `;
+  `);
 }
 
 /** Re-renders so an edit flips the panel to its stale state as it is typed. */
@@ -462,13 +463,13 @@ function renderAddressSuggestions() {
   const input = $('st-street1');
   if (!box || !input) return;
   if (!_suggestions.length) { closeAddressSuggestions(); return; }
-  box.innerHTML = `${_suggestions.map((item, index) => `
+  draw(box, `${_suggestions.map((item, index) => `
     <div class="addr-suggest-item${index === _suggestActive ? ' is-active' : ''}" role="option" id="st-street1-opt-${index}"
       aria-selected="${index === _suggestActive}" data-action="ship.pickSuggestion" data-index="${index}">
       <span class="addr-suggest-line">${escapeHtml(item.label)}${item.hasNumber ? '' : ' <span class="addr-suggest-hint">add the house number</span>'}</span>
       <span class="addr-suggest-detail">${escapeHtml(item.detail)}</span>
     </div>`).join('')}
-    <div class="addr-suggest-credit" aria-hidden="true">Suggestions from OpenStreetMap — check the house number</div>`;
+    <div class="addr-suggest-credit" aria-hidden="true">Suggestions from OpenStreetMap — check the house number</div>`);
   box.hidden = false;
   input.setAttribute('aria-expanded', 'true');
   if (_suggestActive >= 0) input.setAttribute('aria-activedescendant', `st-street1-opt-${_suggestActive}`);

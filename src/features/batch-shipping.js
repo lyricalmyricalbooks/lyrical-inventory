@@ -15,6 +15,7 @@ import {
 import { findExistingLabel } from '../lib/carriers/label-duplicate-guard.js';
 import { pendingShippoPurchases } from '../lib/carriers/shippo-recovery.js';
 import { SHIPPO_RATE_MAX_AGE_MS, toShippoParcel } from '../lib/carriers/shippo-rules.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { describeParcelPlan, orderParcelPlan, parcelLinesFromLedgerEntry } from '../lib/order-parcel-prefill.js';
@@ -162,17 +163,17 @@ function renderBatchShipping() {
 
   const picked = rows.filter(r => r.selected && canTick(r));
   if (phase === 'idle') {
-    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Cancel</button>
-      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('checkBatchOrders')}>Check ${picked.length} order${picked.length === 1 ? '' : 's'}</button>`;
+    draw(footer, `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Cancel</button>
+      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('checkBatchOrders')}>Check ${picked.length} order${picked.length === 1 ? '' : 's'}</button>`);
   } else if (phase === 'review') {
-    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Not now</button>
-      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('buyBatchLabels')}>Buy ${picked.length} label${picked.length === 1 ? '' : 's'} · ${escapeHtml(describeBatchTotal(picked))}</button>`;
+    draw(footer, `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Not now</button>
+      <button class="btn gold" type="button" ${picked.length ? '' : 'disabled'} ${on.click('buyBatchLabels')}>Buy ${picked.length} label${picked.length === 1 ? '' : 's'} · ${escapeHtml(describeBatchTotal(picked))}</button>`);
   } else if (phase === 'done') {
     const printable = rows.filter(r => r.status === 'bought' && r.labelUrl).length;
-    footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Close</button>`
-      + (printable ? `<button class="btn gold" type="button" ${on.click('printBatchLabels')}><span aria-hidden="true">🖨️</span> Print all ${printable} label${printable === 1 ? '' : 's'}</button>` : '');
+    draw(footer, `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Close</button>`
+      + (printable ? `<button class="btn gold" type="button" ${on.click('printBatchLabels')}><span aria-hidden="true">🖨️</span> Print all ${printable} label${printable === 1 ? '' : 's'}</button>` : ''));
   } else {
-    footer.innerHTML = `<button class="btn" type="button" disabled>${phase === 'buying' ? 'Buying…' : 'Checking…'}</button>`;
+    draw(footer, `<button class="btn" type="button" disabled>${phase === 'buying' ? 'Buying…' : 'Checking…'}</button>`);
   }
 }
 

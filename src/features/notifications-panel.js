@@ -10,6 +10,7 @@ import { webScanRelativeTime } from './website-orders.js';
 import { callList, now, on } from '../lib/actions.js';
 import { isUrgent } from '../lib/attention-signals.js';
 import { initDeviceNotify, renderDeviceNotifySwitches, setAppIconBadge, setDeviceNotifyOpener } from '../lib/device-notify.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog, openM } from '../lib/modal.js';
 import {
@@ -123,7 +124,7 @@ export function renderRailLatestNotifications() {
   const latest = readNotificationLog().filter(item => !shownAbove.has(item.kind)).slice(0, RAIL_LATEST_LIMIT);
   wrap.hidden = !latest.length;
   const review = reviewQueueSnapshot().summary;
-  host.innerHTML = latest.map(item => notificationLogItemHtml(item, review, signals)).join('');
+  draw(host, latest.map(item => notificationLogItemHtml(item, review, signals)).join(''));
 }
 
 function renderNotificationsPanel() {
@@ -132,21 +133,21 @@ function renderNotificationsPanel() {
   const list = readNotificationLog();
   const review = reviewQueueSnapshot().summary;
   if (!list.length) {
-    host.innerHTML = `<div class="empty-state rail-empty">
+    draw(host, `<div class="empty-state rail-empty">
         <div class="e-icon" aria-hidden="true">🔔</div>
         <strong>No notifications yet</strong>
         <span>When the app records an order, follows a parcel, files a receipt or needs you for something, it will be listed here.</span>
-      </div>`;
+      </div>`);
     return;
   }
   const signals = openSignalsById();
   let lastDay = '';
-  host.innerHTML = list.map(item => {
+  draw(host, list.map(item => {
     const day = notificationDayLabel(item.at);
     const head = day !== lastDay ? `<div class="notif-log-day">${escapeHtml(day)}</div>` : '';
     lastDay = day;
     return head + notificationLogItemHtml(item, review, signals);
-  }).join('');
+  }).join(''));
 }
 
 /** Everywhere the history shows, after it changed. The window only while it is open. */

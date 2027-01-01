@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { openM } from '../lib/modal.js';
 import { storageRead, storageSet } from '../data/device.js';
@@ -250,17 +251,17 @@ export async function showWhatsNew(event) {
 
   const container = $('whats-new-list');
   if (!container) return;
-  container.innerHTML = '<div class="wn-state">Loading the latest changes…</div>';
+  draw(container, '<div class="wn-state">Loading the latest changes…</div>');
   markVersionSeen();
 
   try {
     const commits = await fetchRecentChanges();
     const changes = commits ? plainChanges(commits) : null;
-    container.innerHTML = changes?.length ? changesHtml(changes) : `
+    draw(container, changes?.length ? changesHtml(changes) : `
         <div class="wn-state">
           <strong>Couldn't load the list of changes.</strong>
           You may be offline. Your app is still up to date — try again when you're connected.
-        </div>`;
+        </div>`);
   } catch (err) {
     showToast(`❌ Error displaying changes: ${err.message}`, 'err');
     console.error('Error in showWhatsNew mapping:', err);

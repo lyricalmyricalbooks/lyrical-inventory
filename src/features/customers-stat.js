@@ -1,6 +1,7 @@
 // How many people have bought, and how many came back: the line on All books.
 import { _isCustomerSuppressed, buildCustomerList, mailingSubsArray } from './customers.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 
 // Audience snapshot for the Customers tab.
 export function renderCustomersStat(allCustomers) {
@@ -22,7 +23,7 @@ export function renderCustomersStat(allCustomers) {
   const mailable = Math.max(0, onList - unsubscribed);
   const conversion = buyers.length ? Math.round((onList / buyers.length) * 100) : 0;
   const stat = (label, val, hint, tone = '') => `<div class="audience-stat ${tone}"><span>${label}</span><strong>${val}</strong><em>${hint}</em></div>`;
-  host.innerHTML = `<section class="audience-summary-card" aria-label="Audience snapshot">
+  draw(host, `<section class="audience-summary-card" aria-label="Audience snapshot">
     <div class="audience-summary-copy">
       <div class="audience-summary-icon">👥</div>
       <div>
@@ -36,5 +37,5 @@ export function renderCustomersStat(allCustomers) {
       ${stat('On newsletter list', onList, `${mailable} can be emailed`)}
       ${stat('Unsubscribed', unsubscribed, 'never emailed')}
     </div>
-  </section>`;
+  </section>`);
 }

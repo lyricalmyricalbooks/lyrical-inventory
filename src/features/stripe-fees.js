@@ -16,6 +16,7 @@
 // throwing at click time.
 import { localDay, today } from '../lib/calendar-day.js';
 import { BOOK_LIST, states, defaultState } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { confirmDialog } from '../lib/modal.js';
 import { pushAppAlert } from '../lib/app-alert.js';
 import { integrationBackoffMs, noteIntegrationFailure, noteIntegrationSuccess } from '../lib/integration-watch.js';
@@ -484,7 +485,7 @@ export function renderStripeFeesReport() {
   if (_sfYear !== 'all' && !report.years.includes(_sfYear)) _sfYear = report.years[0] ?? 'all';
 
   const { cardsHtml } = renderStripeFeesCards(report, _sfYear, TAX_CENTER.businessExpenses || []);
-  wrap.innerHTML = cardsHtml || `<div class="sp-empty sp-empty-short"><span>Stripe has no balance activity on this account yet.</span></div>`;
+  draw(wrap, cardsHtml || `<div class="sp-empty sp-empty-short"><span>Stripe has no balance activity on this account yet.</span></div>`);
   wrap.style.display = '';
   _sfSyncActions();
 }
@@ -548,7 +549,7 @@ export async function fetchStripeFeesByYear() {
   const wrap = document.getElementById('stripe-fees-results-wrap');
   const key = (keyEl.value || '').trim() || _sfSavedKey();
   if (!key) { statusEl.textContent = 'Paste a Stripe restricted key first.'; _sfKeyEditing = true; renderStripeFeesReport(); keyEl.focus(); return; }
-  if (!/^(rk|sk)_/.test(key)) { statusEl.innerHTML = '<span class="sf-error">That doesn\'t look like a Stripe secret or restricted key. It should start with rk_ or sk_.</span>'; keyEl.focus(); return; }
+  if (!/^(rk|sk)_/.test(key)) { draw(statusEl, '<span class="sf-error">That doesn\'t look like a Stripe secret or restricted key. It should start with rk_ or sk_.</span>'); keyEl.focus(); return; }
   if (navigator.onLine === false) {
     statusEl.textContent = _sfReport
       ? "You're offline. Showing the last report fetched from Stripe; refresh once you're back online."
@@ -570,7 +571,7 @@ export async function fetchStripeFeesByYear() {
   const hadReport = !!_sfReport;
   if (!hadReport) {
     const em = document.getElementById('stripe-fees-empty'); if (em) em.hidden = true;
-    wrap.innerHTML = '<div class="sf-loading" aria-hidden="true"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>';
+    draw(wrap, '<div class="sf-loading" aria-hidden="true"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>');
     wrap.style.display = '';
   } else {
     wrap.classList.add('is-refreshing');
@@ -594,15 +595,15 @@ export async function fetchStripeFeesByYear() {
     _sfKeyEditing = false;
     renderStripeFeesReport();
 
-    statusEl.innerHTML = `<span class="sf-ok">✓ ${allTxns.length.toLocaleString()} transactions across ${_sfReport.years.length} year${_sfReport.years.length === 1 ? '' : 's'}. Your key is saved for next time.</span>
-      <span class="sf-hint">Check it against Stripe: <a href="https://dashboard.stripe.com/reports/balance" target="_blank" rel="noopener">Balance report</a> (set the dates to one calendar year).</span>`;
+    draw(statusEl, `<span class="sf-ok">✓ ${allTxns.length.toLocaleString()} transactions across ${_sfReport.years.length} year${_sfReport.years.length === 1 ? '' : 's'}. Your key is saved for next time.</span>
+      <span class="sf-hint">Check it against Stripe: <a href="https://dashboard.stripe.com/reports/balance" target="_blank" rel="noopener">Balance report</a> (set the dates to one calendar year).</span>`);
   } catch (e) {
     const msg = String(e.message || e);
     let hint = '';
     if (/Failed to fetch|NetworkError|CORS/i.test(msg)) {
       hint = '<span class="sf-hint">Your browser couldn\'t reach Stripe. Check your connection; if it keeps happening, run <code>scripts/stripe-fees-by-year.js</code> on a computer instead.</span>';
     }
-    statusEl.innerHTML = `<span class="sf-error">Couldn't fetch from Stripe: ${escapeHtml(msg)}</span>${hint}${hadReport ? '<span class="sf-hint">Still showing the last report.</span>' : ''}`;
+    draw(statusEl, `<span class="sf-error">Couldn't fetch from Stripe: ${escapeHtml(msg)}</span>${hint}${hadReport ? '<span class="sf-hint">Still showing the last report.</span>' : ''}`);
     if (!hadReport) { wrap.innerHTML = ''; wrap.style.display = 'none'; const em = document.getElementById('stripe-fees-empty'); if (em) em.hidden = false; }
   } finally {
     btn.disabled = false;
@@ -764,7 +765,7 @@ export async function insertStripeFeesIntoLedger() {
   renderStripeFeesReport();
   showToast(`✓ Stripe fees: ${inserted} added${updated ? `, ${updated} updated` : ''}`, 'ok');
   const statusEl = document.getElementById('stripe-fees-status');
-  if (statusEl) statusEl.innerHTML = `<span class="sf-ok">✓ Ledger updated: ${inserted} added${updated ? `, ${updated} updated` : ''} (${totalCad.toFixed(2)} CAD).</span>`;
+  if (statusEl) draw(statusEl, `<span class="sf-ok">✓ Ledger updated: ${inserted} added${updated ? `, ${updated} updated` : ''} (${totalCad.toFixed(2)} CAD).</span>`);
 }
 
 // ─── Stripe fees, filed on a fortnightly clock ────────────────────────────
@@ -901,7 +902,7 @@ export async function reconcileStripeAgainstSales() {
   const rows = window._stripeFeesLedgerData || [];
   const wrap = document.getElementById('stripe-fees-reconcile-wrap');
   if (!rows.length) { showToast('Fetch the report from Stripe first.', 'warn'); return; }
-  if (wrap) { wrap.style.display = ''; wrap.innerHTML = '<p class="sp-foot" role="status">Comparing Stripe with your recorded sales…</p>'; }
+  if (wrap) { wrap.style.display = ''; draw(wrap, '<p class="sp-foot" role="status">Comparing Stripe with your recorded sales…</p>'); }
   const currentYear = new Date().getFullYear();
 
   // Stripe gross customer payments per year, converted to CAD. A currency
@@ -938,7 +939,7 @@ export async function reconcileStripeAgainstSales() {
   }
 
   const years = [...new Set([...Object.keys(stripeByYear), ...Object.keys(salesByYear)].map(Number))].sort((a, b) => b - a);
-  if (!years.length) { if (wrap) wrap.innerHTML = '<p class="sp-foot">Neither Stripe nor your sales history has anything to compare yet.</p>'; return; }
+  if (!years.length) { if (wrap) draw(wrap, '<p class="sp-foot">Neither Stripe nor your sales history has anything to compare yet.</p>'); return; }
 
   // Not fmt(): bare figures under a CAD column heading, in the viewer's own number style.
   const fmtCad = (n) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -957,7 +958,7 @@ export async function reconcileStripeAgainstSales() {
   }).join('');
 
   // The heading and the Compare / Hide button sit over this in the all-years view.
-  if (wrap) wrap.innerHTML = `
+  if (wrap) draw(wrap, `
       <div class="sp-table">
         <table>
           <thead><tr><th>Year</th><th class="r">Stripe (CAD)</th><th class="r">Recorded (CAD)</th><th class="r">Difference</th><th class="r">Status</th></tr></thead>
@@ -965,7 +966,7 @@ export async function reconcileStripeAgainstSales() {
         </table>
       </div>
       <p class="sp-foot">A gap isn’t always a mistake: cash and PayPal sales, refunds, and payments not yet logged all show up here. Treat it as a pointer, not an exact tie-out. (Stripe’s side is converted to CAD at the year-end rate; your sales at each sale’s own date, as in the Tax Centre.)</p>
-      ${unconverted.length ? `<p class="sp-foot sp-state is-warn">Left out of Stripe collected because no exchange rate to CAD could be found yet: ${escapeHtml(unconverted.join(', '))}. Try again when you're online.</p>` : ''}`;
+      ${unconverted.length ? `<p class="sp-foot sp-state is-warn">Left out of Stripe collected because no exchange rate to CAD could be found yet: ${escapeHtml(unconverted.join(', '))}. Try again when you're online.</p>` : ''}`);
 }
 
 export async function clearStoredStripeKey() {

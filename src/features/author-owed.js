@@ -5,6 +5,7 @@ import { activeBook, getBook, getState } from '../core/store.js';
 import { exposeToPage } from '../lib/actions.js';
 import { expensesInSettleUp } from '../lib/artist-settlement.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { authorExpensesOwed, moneyTotalText } from '../lib/money-totals.js';
 import { fmt, fmtD } from '../lib/money.js';
@@ -62,11 +63,11 @@ export function renderArtistReimburseBanner() {
   $('arb-hint').textContent = !inSettle ? linkNote
     : inSettle === owed.length ? `${owed.length === 1 ? 'This' : 'These'} ${settleNote(owed.length)}`
       : `${inSettle} of these ${settleNote(inSettle)} · ${s.artistPaymentLink ? 'the rest go to your saved payment link' : 'add your payment link below for the rest'}`;
-  $('arb-items').innerHTML = owed.map(e => `
+  draw($('arb-items'), owed.map(e => `
     <div class="mbi-row">
       <div class="mbi-desc">${escapeHtml(e.desc)} · ${fmtD(e.date)} · <span class="metric-banner-cat">${escapeHtml(e.cat)}</span></div>
       <div class="mbi-amt">${fmt(e.amount, cur)}</div>
-    </div>`).join('');
+    </div>`).join(''));
 }
 
 /** Let the page's buttons reach this. */

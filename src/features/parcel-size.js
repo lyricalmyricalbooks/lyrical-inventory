@@ -2,6 +2,7 @@
 // the parcel with the number of copies.
 import { activeBook, BOOK_LIST, BOOKS } from '../core/store.js';
 import { updateShippoCustomsTotalHint } from './customs.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, openM } from '../lib/modal.js';
 import { saveCatalogWithDeletions } from '../core/catalogue.js';
@@ -146,8 +147,8 @@ function openSaveBookPresetModal() {
   if (!select) return;
 
   const currentPresetVal = $('ship-preset-book')?.value || activeBook || (BOOK_LIST[0]?.id || '');
-  select.innerHTML = '<option value="">— Select a catalogue book to update —</option>' +
-    BOOK_LIST.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === currentPresetVal ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.id)})</option>`).join('');
+  draw(select, '<option value="">— Select a catalogue book to update —</option>' +
+    BOOK_LIST.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === currentPresetVal ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.id)})</option>`).join(''));
 
   renderSaveBookPresetPreview();
   openM('save-book-preset');
@@ -182,7 +183,7 @@ function renderSaveBookPresetPreview() {
     ? `<div class="sbp-scale-note" style="margin-top:10px;padding:8px 10px;background:var(--os-inset);border-radius:var(--os-r-field);font-size:12.5px;color:var(--os-ink);line-height:1.45;">ℹ Automatically normalized per copy from total quantity of <strong>${qty}</strong>: single-copy height is <strong>${formattedHeight} ${escapeHtml(dimUnit)}</strong> and weight is <strong>${formattedWeight} ${escapeHtml(weightUnit)}</strong>.</div>`
     : '';
 
-  preview.innerHTML = `
+  draw(preview, `
     <div class="sbp-spec-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--os-tile);border:1px solid var(--os-hair);border-radius:var(--os-r-field);padding:10px 12px;">
       <div class="sbp-spec-item" style="display:flex;flex-direction:column;gap:2px;">
         <label style="font-size:12.5px;font-weight:700;color:var(--os-muted);">Dimensions (Per Copy)</label>
@@ -210,7 +211,7 @@ function renderSaveBookPresetPreview() {
       </div>
     </div>
     ${scalingNote}
-  `;
+  `);
 }
 
 /**

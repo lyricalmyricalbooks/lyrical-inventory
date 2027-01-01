@@ -3,6 +3,7 @@
 // already worked out; it never changes a record.
 import { BOOKS } from '../core/store.js';
 import { localDayPlus } from '../lib/calendar-day.js';
+import { draw } from '../lib/draw.js';
 import { folioIconFor } from '../lib/folio-icons.js';
 import { escapeHtml } from '../lib/html.js';
 import { moreIconHtml } from '../lib/more-icons.js';
@@ -81,7 +82,7 @@ function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks,
   // One book owed: straight to its stores. Several: the all-books list.
   const owedAttrs = owingBooks.length === 1 ? `data-action="nav.book" data-book="${escapeHtml(String(owingBooks[0]))}" data-go="consignment"`
     : owingBooks.length ? 'data-action="nav.book" data-book="all"' : 'data-action="nav.tab" data-go="consignment"';
-  host.innerHTML = `<button type="button" class="bn-tile bn-wide" data-action="nav.tab" data-go="history">
+  draw(host, `<button type="button" class="bn-tile bn-wide" data-action="nav.tab" data-go="history">
       <span class="bn-tile-head"><span class="bn-label">${span.label}</span><span class="bn-go">History ›</span></span>
       <strong class="bn-big">${span.sales.sales ? escapeHtml(totalsText(span.sales.totals)) : 'No sales yet'}</strong>
       <span class="bn-sub">${plural(span.sales.sales, 'sale', 'sales')} · ${plural(span.sales.units, 'copy', 'copies')}</span>
@@ -97,9 +98,9 @@ function renderTodayBento({ books, stock, titles, owed, storesOwing, owingBooks,
       <span class="bn-tile-ic" aria-hidden="true">${moreIconHtml('consignment')}</span>
       <span class="bn-label">Stores owe you</span>
       <strong class="bn-mid">${escapeHtml(owed || 'Nothing')}</strong><span class="bn-sub">${storesOwing ? `From ${plural(storesOwing, 'store', 'stores')}` : 'Every store is settled'}</span>
-    </button>`;
+    </button>`);
   const shelf = $('today-covers');
-  if (shelf) shelf.innerHTML = books.slice(0, 4).map((b, i) => coverHtml(BOOKS[b.id], i)).join('');
+  if (shelf) draw(shelf, books.slice(0, 4).map((b, i) => coverHtml(BOOKS[b.id], i)).join(''));
 }
 
 /** Dashboard: the stock ring, the revenue tile's twelve months, and the book's cover. */
@@ -117,7 +118,7 @@ function renderDashBento({ id, book, state }) {
   const units = unitsByStep([{ hist: state.hist }], months.map(m => m.key), monthOf);
   put('#d-revenue-kpi', 'bn-bars-slot', `${barsHtml(units, months.map(m => m.name), 'Copies sold each month for the last twelve months')}<span class="bn-axis" aria-hidden="true"><span>${months[0].name}</span><span>Copies sold each month</span><span>${months[11].name}</span></span>`);
   const cover = $('bc-cover-dash');
-  if (cover) cover.innerHTML = coverHtml(book, Math.max(0, Object.keys(BOOKS).indexOf(id)));
+  if (cover) draw(cover, coverHtml(book, Math.max(0, Object.keys(BOOKS).indexOf(id))));
   // The extra figures are open on a wide screen, where there is room for them.
   const more = document.querySelector('#tab-dashboard .kpi-more');
   if (more && !more.dataset.placed) { more.dataset.placed = '1'; more.open = window.matchMedia('(min-width: 1024px)').matches; }
@@ -220,13 +221,13 @@ function renderExpenseTiles({ expenses, currency, codeOf, owed, owedCount, money
   const ranked = [...kinds].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const shown = ranked.length > 5 ? [...ranked.slice(0, 4), ['Everything else', ranked.slice(4).reduce((n, [, v]) => n + v, 0)]] : ranked;
   const all = shown.reduce((n, [, v]) => n + v, 0) || 1;
-  host.innerHTML = `<div class="bn-stat bn-split"><span class="bn-label">Spent on this book</span><strong class="bn-big">${escapeHtml([...totals].filter(([, v]) => v > 0).map(([c, v]) => money(v, c)).join(' + ') || '—')}</strong>
+  draw(host, `<div class="bn-stat bn-split"><span class="bn-label">Spent on this book</span><strong class="bn-big">${escapeHtml([...totals].filter(([, v]) => v > 0).map(([c, v]) => money(v, c)).join(' + ') || '—')}</strong>
       <span class="bn-split-track" aria-hidden="true">${shown.map(([, v], i) => `<i class="is-s${i}" style="width:${(v / all * 100).toFixed(1)}%"></i>`).join('')}</span>
       <ul class="bn-legend">${shown.map(([k, v], i) => `<li><i class="is-s${i}" aria-hidden="true"></i>${escapeHtml(k)} <b>${Math.round(v / all * 100)}%</b></li>`).join('')}</ul></div>
     ${statTilesHtml([
     { label: 'Waiting to be paid back', value: owed || 'Nothing', sub: owedCount ? `${owedCount} ${owedCount === 1 ? 'expense' : 'expenses'} the author covered` : 'The author is square', tone: 'apricot', icon: 'payments', waiting: owedCount > 0 },
     { label: 'Logged so far', value: expenses.length, sub: expenses.length === 1 ? 'expense on this book' : 'expenses on this book', tone: 'sky', icon: 'receipt-doc' },
-  ])}`;
+  ])}`);
 }
 
 /** Customers: how many buyers, how many came back, how many hear from you. */
@@ -237,11 +238,11 @@ function renderCustomerTiles(buyers, onList) {
   const again = buyers.filter(b => b.orders > 1).length;
   const list = buyers.filter(b => onList(b.email)).length;
   host.hidden = !n;
-  host.innerHTML = n ? statTilesHtml([
+  draw(host, n ? statTilesHtml([
     { label: 'Buyers', value: n, sub: 'with an email address', tone: 'mint', icon: 'customers' },
     { label: 'Came back', value: again, sub: `${Math.round(again / n * 100)}% bought more than once`, tone: 'lilac', icon: 'rotate' },
     { label: 'On your newsletter list', value: list, sub: list < n ? `${n - list} not added yet` : 'Everyone is on it', tone: 'sky', icon: 'mail' },
-  ]) : '';
+  ]) : '');
 }
 
 /** What a send, sale or return will move, before it is saved: one tile per shelf (from, to) and one for the money.

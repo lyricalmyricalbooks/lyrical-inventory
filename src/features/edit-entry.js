@@ -13,6 +13,7 @@ import { chanLabel } from '../lib/channel-colors.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { ledgerSaleIndexForHistMirror } from '../lib/consignment.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { fmt, roundCents } from '../lib/money.js';
@@ -83,9 +84,8 @@ export function openEditHist(idx) {
       const kept = s.artistPayouts[pIdx];
       const amt = roundCents((Number(kept.amount) || 0) + (Number(kept.forgivenCut) || 0));
       settleZone.style.display = '';
-      $('edit-settle-body').innerHTML =
-        `This sale was settled as <strong>artist keeps all</strong> — the artist kept ${fmt(amt, book.currency)} and your cut was forgiven. ` +
-        `If they later forwarded the full amount, record it to reverse that payout so the publisher holds the cash and the artist is owed their normal share.`;
+      draw($('edit-settle-body'), `This sale was settled as <strong>artist keeps all</strong> — the artist kept ${fmt(amt, book.currency)} and your cut was forgiven. ` +
+        `If they later forwarded the full amount, record it to reverse that payout so the publisher holds the cash and the artist is owed their normal share.`);
     } else {
       settleZone.style.display = 'none';
     }

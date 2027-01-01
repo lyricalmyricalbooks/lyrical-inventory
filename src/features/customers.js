@@ -38,6 +38,7 @@ import { cloud } from '../data/cloud.js';
 import { readJson, readStoredList, storageGet, writeJson } from '../data/device.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { sheetsUrl } from '../core/sheet-address.js';
 import { showToast } from '../lib/toast.js';
 import { openCallScreen } from '../core/lazy-screens.js';
@@ -277,7 +278,7 @@ export function renderMailingList() {
   }
   const countEl = $('ml-count');
   if (countEl) countEl.textContent = `${subs.length} subscriber${subs.length === 1 ? '' : 's'}` + (unsub ? ` · ${unsub} unsubscribed (excluded from sends)` : '');
-  body.innerHTML = subs.length
+  const rows = subs.length
     ? subs.map(s => {
       const sup = _isCustomerSuppressed(s.email);
       const emailCell = sup
@@ -301,6 +302,7 @@ export function renderMailingList() {
           </div>
         </div>
       </td></tr>`;
+  draw(body, rows);
 }
 
 export function focusMailingListAdd() {
@@ -825,7 +827,7 @@ export function renderCustomersAudience() {
   // The look sheets lay a table with buyers in it out as rows. A class, not
   // `:has(.cust-actions-cell)`: that made the browser restyle every screen.
   body.closest('table')?.classList.toggle('cust-tbl', list.length > 0);
-  body.innerHTML = list.length
+  const rows = list.length
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);
       const emailCell = sup
@@ -851,6 +853,7 @@ export function renderCustomersAudience() {
       </tr>`;
     }).join('')
     : `<tr class="sys-empty-row"><td colspan="9">${_custEmptyHtml(all.length, activeFilters)}</td></tr>`;
+  draw(body, rows);
 }
 
 /**

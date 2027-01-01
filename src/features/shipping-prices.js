@@ -3,6 +3,7 @@
 import { activeBook, BOOK_LIST, getState } from '../core/store.js';
 import { websiteOrdersForPricing } from './shipping-followups.js';
 import { shipmentRegion } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { storageRead, storageSet } from '../data/device.js';
 import { REGION_NAMES, shippingPriceCheck } from '../lib/shipping-price-check.js';
@@ -578,7 +579,7 @@ function updateShippingSimulation() {
 
   const book = BOOK_LIST.find(b => b.id === bookId);
   if (!book) {
-    simResultsPanel.innerHTML = '<div style="color:var(--os-muted); font-style:italic;">Select a valid book to simulate.</div>';
+    draw(simResultsPanel, '<div style="color:var(--os-muted); font-style:italic;">Select a valid book to simulate.</div>');
     return;
   }
 
@@ -626,7 +627,7 @@ function updateShippingSimulation() {
   // Not fmt(): this panel prints "$12.00 CAD" (symbol and code, no grouping).
   const formatCcy = (val) => `$${val.toFixed(2)} CAD`;
 
-  simResultsPanel.innerHTML = `
+  draw(simResultsPanel, `
     <div style="display:flex; flex-direction:column; gap:12px; height:100%; justify-content:space-between;">
       <div>
         <!-- Billed Weight & Band Meta Bar -->
@@ -666,7 +667,7 @@ function updateShippingSimulation() {
         </div>
       </div>
     </div>
-  `;
+  `);
 }
 
 export {

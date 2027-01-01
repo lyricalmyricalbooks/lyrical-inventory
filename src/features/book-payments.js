@@ -2,6 +2,7 @@
 // methods accepted everywhere or for one book. Read once at start-up and written to the cloud and this device together.
 import { BOOKS, BOOK_LIST, activeBook } from '../core/store.js';
 import { applyBreakEvenTierMove, breakEvenTierMove, readProductionCostInput } from '../lib/breakeven.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { fmt } from '../lib/money.js';
@@ -29,7 +30,7 @@ const PAYMENT_METHODS = [
 export function _renderProductionCostFields() {
   const container = $('production-cost-fields');
   if (!container) return;
-  container.innerHTML = BOOK_LIST.map(book => `
+  draw(container, BOOK_LIST.map(book => `
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;min-width:220px;">
         <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
@@ -42,7 +43,7 @@ export function _renderProductionCostFields() {
           <input type="number" inputmode="decimal" id="pc-${book.id}" value="${book.productionCost || ''}" placeholder="0.00" step="0.01" min="0">
         </div>
       </div>
-    </div>`).join('');
+    </div>`).join(''));
 }
 
 export function confirmProductionCostsCleared(titles) {
@@ -114,7 +115,7 @@ export async function saveProductionCosts() {
 export function _renderPaymentLinkFields() {
   const container = $('payment-link-fields');
   if (!container) return;
-  container.innerHTML = BOOK_LIST.map(book => `
+  draw(container, BOOK_LIST.map(book => `
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;min-width:200px;">
         <div style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(book.accent || '')};flex-shrink:0;"></div>
@@ -123,7 +124,7 @@ export function _renderPaymentLinkFields() {
       <div class="form-group" style="flex:1;margin:0;">
         <input type="text" id="pl-${book.id}" value="${escapeHtml(book.paymentLink || '')}" placeholder="https://paypal.me/… or email@interac.ca">
       </div>
-    </div>`).join('');
+    </div>`).join(''));
 }
 
 export async function savePaymentLinks() {
@@ -180,7 +181,7 @@ export function renderPaymentConfig() {
   // Global Website list
   const globalList = $('pm-global-list');
   if (globalList) {
-    globalList.innerHTML = PAYMENT_METHODS.map(m => {
+    draw(globalList, PAYMENT_METHODS.map(m => {
       const checked = WEBSITE_PAYMENT_METHODS.includes(m.id) ? 'checked' : '';
       return `
         <label class="pm-toggle-row">
@@ -194,14 +195,14 @@ export function renderPaymentConfig() {
           </span>
         </label>
       `;
-    }).join('');
+    }).join(''));
   }
 
   // Populate book selector dropdown
   const bookSelect = $('pm-book-select');
   if (bookSelect) {
     const currentVal = bookSelect.value || pmSelectedBookId || (BOOK_LIST[0]?.id || '');
-    bookSelect.innerHTML = BOOK_LIST.map(b => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join('');
+    draw(bookSelect, BOOK_LIST.map(b => `<option value="${b.id}">${escapeHtml(b.title)}</option>`).join(''));
     bookSelect.value = currentVal;
     pmSelectedBookId = currentVal;
   }
@@ -234,7 +235,7 @@ export function renderBookPaymentConfig() {
   if (bookList) {
     const activeMethods = useGlobal ? WEBSITE_PAYMENT_METHODS : (book.acceptedMethods || ['stripe', 'paypal', 'interac', 'cash_card']);
 
-    bookList.innerHTML = PAYMENT_METHODS.map(m => {
+    draw(bookList, PAYMENT_METHODS.map(m => {
       const checked = activeMethods.includes(m.id) ? 'checked' : '';
       const disabled = useGlobal ? 'disabled' : '';
       return `
@@ -249,7 +250,7 @@ export function renderBookPaymentConfig() {
           </span>
         </label>
       `;
-    }).join('');
+    }).join(''));
   }
 }
 

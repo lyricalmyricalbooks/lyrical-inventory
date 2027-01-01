@@ -10,6 +10,7 @@ import { onShippoBookPresetChange, scaleShippoSpecsForQty } from './parcel-size.
 import { getFallbackShippingPhone } from './shipping-orders.js';
 import { calculateShippoRates, shippoRateFormState } from './shippo-rates.js';
 import { resolveCountryCode } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { describeParcelPlan, orderParcelPlan } from '../lib/order-parcel-prefill.js';
 import { normalizeShippingOrderNumber } from '../lib/shipping-reconciliation.js';
@@ -124,7 +125,7 @@ function renderOrderPrefillSummary(state) {
 
   if (quoting) pills.push('<span class="pill">Fetching rates…</span>');
 
-  host.innerHTML = `<span class="ship-prefill-order">${escapeHtml(label)}</span>${pills.join('')}`;
+  draw(host, `<span class="ship-prefill-order">${escapeHtml(label)}</span>${pills.join('')}`);
   host.style.display = 'flex';
 }
 

@@ -19,6 +19,7 @@
 // file is the wiring and the "From your website" card on the Orders tab.
 //
 // Nothing here runs at import time (see tests/features-boundary.test.js).
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { promptDialog } from '../lib/modal.js';
 import { fmt, fmtD, getSym, normalizeCurrencyCode } from '../lib/money.js';
@@ -1261,12 +1262,12 @@ export function renderWebsiteLinkCard() {
   const chipEl = $('wl-state');
   if (chipEl) {
     chipEl.className = `wl-chip is-${s.tone}`;
-    chipEl.innerHTML = `<span aria-hidden="true">${s.glyph}</span> ${escapeHtml(s.word)}`;
+    draw(chipEl, `<span aria-hidden="true">${s.glyph}</span> ${escapeHtml(s.word)}`);
   }
   const statusEl = $('wl-status');
   if (statusEl && statusEl.textContent !== s.text) statusEl.textContent = s.text;
   const body = $('wl-body');
-  if (body) body.innerHTML = [factsHtml(), reviewHtml(), latestOrdersHtml(), shopBooksHtml(), detailDiffsHtml(), promisedHtml(), blockedHtml(), unlinkedHtml(), storageHtml(), testsHtml()].join('');
+  if (body) draw(body, [factsHtml(), reviewHtml(), latestOrdersHtml(), shopBooksHtml(), detailDiffsHtml(), promisedHtml(), blockedHtml(), unlinkedHtml(), storageHtml(), testsHtml()].join(''));
   // The app switcher's "not sent yet" count follows the same orders.
   try { window.dispatchEvent(new Event('website-link-changed')); } catch (_) { /* old browser */ }
 }

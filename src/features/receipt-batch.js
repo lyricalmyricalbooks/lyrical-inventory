@@ -1,6 +1,7 @@
 /** Entering many receipts at once. */
 import { activeBook, getState, getBook } from '../core/store.js';
 import { TC_CATEGORIES } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { notifyPublisherSubmission } from './sheets-bridge.js';
 import { escapeHtml } from '../lib/html.js';
@@ -262,13 +263,13 @@ export function renderBatchExpenseModal() {
   const tripList = $('bx-trip-options');
   if (tripList) {
     const trips = Array.from(new Set((TAX_CENTER.businessExpenses || []).map(e => e.trip).filter(Boolean)));
-    tripList.innerHTML = trips.map(t => `<option value="${escapeHtml(t)}"></option>`).join('');
+    draw(tripList, trips.map(t => `<option value="${escapeHtml(t)}"></option>`).join(''));
   }
 
   const bulkCat = $('bx-bulk-cat');
   if (bulkCat) {
-    bulkCat.innerHTML = `<option value="">Set category…</option>`
-      + _batchExpenseCategories().map(c => `<option>${escapeHtml(c)}</option>`).join('');
+    draw(bulkCat, `<option value="">Set category…</option>`
+      + _batchExpenseCategories().map(c => `<option>${escapeHtml(c)}</option>`).join(''));
   }
 
   // Scanning needs a key, and an author has no Tax Centre to keep one in.
@@ -495,7 +496,7 @@ function _repaintBatchExpenseStatuses() {
   const dupIndex = _batchExpenseDest === 'business' ? _buildDuplicateExpenseIndex() : null;
   _batchExpenseRows.forEach(row => {
     const cell = document.querySelector(`[data-bx-status="${row.uid}"]`);
-    if (cell) cell.innerHTML = _batchExpenseStatusCell(row, dupIndex);
+    if (cell) draw(cell, _batchExpenseStatusCell(row, dupIndex));
     const tr = document.querySelector(`[data-bx-row="${row.uid}"]`);
     if (tr) tr.classList.toggle('bx-dup', !!_batchExpenseDuplicate(row, dupIndex));
   });

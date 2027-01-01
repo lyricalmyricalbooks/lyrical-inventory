@@ -1,5 +1,6 @@
 /** The Email receipts window: pasting or dropping an email, the receipts waiting for a look, and filing them as expenses. */
 import { hasBackend } from '../lib/cloud-api.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { mergeReceiptDrafts, needsReceiptAmount } from '../lib/receipt-drafts.js';
 import { filterDismissedReceipts } from '../lib/receipt-dismissals.js';
@@ -165,12 +166,12 @@ function _renderEmailReceiptFiles() {
   const files = Array.from(input.files || []);
   const size = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const icon = file => /pdf/i.test(file.type) || /\.pdf$/i.test(file.name) ? '📄' : /^image\//.test(file.type) ? '🖼️' : '✉️';
-  list.innerHTML = files.map((file, index) => `<li class="email-file-chip">
+  draw(list, files.map((file, index) => `<li class="email-file-chip">
       <span class="email-file-chip-icon" aria-hidden="true">${icon(file)}</span>
       <span class="email-file-chip-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
       <span class="email-file-chip-size">${size(file.size)}</span>
       <button type="button" class="email-file-chip-x" data-remove-file="${index}" aria-label="Remove ${escapeHtml(file.name)}">✕</button>
-    </li>`).join('');
+    </li>`).join(''));
   screens._updateEmailExtractButtonLabel();
 }
 

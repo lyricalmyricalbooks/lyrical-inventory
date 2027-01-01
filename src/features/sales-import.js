@@ -9,6 +9,7 @@ import { calls, exposeToPage } from '../lib/actions.js';
 import { today } from '../lib/calendar-day.js';
 import { csvToObjects } from '../lib/csv.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { ensureXlsx } from '../lib/external-scripts.js';
 import { escapeHtml } from '../lib/html.js';
 import { classifyImportRows, importBatches, importDateIssues, newImportId, parseImportDate } from '../lib/import-batch.js';
@@ -120,7 +121,7 @@ export async function handleImportFile(event) {
       const warnBox = $('import-warning-box');
       if (warnBox) {
         warnBox.classList.remove('is-danger');
-        warnBox.innerHTML = 'These orders are <strong>added</strong> to this book\'s history. Nothing already there is changed. Stock and sales are worked out again.';
+        draw(warnBox, 'These orders are <strong>added</strong> to this book\'s history. Nothing already there is changed. Stock and sales are worked out again.');
       }
       const confirmBtn = $('import-confirm-btn');
       if (confirmBtn) {
@@ -210,11 +211,11 @@ function renderImportPreview() {
   const refundLine = refunds
     ? ` <strong>${refunds} refund${refunds === 1 ? '' : 's'}</strong> in the file will void ${refunds === 1 ? 'its sale' : 'their sales'} already in this book (order${refunds === 1 ? '' : 's'} ${escapeHtml(_importRefundNums.join(', '))}).`
     : '';
-  $('import-summary').innerHTML = `Found <strong>${_importRows.length} orders</strong> in ${_importSource}.${skipLine}${refundLine} Review below then confirm.`
-    + (notes.length ? `<div class="stock-alert warn import-date-notes">${notes.map(n => `<p>${n}</p>`).join('')}</div>` : '');
+  draw($('import-summary'), `Found <strong>${_importRows.length} orders</strong> in ${_importSource}.${skipLine}${refundLine} Review below then confirm.`
+    + (notes.length ? `<div class="stock-alert warn import-date-notes">${notes.map(n => `<p>${n}</p>`).join('')}</div>` : ''));
   $('import-count').textContent = kinds.fresh;
   setImportReady(kinds.fresh > 0 || refunds > 0);
-  $('import-preview-body').innerHTML = _importRows.map(r => `
+  draw($('import-preview-body'), _importRows.map(r => `
         <tr${r.status !== 'new' ? ' class="import-row-skip"' : ''}>
           <td class="mono">${escapeHtml(r.num)}</td>
           <td style="font-size:13px;color:var(--os-muted);">${fmtD(r.date)}${r.dateIssue && r.dateWritten ? `<div class="import-date-written">written “${escapeHtml(r.dateWritten)}”</div>` : ''}</td>
@@ -230,7 +231,7 @@ function renderImportPreview() {
               : r.dateIssue
                 ? `<span class="pill amber" style="font-size:12.5px;" title="${escapeHtml(IMPORT_DATE_NOTE[r.dateIssue])}">Check date</span>`
                 : '<span class="pill blue" style="font-size:12.5px;">New</span>'}</td>
-        </tr>`).join('');
+        </tr>`).join(''));
 }
 
 export function confirmImport() {
@@ -359,7 +360,7 @@ export function renderImportNotice(s) {
   };
   const when = b => (b.at ? fmtD(b.at.slice(0, 10)) : 'an earlier date');
   host.hidden = false;
-  host.innerHTML = (showNotice ? `<div class="stock-alert ok hist-import-notice">
+  draw(host, (showNotice ? `<div class="stock-alert ok hist-import-notice">
       <span>Imported ${what(last)} on ${when(last)}.</span>
       <button type="button" class="btn sm" data-action="import.undo" data-import="${escapeHtml(last.id)}">Undo this import</button>
       <button class="card-x" type="button" data-action="import.closeNotice" data-import="${escapeHtml(last.id)}" aria-label="Close this notice" title="Close until you next open the app">✕</button>
@@ -370,7 +371,7 @@ export function renderImportNotice(s) {
         <span>${what(b)}, imported ${when(b)}</span>
         <button type="button" class="btn sm" data-action="import.undo" data-import="${escapeHtml(b.id)}">Undo</button>
       </li>`).join('')}</ul>
-    </details>` : '');
+    </details>` : ''));
 }
 
 /** Let the page's buttons reach this. */

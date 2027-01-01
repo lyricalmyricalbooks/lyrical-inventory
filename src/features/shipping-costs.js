@@ -10,6 +10,7 @@ import { buildShippingInsightsHtml } from './shipping-prices.js';
 import { REGION_LABELS, shipmentRegion } from '../lib/countries.js';
 import { csvCell } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { withAutoLocalPickup } from '../lib/local-pickup.js';
 import { confirmDialog, promptDialog } from '../lib/modal.js';
@@ -1037,7 +1038,7 @@ export function renderShippingAnalysisHub() {
   const { ledgerTableHtml, activeFiltersBannerHtml } = buildShippingLedgerHtml(allOrders, shippoExpenses);
   const { insightsHtml, statsHtml } = buildShippingInsightsHtml(allOrders, shippoExpenses, carrierTableHtml, splitTableHtml, weightTableHtml);
 
-  hub.innerHTML = `
+  draw(hub, `
     ${pnlHtml}
     ${statsHtml}
     <section class="postage-match" id="postage-match" aria-labelledby="postage-match-title">
@@ -1072,7 +1073,7 @@ export function renderShippingAnalysisHub() {
       ${ledgerTableHtml}
     </section>
     ${insightsHtml}
-  `;
+  `);
 
   // Rendered after the hub markup lands, because the worklist paints into a
   // container the template above just created.

@@ -7,6 +7,7 @@
 // (a phone would drop its keyboard): it saves, then update() refreshes the
 // numbers around the field.
 import { states } from '../core/store.js';
+import { draw } from '../lib/draw.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { registerActions } from '../lib/actions.js';
 import { escapeHtml } from '../lib/html.js';
@@ -416,9 +417,9 @@ function updateCounts(plan) {
     row.querySelector('.fs-book-id small').textContent = countNote(r);
     const gap = row.querySelector('.fs-gapslot');
     const html = gapHtml(r);
-    if (gap.dataset.is !== `${r.gap}${r.why}` && !gap.contains(document.activeElement)) { gap.innerHTML = html; gap.dataset.is = `${r.gap}${r.why}`; }
+    if (gap.dataset.is !== `${r.gap}${r.why}` && !gap.contains(document.activeElement)) { draw(gap, html); gap.dataset.is = `${r.gap}${r.why}`; }
   }
-  slot.innerHTML = countTileHtml(t);
+  draw(slot, countTileHtml(t));
   const rest = document.getElementById('fs-rest');
   if (rest) rest.textContent = restWords(t);
   if (rest) rest.hidden = !t.rows.some((r) => r.n == null && r.due >= 0 && r.packed && r.due != null);
@@ -563,7 +564,7 @@ function update() {
   el.querySelectorAll('[data-say]').forEach((n) => { n.textContent = words[n.dataset.say](plan); });
   updateCounts(plan);
   const warn = document.getElementById('fs-warn');
-  if (warn) warn.innerHTML = warningsHtml(plan);
+  if (warn) draw(warn, warningsHtml(plan));
   const bar = document.getElementById('fs-bar');
   if (bar) bar.style.width = `${plan.checks.length ? (plan.checks.filter((c) => c.done).length / plan.checks.length) * 100 : 0}%`;
   for (const b of view.books) {

@@ -5,6 +5,7 @@ import {
   getLastPurchasedShipmentContext, resolveCanadaPostCredentials, validateCanadaPostAccount,
   verifyCanadaPostTrackingPin,
 } from '../lib/carriers/canadapost.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import {
   classifyTrackingResult, collectVerifiableShipments, describeTrackingAudit, summarizeTrackingAudit,
@@ -41,7 +42,7 @@ async function verifyShippedTrackingPinsHandler() {
   if (!shipments.length) {
     if (out) {
       out.style.display = 'block';
-      out.innerHTML = '<div style="font-size:12.5px;color:var(--os-muted);">No shipped orders with a Canada Post tracking number to check yet.</div>';
+      draw(out, '<div style="font-size:12.5px;color:var(--os-muted);">No shipped orders with a Canada Post tracking number to check yet.</div>');
     }
     showToast('Nothing to check — no shipped orders carry a Canada Post tracking number', 'ok');
     return;
@@ -57,7 +58,7 @@ async function verifyShippedTrackingPinsHandler() {
       if (btn) btn.innerHTML = `<span>⏳</span><span>Checking ${i + 1} of ${shipments.length}…</span>`;
       if (out) {
         out.style.display = 'block';
-        out.innerHTML = `<div style="font-size:12.5px;color:var(--os-muted);">Asking Canada Post about parcel ${i + 1} of ${shipments.length}…</div>`;
+        draw(out, `<div style="font-size:12.5px;color:var(--os-muted);">Asking Canada Post about parcel ${i + 1} of ${shipments.length}…</div>`);
       }
 
       let verdict;
@@ -125,11 +126,11 @@ function renderTrackingAuditResult(out, verdicts, summary) {
     : '';
 
   out.style.display = 'block';
-  out.innerHTML = `
+  draw(out, `
     <div style="font-size:12.5px;font-weight:700;color:var(--os-ink);margin-bottom:6px;">${escapeHtml(describeTrackingAudit(summary))}</div>
     ${sorted.map(rowFor).join('')}
     ${advice}
-  `;
+  `);
 }
 
 async function checkCanadaPostAccountAndPinHandler() {
@@ -190,7 +191,7 @@ async function checkCanadaPostAccountAndPinHandler() {
       }
 
       out.style.display = 'block';
-      out.innerHTML = rows.join('');
+      draw(out, rows.join(''));
     }
 
     if (!audit.ok) {

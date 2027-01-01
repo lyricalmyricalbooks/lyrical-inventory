@@ -13,6 +13,7 @@ import { registerActions } from '../lib/actions.js';
 import { toCsv } from '../lib/csv.js';
 import { fmtD, fmtLongDate } from '../lib/dates.js';
 import { downloadCsv } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { getBookCurrencyCode, roundCents } from '../lib/money.js';
@@ -211,18 +212,18 @@ function renderYearEnd({ fresh = false } = {}) {
   if (!fresh && sign === drawn && el.firstElementChild) return refresh(el, both, shown, live);
   drawn = sign;
   if (!lines.length) {
-    el.innerHTML = '<div class="card yc-card"><h2>Your books show here</h2><p>Add a book, and you can count it for your tax return.</p></div>';
+    draw(el, '<div class="card yc-card"><h2>Your books show here</h2><p>Add a book, and you can count it for your tax return.</p></div>');
     return;
   }
   const t = countTotals(lines);
-  el.innerHTML = `
+  draw(el, `
     <div class="yc-tiles" role="group" aria-label="Which day">${tilesHtml(both, shown)}</div>
     <section class="card yc-card" aria-labelledby="yc-h">
       <div class="yc-head"><div><h2 id="yc-h">Stock on ${count.title}</h2><p>${introFor(count)}</p></div></div>
       <div id="yc-moved">${changedHtml(count, live[showing])}</div>
       ${tableHtml(count, lines, locked(count))}
       <div class="yc-foot"><div><strong data-foot="worth">${cad(t.worth)}</strong><span data-foot="copies">${footText(t)}</span></div><div class="yc-acts">${actionsHtml(count)}</div></div>
-    </section>`;
+    </section>`);
 }
 
 function refresh(el, both, shown, live) {
@@ -254,7 +255,7 @@ function refresh(el, both, shown, live) {
   put(el.querySelector('[data-foot="copies"]'), footText(t));
   const moved = el.querySelector('#yc-moved');
   const html = changedHtml(count, live[showing]);
-  if (moved && moved.innerHTML !== html) moved.innerHTML = html;
+  if (moved && moved.innerHTML !== html) draw(moved, html);
 }
 
 /** Keep one book's typed number. An emptied box goes back to the app's own number. */

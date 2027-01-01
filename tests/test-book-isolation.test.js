@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { on } from '../src/lib/actions.js';
+import { draw } from '../src/lib/draw.js';
 import { appSource, extractDecl } from './helpers/extract-decl.js';
 import fs from 'fs';
 import path from 'path';
@@ -92,8 +93,8 @@ describe('Test Book Sandbox Isolation & Google Sheets Protection', () => {
       { id: 'test', title: 'TEST PAGE', currency: '€', listPrice: 17 },
       { id: 'greatest', title: 'Greatest Hits', currency: 'CA$', listPrice: 20 },
     ];
-    const render = new Function('$', 'BOOK_LIST', 'escapeHtml', 'on', 'coverHtml', `${extractDecl('isTestBook')}\n${extractDecl('catalogCardHtml')}\n${extractDecl('renderCatalogList')}\nreturn renderCatalogList;`)(
-      id => containers[id], books, text => String(text), on, () => '',
+    const render = new Function('$', 'BOOK_LIST', 'escapeHtml', 'on', 'coverHtml', 'draw', `${extractDecl('isTestBook')}\n${extractDecl('catalogCardHtml')}\n${extractDecl('renderCatalogList')}\nreturn renderCatalogList;`)(
+      id => containers[id], books, text => String(text), on, () => '', draw,
     );
     render();
     const live = containers['catalog-list'].innerHTML;

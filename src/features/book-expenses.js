@@ -1,6 +1,7 @@
 // A book's own expenses: the list with its totals and receipt pictures, the form's currency and category, removing one, and an
 // author's request to be paid back. Drawn whenever a book is open, so it loads with the app; reading and filing receipts is in
 // ./receipts.js, which does not.
+import { draw } from '../lib/draw.js';
 import { cacheKeyFor } from '../lib/receipt-cache.js';
 import { getBook, activeBook, getState, BOOKS, states } from '../core/store.js';
 import { getBookCurrencyCode, putCurrencyFirst, setSelectCurrency, fmt, fmtD, normalizeCurrencyCode } from '../lib/money.js';
@@ -147,7 +148,7 @@ function updateExpenseForm() {
 function populateExpenseCategoryDropdown() {
   const sel = $('exp-cat');
   if (!sel || sel.options.length) return;
-  sel.innerHTML = EXPENSE_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join('');
+  draw(sel, EXPENSE_CATEGORIES.map(c => `<option>${escapeHtml(c)}</option>`).join(''));
   const last = storageRead('lastExpenseCategory');
   if (last && EXPENSE_CATEGORIES.includes(last)) sel.value = last;
 }
@@ -374,7 +375,7 @@ function renderExpenses() {
   renderExpenseTiles({ expenses: expenses.filter(e => !e.voided), currency: cur, codeOf: c => normalizeCurrencyCode(c, 'CAD'), owed: moneyTotalText(owedBack.byCurrency), owedCount: owedBack.rows.length, money: fmt });
 
   if (!combined.length) {
-    body.innerHTML = `
+    draw(body, `
       <tr class="sys-empty-row">
         <td colspan="${window.IS_PUBLISHER ? 9 : (showSelectCol ? 9 : 8)}">
           <div class="empty-state exp-empty-state">
@@ -388,7 +389,7 @@ function renderExpenses() {
           </div>
         </td>
       </tr>
-    `;
+    `);
     updateBulkReimburseButton();
     return;
   }
@@ -412,9 +413,9 @@ function renderExpenses() {
   // moves these totals.
   const expTotals = expenseLedgerTotals(combined, getBookCurrencyCode(book));
 
-  $('exp-head-row').innerHTML = `<tr>${showSelectCol ? '<th class="exp-h-select"></th>' : ''}<th class="exp-h-date">Date</th><th class="exp-h-desc">Description</th><th class="exp-h-cat">Category</th><th class="exp-h-ref">Ref</th><th class="exp-h-receipt">Receipt</th><th class="r exp-h-amount">Amount</th>${window.IS_PUBLISHER ? '<th class="r exp-h-cad">Amount (CAD)</th>' : ''}<th class="exp-h-paid">Reimbursement</th><th></th></tr>`;
+  draw($('exp-head-row'), `<tr>${showSelectCol ? '<th class="exp-h-select"></th>' : ''}<th class="exp-h-date">Date</th><th class="exp-h-desc">Description</th><th class="exp-h-cat">Category</th><th class="exp-h-ref">Ref</th><th class="exp-h-receipt">Receipt</th><th class="r exp-h-amount">Amount</th>${window.IS_PUBLISHER ? '<th class="r exp-h-cad">Amount (CAD)</th>' : ''}<th class="exp-h-paid">Reimbursement</th><th></th></tr>`);
 
-  body.innerHTML = visible.map(e => {
+  draw(body, visible.map(e => {
     if (e.pendingAuth) {
       const actionCell = window.IS_PUBLISHER
         ? `<div class="approval-actions"><button class="appr-btn approve" ${on.click('approveSubmission', 'expenses', String(e._subKey))} aria-label="Approve submission"><span class="ico">✓</span>Approve</button><button class="appr-btn reject" ${on.click('rejectSubmission', 'expenses', String(e._subKey))} title="Reject submission" aria-label="Reject submission">✕</button></div>`
@@ -512,7 +513,7 @@ function renderExpenses() {
     </tr>`;
   }).join('')
     + moreRow
-    + expenseTotalsFootHtml(expTotals, showSelectCol);
+    + expenseTotalsFootHtml(expTotals, showSelectCol));
 
   _hydrateReceiptThumbs(body);
   updateBulkReimburseButton();

@@ -11,6 +11,7 @@ import {
 import { whenReceiptsLoad } from './receipts-door.js';
 import { localDay } from '../lib/calendar-day.js';
 import { downloadText } from '../lib/download.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { openDatabase, readJson, storageGet, storageRead, storageRemove, storageSet } from '../data/device.js';
@@ -309,7 +310,7 @@ function renderSystemBackups() {
   if (!body) return;
 
   if (!systemBackups.length) {
-    body.innerHTML = `
+    draw(body, `
       <tr class="sys-empty-row">
         <td colspan="4">
           <div class="empty-state sys-backup-empty-state">
@@ -323,7 +324,7 @@ function renderSystemBackups() {
           </div>
         </td>
       </tr>
-    `;
+    `);
     if (status) status.textContent = 'No automatic backups yet.';
     return;
   }
@@ -353,7 +354,7 @@ function renderSystemBackups() {
       <button class="btn sm" ${on.click('gotoSysBackupPage', 1)} ${_sysBackupPage === totalPages - 1 ? 'disabled' : ''}>Next →</button>
     </td></tr>`;
   }
-  body.innerHTML = html;
+  draw(body, html);
 
   const latest = sorted[0];
   if (status) status.textContent = `Latest system backup: ${new Date(latest.createdAt).toLocaleString()}`;
@@ -594,7 +595,7 @@ async function restoreBookFromBackup(id) {
   }
   _bookRestoreCtx = { id, snapshot };
   const sub = $('restore-book-subtitle');
-  if (sub) sub.innerHTML = `From the copy made ${escapeHtml(new Date(backup.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}`;
+  if (sub) draw(sub, `From the copy made ${escapeHtml(new Date(backup.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}`);
   renderBookRestorePicker();
   openM('restore-book');
 }
@@ -605,7 +606,7 @@ function renderBookRestorePicker() {
   const { snapshot } = _bookRestoreCtx;
   const ids = Object.keys(snapshot.BOOKS);
   if (!ids.length) {
-    host.innerHTML = '<div class="empty-state">There are no books in this backup.</div>';
+    draw(host, '<div class="empty-state">There are no books in this backup.</div>');
     return;
   }
 
@@ -621,7 +622,7 @@ function renderBookRestorePicker() {
   });
   const sorted = [...ids].sort((a, b) => meta[a].rank - meta[b].rank || meta[b].s.sales - meta[a].s.sales);
 
-  host.innerHTML = sorted.map(bid => {
+  draw(host, sorted.map(bid => {
     const book = snapshot.BOOKS[bid] || {};
     const { s, missing, rank } = meta[bid];
     const empty = rank === 2;
@@ -638,7 +639,7 @@ function renderBookRestorePicker() {
         </div>
         <button type="button" class="btn" ${on.click('applyBookRestore', String(bid))} aria-label="Restore ${escapeHtml(book.title || bid)}">Restore</button>
       </div>`;
-  }).join('');
+  }).join(''));
 }
 
 async function applyBookRestore(bid) {
@@ -732,7 +733,7 @@ async function handleBookRestoreImportFile(e) {
       const sub = $('restore-book-subtitle');
       if (sub) {
         const when = data.timestamp ? new Date(data.timestamp).toLocaleString() : 'unknown date';
-        sub.innerHTML = `From file <strong>${escapeHtml(file.name)}</strong> · saved ${escapeHtml(when)}`;
+        draw(sub, `From file <strong>${escapeHtml(file.name)}</strong> · saved ${escapeHtml(when)}`);
       }
       if (info) info.textContent = `Loaded ${Object.keys(data.BOOKS).length} book(s) from ${file.name}`;
       renderBookRestorePicker();

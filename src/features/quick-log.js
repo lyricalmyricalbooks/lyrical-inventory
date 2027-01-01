@@ -29,6 +29,7 @@ import { recordStoreReturn, recordStoreSale, shipToStore, voidStoreEntry } from 
 import { TC_CATEGORIES, _tcGuessCategory, recordBusinessExpense } from './tax-entries.js';
 import { registerActions } from '../lib/actions.js';
 import { anyAiReady } from '../lib/claude-chat.js';
+import { draw } from '../lib/draw.js';
 import { findExpenseRule } from '../lib/expense-rules.js';
 import { escapeHtml } from '../lib/html.js';
 import { moreIconHtml } from '../lib/more-icons.js';
@@ -399,37 +400,37 @@ function render() {
   if (note) { note.textContent = QL.note; note.hidden = !QL.note; }
 
   if (QL.phase === 'logged') {
-    body.innerHTML = `<div class="ql-done" role="status">
+    draw(body, `<div class="ql-done" role="status">
       <p class="ql-done-head">${pic('check', 'mint')}Logged ${QL.logged.length === 1 ? '1 entry' : `${QL.logged.length} entries`}.</p>
       <ul class="ql-done-list">${QL.logged.map(l => `<li>${escapeHtml(l.line)}${loggedLink(l)}</li>`).join('')}</ul>
       <p class="ql-done-hint">Made a mistake? Undo takes it straight back out.</p>
-    </div>`;
-    foot.innerHTML = `<button type="button" class="btn" data-action="ql.undo"${QL.busy ? ' disabled' : ''}>Undo</button>
+    </div>`);
+    draw(foot, `<button type="button" class="btn" data-action="ql.undo"${QL.busy ? ' disabled' : ''}>Undo</button>
       <button type="button" class="btn" data-action="ql.again">Log another</button>
-      <button type="button" class="btn gold" data-action="ql.close">Done</button>`;
+      <button type="button" class="btn gold" data-action="ql.close">Done</button>`);
     return;
   }
 
   if (!QL.entries.length) {
-    body.innerHTML = reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : `<div class="ql-empty">
+    draw(body, reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : `<div class="ql-empty">
       <p>Tap the microphone and say what happened, or type it. For example:</p>
       <ul class="ql-examples">
         ${EXAMPLES.map(([icon, tone, said]) => `<li>${pic(icon, tone)}${said}</li>`).join('\n        ')}
       </ul>
       <p class="ql-empty-foot">You'll see exactly what will be logged before anything is saved.</p>
-    </div>`;
-    foot.innerHTML = '<button type="button" class="btn" data-action="ql.close">Cancel</button>';
+    </div>`);
+    draw(foot, '<button type="button" class="btn" data-action="ql.close">Cancel</button>');
     return;
   }
 
   const checks = checkAll();
   const chosen = QL.entries.filter(e => e.include);
   const blocked = checks.some(c => c.blocking.length);
-  body.innerHTML = QL.entries.map((e, i) => entryHtml(e, i, checks[i])).join('');
+  draw(body, QL.entries.map((e, i) => entryHtml(e, i, checks[i])).join(''));
   const single = QL.entries.length === 1;
-  foot.innerHTML = `${single ? '<button type="button" class="btn ql-full" data-action="ql.fullForm">Open full form</button>' : ''}
+  draw(foot, `${single ? '<button type="button" class="btn ql-full" data-action="ql.fullForm">Open full form</button>' : ''}
     <button type="button" class="btn" data-action="ql.close">Cancel</button>
-    <button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`;
+    <button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`);
 }
 
 /** The same card under the assistant's ask box: check it, Log it or Cancel. */
@@ -441,10 +442,10 @@ function renderInline() {
   const checks = checkAll();
   const chosen = QL.entries.filter(e => e.include);
   const blocked = checks.some(c => c.blocking.length);
-  body.innerHTML = reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : QL.entries.map((e, i) => entryHtml(e, i, checks[i])).join('');
-  foot.innerHTML = `${reading ? '' : `<button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`}
+  draw(body, reading ? '<p class="ql-empty" aria-busy="true">Reading…</p>' : QL.entries.map((e, i) => entryHtml(e, i, checks[i])).join(''));
+  draw(foot, `${reading ? '' : `<button type="button" class="btn gold" data-action="ql.log"${(!chosen.length || blocked || QL.busy) ? ' disabled' : ''}>${QL.busy ? 'Logging…' : chosen.length > 1 ? `Log ${chosen.length}` : 'Log it'}</button>`}
     <button type="button" class="btn" data-action="ql.close"${QL.busy ? ' disabled' : ''}>Cancel</button>
-    ${reading ? '' : '<button type="button" class="btn tx ql-ask" data-action="ql.askInstead">This is a question</button>'}`;
+    ${reading ? '' : '<button type="button" class="btn tx ql-ask" data-action="ql.askInstead">This is a question</button>'}`);
 }
 
 /** Take the card out of the home screen, leaving its state for the caller. */

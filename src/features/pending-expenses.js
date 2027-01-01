@@ -1,6 +1,7 @@
 /** Costs still to confirm: adding, snoozing and confirming them. */
 import { on } from '../lib/actions.js';
 import { TC_CATEGORIES, _tcOpenTripName } from './tax-entries.js';
+import { draw } from '../lib/draw.js';
 import { openM, closeM, confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
 import { localDayPlus, today } from '../lib/calendar-day.js';
@@ -106,7 +107,7 @@ function openPendingExpense(id, prefillTrip) {
 
   const catSelect = $('tc-pending-cat');
   if (catSelect && !catSelect.options.length) {
-    catSelect.innerHTML = TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${escapeHtml(c)}</option>`).join('');
+    draw(catSelect, TC_CATEGORIES.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${escapeHtml(c)}</option>`).join(''));
   }
 
   const set = (elId, val) => { const el = $(elId); if (el) el.value = val ?? ''; };
@@ -248,11 +249,11 @@ function _tcRenderPendingPanel() {
   }
 
   if (!rows.length) {
-    list.innerHTML = `<div class="empty-state sys-empty tc-pending-empty">
+    draw(list, `<div class="empty-state sys-empty tc-pending-empty">
       <div class="e-icon" aria-hidden="true">🕑</div>
       <strong>Nothing pending</strong>
       <span>Waiting on an invoice, or spent something you can't total yet? Note it here so it doesn't get lost before tax time.</span>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -313,7 +314,7 @@ function _tcRenderPendingPanel() {
     ${estTotal > 0 ? `<span>Estimated, not yet in your ledger: <b>${fmt(estTotal, cur)}</b></span>` : ''}
   </div>`;
 
-  list.innerHTML = body + foot;
+  draw(list, body + foot);
 }
 
 export {

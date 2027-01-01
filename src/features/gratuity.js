@@ -7,6 +7,7 @@ import { exposeToPage } from '../lib/actions.js';
 import { addLog, withButtonLoading } from '../lib/busy-button.js';
 import { today } from '../lib/calendar-day.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { guardScreen } from '../lib/guarded-screen.js';
 import { fmt, getBookCurrencyCode, roundCents } from '../lib/money.js';
 import { showToast } from '../lib/toast.js';
@@ -58,7 +59,7 @@ function updateGratuitySourceHint() {
   if (hint) {
     const warnPub = pubLeft < 0, warnAuth = authLeft < 0;
     const warnStyle = ' style="color:var(--os-text-bad)"';
-    hint.innerHTML = `<span class="pile-chip"><span class="dot pub"></span>Publisher <strong${warnPub ? warnStyle : ''}>${pubLeft} of ${pubAlloc}</strong></span><span class="pile-chip"><span class="dot auth"></span>Author <strong${warnAuth ? warnStyle : ''}>${authLeft} of ${authAlloc}</strong></span>`;
+    draw(hint, `<span class="pile-chip"><span class="dot pub"></span>Publisher <strong${warnPub ? warnStyle : ''}>${pubLeft} of ${pubAlloc}</strong></span><span class="pile-chip"><span class="dot auth"></span>Author <strong${warnAuth ? warnStyle : ''}>${authLeft} of ${authAlloc}</strong></span>`);
   }
 }
 

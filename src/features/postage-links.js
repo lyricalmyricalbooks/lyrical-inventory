@@ -4,6 +4,7 @@ import { activeBook, BOOK_LIST, BOOKS, states } from '../core/store.js';
 import { getShippingReconciliationOrders, renderShippingReconciliationWorklist } from './shipping-orders.js';
 import { commitRecoveredWebsiteOrder, renderOrders } from './website-orders.js';
 import { dismissAppAlert, pushAppAlert } from '../lib/app-alert.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { buildRecoveredOrderEntry, recoveredOrderPrefill, validateRecoveredOrder } from '../lib/manual-website-order.js';
 import { clearFieldErrors, closeM, confirmDialog, fieldError, openM } from '../lib/modal.js';
@@ -177,7 +178,7 @@ function openRecoverWebsiteOrder(ref) {
     `<option value="${escapeHtml(b.id)}"${b.id === bookId ? ' selected' : ''}>${escapeHtml(b.title)}</option>`
   ).join('');
   const bookSelect = $('rwo-book');
-  if (bookSelect) bookSelect.innerHTML = bookOptions;
+  if (bookSelect) draw(bookSelect, bookOptions);
 
   const set = (id, value) => { const el = $(id); if (el) el.value = value ?? ''; };
   set('rwo-num', prefill.orderNumber);

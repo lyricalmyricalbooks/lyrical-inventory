@@ -5,6 +5,7 @@ import { now, on } from '../lib/actions.js';
 import { BOOK_LIST, BOOKS, defaultState, states } from '../core/store.js';
 import { TC_CATEGORIES } from './tax-entries.js';
 import { _localReceiptCell } from './receipts.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { csvRow, toCsv } from '../lib/csv.js';
 import { downloadCsv } from '../lib/download.js';
@@ -150,7 +151,7 @@ function _tcRefreshYearOptions(currentYear = new Date().getFullYear()) {
   const options = '<option value="all">All Time</option>' +
     [...years].sort((a, b) => b - a).map(year => `<option value="${year}">${year}</option>`).join('');
   for (const select of selects) {
-    if (select.innerHTML !== options) select.innerHTML = options;
+    if (select.innerHTML !== options) draw(select, options);
     select.value = selected;
   }
 }
@@ -322,7 +323,7 @@ function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
         btns += `<button type="button" class="btn sm${p === _tcLedgerPage ? ' gold' : ''}"${p === _tcLedgerPage ? ' aria-current="page"' : ''} ${on.click('setTcLedgerPage', p)}>${p + 1}</button>`;
       }
       if (endBtn < totalPages - 1) btns += `<span style="color:var(--os-muted);padding:0 4px;">…</span><button type="button" class="btn sm" ${on.click('setTcLedgerPage', totalPages - 1)}>${totalPages}</button>`;
-      pgWrap.innerHTML = `
+      draw(pgWrap, `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:8px;">
           <span style="font-size:13px;color:var(--os-muted);">Showing ${from}–${to} of ${filteredLedger.length} entries</span>
           <div style="display:flex;gap:4px;align-items:center;">
@@ -330,7 +331,7 @@ function _tcRenderLedgerPagination(filteredLedger, pageStart, totalPages) {
             ${btns}
             <button type="button" class="btn sm" ${on.click('setTcLedgerPage', _tcLedgerPage + 1)} ${_tcLedgerPage === totalPages - 1 ? 'disabled' : ''}>Next ›</button>
           </div>
-        </div>`;
+        </div>`);
     }
   }
 }
@@ -348,9 +349,9 @@ function _tcRenderLedgerFilterChip() {
     else if (_tcLedgerSpecialFilter === 'label') parts.push('🏷️ Shipping labels only');
     const q = _tcLedgerSearch.trim();
     if (q) parts.push(`“${escapeHtml(q)}”`);
-    filterChip.innerHTML = parts.length
+    draw(filterChip, parts.length
       ? `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--os-inset);color:var(--os-ink);border:1px solid var(--os-line);border-radius:var(--os-r-field);padding:3px 6px 3px 12px;">Filtered: ${parts.join(' · ')}<button ${on.click('tcClearLedgerFilters')} title="Clear filters" aria-label="Clear filters" style="border:none;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;">✕</button></span>`
-      : '';
+      : '');
   }
 }
 
@@ -367,7 +368,7 @@ function _tcRenderLedgerFoot(filteredLedger, baseCurrency) {
       }
       const fNet = fIncome - fExpense;
       const netColor = fNet >= 0 ? 'var(--os-text-good)' : 'var(--os-text-bad)';
-      footEl.innerHTML = `
+      draw(footEl, `
         <tr>
           <td colspan="8" style="padding:10px 12px;background:var(--os-inset);border-top:1px solid var(--os-line);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;font-size:14px;">
@@ -379,7 +380,7 @@ function _tcRenderLedgerFoot(filteredLedger, baseCurrency) {
               </div>
             </div>
           </td>
-        </tr>`;
+        </tr>`);
     }
   }
 }
@@ -483,7 +484,7 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
   const ledTbody = $('tc-ledger-body');
   if (ledTbody) {
     const trailCtx = _tcTrailContext();
-    ledTbody.innerHTML = pageLedger.map(item => {
+    draw(ledTbody, pageLedger.map(item => {
       // Build receipt/ref cell — receipt links AND the reference number
       // together; a ref must never hide the saved receipt files.
       let displayRef = item.ref != null ? String(item.ref) : '';
@@ -544,7 +545,7 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
               ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" ${on.click('removeLedgerEntry', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Delete entry" style="opacity:1;color:var(--os-text-bad);">✕</button>` : ''}
             </td>
         </tr>`;
-    }).join('') || `<tr><td colspan="8"><div class="empty-state" style="padding:1rem;">${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'No data for selected period'}</div></td></tr>`;
+    }).join('') || `<tr><td colspan="8"><div class="empty-state" style="padding:1rem;">${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'No data for selected period'}</div></td></tr>`);
   }
 }
 

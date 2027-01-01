@@ -11,6 +11,7 @@
 // filed by the same routine; labels are the same postage expenses the shipping
 // Tax Centre summary counts and are linked by the same function. What a person could do
 // here they could do there, and the two can never disagree.
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { closeM, confirmDialog, openM } from '../lib/modal.js';
 import { PICKER_CURRENCIES } from '../lib/money.js';
@@ -424,11 +425,11 @@ function renderReviewInbox({ focusDetail = false } = {}) {
     if (count) count.textContent = String(counts[btn.dataset.riFilter] ?? 0);
   });
 
-  $('ri-list').innerHTML = shown.length
+  draw($('ri-list'), shown.length
     ? listHtml(shown)
-    : '<li class="ri-list-empty"><b>Nothing to look at</b>New receipts and shipping labels the app finds show up here.</li>';
+    : '<li class="ri-list-empty"><b>Nothing to look at</b>New receipts and shipping labels the app finds show up here.</li>');
   const selected = shown.find(item => item.key === _selectedKey);
-  $('ri-detail').innerHTML = selected ? detailHtml(selected) : emptyDetailHtml(summary);
+  draw($('ri-detail'), selected ? detailHtml(selected) : emptyDetailHtml(summary));
   host.querySelector('.ri-shell').dataset.view = selected ? _view : 'list';
 
   const readyReceipts = _items.filter(i => i.kind === 'receipt' && i.state === REVIEW_STATE.ready).length;
@@ -449,12 +450,12 @@ function renderAfterEdit() {
   _items = snap.items;
   _rows = snap.rows;
   const shown = visibleItems();
-  $('ri-list').innerHTML = listHtml(shown);
+  draw($('ri-list'), listHtml(shown));
   $('ri-summary').textContent = snap.summary.total ? `${snap.summary.headline}. ${snap.summary.detail}` : 'Nothing is waiting for review.';
   const item = shown.find(i => i.key === _selectedKey);
   const detail = $('ri-detail');
   if (!item || !detail) return;
-  detail.querySelector('[data-ri-live]').innerHTML = chipHtml(item.state);
+  draw(detail.querySelector('[data-ri-live]'), chipHtml(item.state));
   const sections = detail.querySelectorAll('.ri-section');
   if (sections.length >= 2) {
     const guide = document.createElement('div');
@@ -470,7 +471,7 @@ function renderAfterEdit() {
   }
   const oldErr = detail.querySelector('.ri-error');
   if (oldErr) {
-    if (item.attachError) oldErr.innerHTML = `<strong>Could not file yet:</strong> ${escapeHtml(item.attachError)}`;
+    if (item.attachError) draw(oldErr, `<strong>Could not file yet:</strong> ${escapeHtml(item.attachError)}`);
     else oldErr.remove();
   } else if (item.attachError && detail.querySelector('.ri-actions')) {
     detail.querySelector('.ri-actions').insertAdjacentHTML('beforebegin', attachErrorHtml(item));

@@ -8,6 +8,7 @@ import { renderIncomeTax } from './income-tax.js';
 import { renderYearEnd } from './stock-count.js';
 import { renderTaxPack } from './tax-pack.js';
 import { TAX_CENTER } from '../core/tax-book.js';
+import { draw } from '../lib/draw.js';
 
 const PAGES = [['pack', 'Overview', 'pack-root', renderTaxPack], ['stock', 'Stock count', 'yc-root', renderYearEnd], ['gst', 'GST/HST', 'gst-root', renderGst], ['income', 'Income tax', 'inc-root', renderIncomeTax], ['authors', 'Author slips', 'slip-root', renderAuthorSlips]];
 let page = 'pack';
@@ -20,7 +21,7 @@ function renderYearEndTab({ fresh = false } = {}) {
   const sign = `${page}`;
   if (nav.dataset.page !== sign) {
     nav.dataset.page = sign;
-    nav.innerHTML = PAGES.map(([id, name]) => `<button type="button" data-action="yearEnd.page" data-page="${id}"${id === page ? ' aria-current="page"' : ''}>${name}</button>`).join('');
+    draw(nav, PAGES.map(([id, name]) => `<button type="button" data-action="yearEnd.page" data-page="${id}"${id === page ? ' aria-current="page"' : ''}>${name}</button>`).join(''));
   }
   for (const [id, , rootId, draw] of PAGES) {
     const root = document.getElementById(rootId);

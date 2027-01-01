@@ -30,6 +30,7 @@ import {
 import { calculateBreakEven } from '../lib/breakeven.js';
 import { channelMixRows } from '../lib/channel-mix.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
+import { draw } from '../lib/draw.js';
 import {
   describePayout,
   payoutNetted,
@@ -185,7 +186,7 @@ function updateDash() {
   const cur = book.currency;
   updateContextBanners();
   $('d-book-title').textContent = book.title;
-  if ($('d-book-cover')) $('d-book-cover').innerHTML = coverHtml(book, BOOK_LIST.findIndex(b => b.id === book.id));
+  if ($('d-book-cover')) draw($('d-book-cover'), coverHtml(book, BOOK_LIST.findIndex(b => b.id === book.id)));
   // "Email artist for payment" button: publisher-only, needs an artist email on
   // file and a connected Sheet/Web App to actually send through.
   const emailArtistBtn = $('d-email-artist-btn');
@@ -276,11 +277,11 @@ function updateDash() {
   else { al.className = 'stock-alert ok'; al.textContent = 'Stock is healthy.'; }
   const chMix = channelMixRows(chStatsWithHeld(s));
   const chFoot = $('ch-foot');
-  $('ch-body').innerHTML = chMix.rows.length
+  draw($('ch-body'), chMix.rows.length
     ? chMix.rows.map(r => channelMixRowHtml(r, cur)).join('')
-    : `<tr class="sys-empty-row"><td colspan="5">${channelMixEmptyHtml()}</td></tr>`;
-  if (chFoot) chFoot.innerHTML = chMix.rows.length ? channelMixFootHtml(chMix.totals, cur) : '';
-  $('dash-con-body').innerHTML = s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? (st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>') : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>';
+    : `<tr class="sys-empty-row"><td colspan="5">${channelMixEmptyHtml()}</td></tr>`);
+  if (chFoot) draw(chFoot, chMix.rows.length ? channelMixFootHtml(chMix.totals, cur) : '');
+  draw($('dash-con-body'), s.stores.length ? s.stores.map(st => `<tr><td style="font-weight:600;">${escapeHtml(st.name)}</td><td class="r">${st.sent}</td><td class="r">${st.sold}</td><td class="r">${st.returned}</td><td class="r">${st.outstanding}</td><td>${st.outstanding > 0 ? (st.amountOwed > 0 ? '<span class="pill amber">Payment due</span>' : '<span class="pill green">Active</span>') : '<span class="pill gray">Settled</span>'}</td></tr>`).join('') : '<tr><td colspan="6"><div class="empty-state" style="padding:1rem;">No consignment accounts.</div></td></tr>');
   // Show danger zone only for publisher — explicitly hide for authors so it
   // doesn't linger when switching from publisher into an author view.
   if (!isAuthor()) {
@@ -352,7 +353,7 @@ function renderStockAllocationBar(s, book, breakdown) {
       $('d-bar-label').textContent = `${s.stock} / ${book.maxPrint} on hand (${breakdown.publisherOnHand} pub · ${breakdown.authorHeld} author)`;
       if (pillsEl) {
         pillsEl.style.display = 'flex';
-        pillsEl.innerHTML = `<span class="stock-loc-pill publisher" title="Stock at publisher warehouse">🏢 Publisher: ${breakdown.publisherOnHand}</span><span class="stock-loc-pill author" title="Stock held by author">👤 Author: ${breakdown.authorHeld}</span>`;
+        draw(pillsEl, `<span class="stock-loc-pill publisher" title="Stock at publisher warehouse">🏢 Publisher: ${breakdown.publisherOnHand}</span><span class="stock-loc-pill author" title="Stock held by author">👤 Author: ${breakdown.authorHeld}</span>`);
       }
     } else {
       $('d-bar').style.width = pct + '%';
@@ -397,14 +398,14 @@ function renderExpensesSummaryBlock(s, cur) {
     if (expSect && !onMoneyCard) {
       animateCountValue('d-exp-total', expTotalText);
       $('d-exp-count').textContent = `${expenses.length} expense${expenses.length !== 1 ? 's' : ''} logged`;
-      $('d-exp-body').innerHTML = unreceivedExp.map(e => `
+      draw($('d-exp-body'), unreceivedExp.map(e => `
         <tr>
           <td>${fmtD(e.date)}</td>
           <td class="mb-desc">${escapeHtml(e.desc)}</td>
           <td><span class="metric-banner-cat">${escapeHtml(e.cat)}</span></td>
           <td>${escapeHtml(e.ref) || '—'}</td>
           <td class="mb-amt">${fmt(e.amount, e.currency || cur)}</td>
-        </tr>`).join('');
+        </tr>`).join(''));
       // Payment button
       const safeLink = safeHttpUrl((s.artistPaymentLink || '').trim());
       const payBtn = $('d-exp-pay-btn');
@@ -495,7 +496,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
     al.style.background = '';
     al.style.color = '';
     const profit = Math.max(0, recognizedRev - cost);
-    al.innerHTML = `
+    draw(al, `
       <div class="be-alert-label"><span aria-hidden="true">✓</span>Broken even</div>
       <div class="be-stats">
         <div class="be-stat">
@@ -509,7 +510,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
         </div>
       </div>
       <div class="be-caption">Everything this title earns from here on is profit.</div>
-    `;
+    `);
   } else {
     al.className = `stock-alert be-alert ${be.isClose ? 'be-close' : 'be-far'}`;
     al.style.borderLeftColor = '';
@@ -527,7 +528,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
     }
     if (be.stockNote) captionParts.push(escapeHtml(be.stockNote));
 
-    al.innerHTML = `
+    draw(al, `
       <div class="be-alert-label"><span aria-hidden="true">⚠️</span>${be.isClose ? 'Almost broken even' : 'Not yet broken even'}</div>
       <div class="be-stats">
         <div class="be-stat" title="${fmt(be.remaining, cur)} remaining of ${fmt(cost, cur)} production cost">
@@ -538,7 +539,7 @@ function renderBreakEvenBlock(s, book, cur, cost, recognizedRev) {
         <div class="be-stat be-stat-right" title="${escapeHtml(be.unitsBadgeTitle)}">${unitsStat}</div>
       </div>
       ${captionParts.length ? `<div class="be-caption">${captionParts.join(' ')}</div>` : ''}
-    `;
+    `);
   }
 }
 
@@ -1107,7 +1108,7 @@ function renderProfitSharingBreakdown(bookId) {
   block.style.display = '';
   const stats = calculateArtistEarnings(bookId);
   if (!stats) {
-    content.innerHTML = '<div class="empty-state">No earnings data yet.</div>';
+    draw(content, '<div class="empty-state">No earnings data yet.</div>');
     return;
   }
 
@@ -1153,7 +1154,7 @@ function renderProfitSharingBreakdown(bookId) {
     placeProfitSharingBlock(block, true);
     // Publisher side: the artist's payout request, if they sent one.
     const requestHtml = isAuthor() ? '' : getPayoutRequestHtml(bookId, stats, cur, owedNow);
-    content.innerHTML = `${settleHtml}${requestHtml}`;
+    draw(content, `${settleHtml}${requestHtml}`);
     return;
   }
   block.classList.remove('is-money-card');
@@ -1164,7 +1165,7 @@ function renderProfitSharingBreakdown(bookId) {
   const statCols = `cols-${3 + (hasHeld ? 1 : 0)}`;
   const payoutRequestHtml = getPayoutRequestHtml(bookId, stats, cur, owed);
 
-  content.innerHTML = `
+  draw(content, `
     <div class="ps-stat-grid ${statCols}">
       <div class="ps-stat-card">
         <div class="ps-stat-label">Artist earnings</div>
@@ -1187,7 +1188,7 @@ function renderProfitSharingBreakdown(bookId) {
     ${payoutRequestHtml}
     ${tiersHtml}
     ${paymentsHtml(true)}
-  `;
+  `);
 }
 
 // Recording and editing payouts is a publisher-only action, and not just by

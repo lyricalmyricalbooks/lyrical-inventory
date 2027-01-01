@@ -7,6 +7,7 @@ import { showApp } from './boot.js';
 import { showStartupPreview, startupCachedGlobalMode } from './startup-preview.js';
 import { exposeToPage } from '../lib/actions.js';
 import { $ } from '../lib/dom.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { checkAppUpdate } from '../features/app-update.js';
 import { openPayLinkSetupIfAsked } from '../features/author-money.js';
@@ -174,7 +175,7 @@ export function setupGate(errMsg) {
   const desc = document.getElementById('gate-desc');
   if (desc) {
     desc.style.display = errMsg ? 'block' : 'none';
-    desc.innerHTML = errMsg ? `<span style="color:var(--os-text-bad);font-weight:600;">${escapeHtml(errMsg)}</span>` : '';
+    draw(desc, errMsg ? `<span style="color:var(--os-text-bad);font-weight:600;">${escapeHtml(errMsg)}</span>` : '');
   }
 }
 

@@ -7,6 +7,7 @@ import {
   validateCanadaPostAccount,
 } from '../lib/carriers/canadapost.js';
 import { resolveCountryCode } from '../lib/countries.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { now, on } from '../lib/actions.js';
 import { TAX_CENTER } from '../core/tax-book.js';
@@ -73,7 +74,7 @@ async function calculateCanadaPostRatesHandler() {
   const cpQuotedFor = canadaPostQuoteFingerprint();
 
   card.style.display = 'block';
-  card.innerHTML = `
+  draw(card, `
     <div class="cp-rate-header">
       <div class="cp-brand-badge">
         <span class="cp-flag-icon">🇨🇦</span>
@@ -88,7 +89,7 @@ async function calculateCanadaPostRatesHandler() {
       <div class="skeleton-line" style="height:44px;border-radius:var(--os-r-field);"></div>
       <div class="skeleton-line" style="height:44px;border-radius:var(--os-r-field);"></div>
     </div>
-  `;
+  `);
 
   try {
     let quotes;
@@ -300,7 +301,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
     </div>
   `).join('');
 
-  card.innerHTML = `
+  draw(card, `
     <div class="cp-rate-header">
       <div class="cp-brand-badge">
         <span class="cp-flag-icon">🇨🇦</span>
@@ -326,7 +327,7 @@ function renderCanadaPostRatesCard(quotes, { stCountryCode, isOffline, isDisable
     </div>
     ${errorNote ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:8px;font-style:italic;">Note: ${escapeHtml(errorNote)}</div>` : ''}
     <div id="cp-purchased-label-panel" style="display:none;"></div>
-  `;
+  `);
 }
 
 export {

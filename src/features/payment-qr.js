@@ -5,6 +5,7 @@ import { getEffectiveBookPaymentLink } from './book-payments.js';
 import { convertCurrency, currencyToCode } from './pos.js';
 import { createStripePaymentLinkForAmount } from './stripe-links.js';
 import { copyTextWithFallback } from '../lib/clipboard.js';
+import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { openM } from '../lib/modal.js';
 import { putCurrencyFirst, setSelectCurrency } from '../lib/money.js';
@@ -275,7 +276,7 @@ function renderAuthorQRPage() {
     });
     if (statusEl) statusEl.textContent = url;
   } else if (statusEl) {
-    statusEl.innerHTML = 'No payment link has been set for this book yet.<br>Ask your publisher to add the Stripe link.';
+    draw(statusEl, 'No payment link has been set for this book yet.<br>Ask your publisher to add the Stripe link.');
   }
   for (const id of ['myqr-dl-btn', 'myqr-copy-btn']) {
     const btn = $(id);
