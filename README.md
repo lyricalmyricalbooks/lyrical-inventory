@@ -63,5 +63,5 @@ npm run build          # production build + service worker
 
 - `CLAUDE.md`: project rules for anyone (or any AI assistant) changing the code.
 - `memory.md`: architecture notes, data shapes and past decisions.
-- `.agents/`: the longer offline-sync, ledger, testing and release procedures.
+- `.agents/`: the release procedure and helper roles.
 - `docs/`: Canada Post integration rules and feature plans.

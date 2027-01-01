@@ -420,7 +420,7 @@ is where a redesign half-lands.
 - `.agents/UX_PATTERNS.md` — existing classes and patterns. **Read before inventing a new list,
   dropdown, button, pill, table or empty state.** Its "Decisions on record" section is binding.
 - `.agents/skills/ux-designer/SKILL.md` — spacing, empty/loading states, contrast, touch targets.
-- `.agents/skills/backend-architect/SKILL.md` — offline-first sync rules.
-- `.agents/skills/ledger-auditor/SKILL.md` — ledger precision and role-based security.
+- `docs/offline-sync-rules.md` — offline-first sync rules.
+- `docs/money-rules.md` — ledger precision and role-based security.
 - `docs/ux-daily-log.md` — its "Considered and rejected" table records dead ends. **Check it
   before proposing anything**; re-proposing a settled idea costs a run.

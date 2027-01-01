@@ -394,7 +394,7 @@ const FIELD_LABELS = {
 // a symbol that would misstate them.
 const MONEY_FIELDS = new Set(['price', 'amount', 'amountDue', 'total', 'amountOwed']);
 // Customer-paid shipping is always CAD, whatever the book sells in (see the
-// ledger-auditor skill) — so it is labelled CAD, never the book's currency.
+// docs/money-rules.md) — so it is labelled CAD, never the book's currency.
 const CAD_MONEY_FIELDS = new Set(['shippingPaid', 'customerShipping']);
 // Nested fields (a sale's `payment`) mean something different from the
 // top-level field of the same name — `rate` there is an exchange rate, not a
