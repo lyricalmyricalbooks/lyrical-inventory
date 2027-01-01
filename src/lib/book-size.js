@@ -84,6 +84,10 @@ const SETTING_LABELS = {
   taxCenter: 'Tax Centre', mailingList: 'newsletter list', customerSuppress: 'unsubscribe list',
   campaigns: 'saved newsletters', openCalls: 'open calls', catalog: 'book list',
   bankCheck: 'bank check', booknetFeed: 'BookNet details', fairPlans: 'fair set-up',
+  analyticsConfig: 'sales chart connection', bigCartelConfig: 'Big Cartel connection (retired)',
+  notifyEndpoint: 'Google Sheet address', sheetsConnection: 'Google Sheet connection',
+  receiptSenders: 'receipt finder senders', systemBackups: 'list of backups',
+  websiteKeptDetails: 'website details you kept', websitePaymentMethods: 'website payment choices',
 };
 
 /** A shared record's name in plain words: "bankCheckLines2" → "bank check". */

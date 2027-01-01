@@ -26,6 +26,7 @@ import { datedRateKey } from '../lib/sale-fx.js';
 import { localDay } from '../lib/calendar-day.js';
 import { bookCurrencyCode } from '../lib/currency-migration.js';
 import { missingFromNew, restoreRecords } from '../lib/storage-mode.js';
+import { settingLabel } from '../lib/book-size.js';
 import { deriveOnHand } from '../lib/inventory.js';
 import { confirmDialog } from '../lib/modal.js';
 import { countWebsiteOrdersNotSent, openOnWebsiteHtml, websiteAdmin } from '../lib/app-switch.js';
@@ -125,7 +126,7 @@ let _publishBooks = new Set();
 let _publishAll = false;
 let _decisions = {};            // orderId → { bookId: { choice, key } }
 let _later = new Set();         // orderIds set aside this session
-let _storage = null;            // the last storage check: { at, books: [...] }
+let _storage = null;            // the last storage check: { at, books: [...], extras }
 let _storageRunning = false;
 let _todoSig = '';              // what the To-do list was last told
 let _review = [];               // plans that need a person
@@ -796,12 +797,36 @@ async function runStorageCheck() {
       const missing = missingFromNew(old, saved);
       books.push({ ...entry, status: missing.length ? 'missing' : 'ok', missing, oldTs });
     }
-    _storage = { at: new Date().toISOString(), books };
+    _storage = { at: new Date().toISOString(), books, extras: await readOldExtras() };
   } finally {
     _storageRunning = false;
     noteTodo();
     renderWebsiteLinkCard();
   }
+}
+
+// Settings, backups and authors' entries only the old storage has. 'unreadable'
+// when it couldn't look, null when there is nothing to compare.
+async function readOldExtras() {
+  if (typeof window._fbReadOldExtras !== 'function') return null;
+  try { return await window._fbReadOldExtras(Object.keys(BOOKS)); } catch (e) {
+    console.warn('[storage check] could not compare settings and backups', e);
+    return 'unreadable';
+  }
+}
+
+async function copyOldExtras(button) {
+  const extras = _storage && _storage.extras;
+  if (!extras || typeof extras !== 'object') return;
+  if (button) button.disabled = true;
+  try {
+    const n = await window._fbCopyOldExtras({ settings: extras.settings, backups: extras.backups });
+    showToast(n ? `✓ ${n} item${n === 1 ? '' : 's'} copied to the new storage` : 'The new storage already has them all', 'ok', 5000);
+  } catch (e) {
+    console.error('[storage check] settings and backups copy failed', e);
+    showToast('Couldn’t copy them just now. Once you’re online, press it again.', 'err', 5000);
+  }
+  await runStorageCheck();
 }
 
 async function copyOldRecords(bookId, button) {
@@ -941,6 +966,7 @@ function wireCard() {
     else if (action === 'unlater') { _later.clear(); renderWebsiteLinkCard(); }
     else if (action === 'retry') { scheduleImport(0); scheduleWebsiteFeedPublish('all'); }
     else if (action === 'storage-check') runStorageCheck();
+    else if (action === 'copy-old-extras') copyOldExtras(btn);
     else if (action === 'copy-old') copyOldRecords(book, btn);
     else if (action === 'leave-old') leaveOldRecords(book, btn);
     else if (action === 'rehearse') rehearsePostage(order);
@@ -1084,6 +1110,35 @@ function oldRecordLine({ part, row }) {
   return [label, fmtD(r.date) || r.date, r.type, r.qty != null ? String(r.qty) : '', r.note || r.desc || ''].filter(Boolean).join(' · ');
 }
 
+/** An author's entry from the old storage, in one line. */
+function oldEntryLine({ bookId, type, data }) {
+  let r = {};
+  try { r = JSON.parse(data) || {}; } catch (_) { /* unreadable: name the book only */ }
+  return [bookTitle(bookId), type === 'sales' ? 'Sale' : 'Expense', fmtD(r.date) || r.date, r.chan, r.qty != null ? copies(r.qty) : '', r.desc || r.note || ''].filter(Boolean).join(' · ');
+}
+
+/** The Storage check's second half: settings, backups and authors' entries. */
+function extrasHtml(extras) {
+  if (!extras) return '';
+  if (extras === 'unreadable') return `<p class="wl-note">Settings and backups couldn’t be compared just now. Check again once you’re online.</p>`;
+  const names = [...new Set(extras.settings.map(settingLabel))];
+  const n = extras.backups.length;
+  if (n) names.push(`${n} older backup${n === 1 ? '' : 's'}`);
+  const left = names.length
+    ? `<ul class="wl-list"><li class="wl-item"><strong>Settings and backups</strong><span>Some are only in the old storage</span>
+        <ul class="wl-points">${names.map(t => `<li>${escapeHtml(t[0].toUpperCase() + t.slice(1))}</li>`).join('')}</ul>
+        <p class="wl-note">They work as normal today. Copying puts them in the new storage too, and never replaces anything there.</p>
+        <div class="wl-actions"><button class="btn gold sm" type="button" data-wl-action="copy-old-extras">Copy these over</button></div></li></ul>`
+    : `<p class="wl-note">✓ Settings and backups are all in the new storage.</p>`;
+  const entries = extras.entries;
+  const sent = entries.length
+    ? `<details class="wl-details"><summary>${escapeHtml(`Entries authors sent before the move (${entries.length})`)}</summary>
+        <p class="wl-note">Only the old storage has these. Usually you approved or declined them long ago.</p>
+        <ul class="wl-points">${entries.slice(0, 50).map(e => `<li>${escapeHtml(oldEntryLine(e))}</li>`).join('')}${entries.length > 50 ? `<li>${escapeHtml(`…and ${entries.length - 50} more`)}</li>` : ''}</ul></details>`
+    : '';
+  return left + sent;
+}
+
 function storageHtml() {
   const head = `<h4 class="wl-subhead">Storage check</h4>`;
   const again = `<button class="btn sm" type="button" data-wl-action="storage-check"${_storageRunning ? ' disabled' : ''}>${_storageRunning ? 'Checking…' : 'Check again'}</button>`;
@@ -1116,7 +1171,7 @@ function storageHtml() {
     return `<li class="wl-item"><strong>${escapeHtml(b.title)}</strong><span>${escapeHtml(why)}</span></li>`;
   }).join('');
   const goodList = good.length ? `<details class="wl-details"><summary>${escapeHtml(`Books checked (${good.length})`)}</summary><ul class="wl-points">${good.map(b => `<li>✓ ${escapeHtml(line(b))}</li>`).join('')}</ul></details>` : '';
-  return `<div class="wl-section">${head}${summary}${problemList ? `<ul class="wl-list">${problemList}</ul>` : ''}${goodList}<div class="wl-actions">${again}</div></div>`;
+  return `<div class="wl-section">${head}${summary}${problemList ? `<ul class="wl-list">${problemList}</ul>` : ''}${goodList}${extrasHtml(_storage.extras)}<div class="wl-actions">${again}</div></div>`;
 }
 
 function reviewHtml() {

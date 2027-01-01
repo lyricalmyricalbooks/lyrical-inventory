@@ -7,6 +7,7 @@ import { getFunctions, httpsCallable, connectFunctionsEmulator } from "https://w
 import { receiptDuplicate } from './lib/receipt-finder.js';
 import { ALL_PARTS, LIST_PARTS, assembleParts, emptyPart, splitState, stitchState, mergePart, mergeSettingDoc, mergeStoresOwed, partsToCompare, stableStringify } from './lib/merge-state.js';
 import { readOldCopyCached, oldCopyCache } from './lib/old-copy-cache.js';
+import { findOldOnly } from './lib/old-storage.js';
 import { planWebsitePublish } from './lib/website-link.js';
 import { adoptDecision, compareCopies, movedElsewhere } from './lib/storage-mode.js';
 import { isTestProfileActive, installSandboxBackend } from './lib/test-profile.js';
@@ -1534,6 +1535,51 @@ window._fbDeleteBackupSnapshot = async (id) => {
     await batch.commit();
   } catch (e) { /* missing / RTDB-only */ }
   try { await remove(ref(db, `lyrical/backups/${id}`)); } catch (e) { /* ignore */ }
+};
+
+// What the old storage still holds that the new one doesn't, besides the books'
+// own records (lib/old-storage.js). Read-only, and a failed read throws. Null
+// while the app itself still runs on the old storage: nothing has moved yet.
+window._fbReadOldExtras = async (bookIds) => {
+  await modeFlagsSettled();
+  if (!window._useFirestoreGlobal()) return null;
+  const inCacheOrServer = async (r) => {
+    // A record this device already holds needs no download to know it exists.
+    try { if ((await getDocFromCache(r)).exists()) return true; } catch (_) { /* not on this device */ }
+    return (await getDocFromServer(r)).exists();
+  };
+  return findOldOnly({
+    bookIds,
+    // Every old record carries its save time: ask for that, not the record.
+    oldHas: async (kind, id) => (await get(ref(db, `lyrical/${kind}/${id}/ts`))).exists(),
+    newHas: (kind, id) => inCacheOrServer(doc(fs, kind, id)),
+    backupIds: async () => {
+      const list = await window._fbLoadSettings('systemBackups', { strict: true });
+      return (Array.isArray(list) ? list : []).map(b => b && b.id).filter(Boolean);
+    },
+    oldEntries: async (bookId, type) => (await get(ref(db, `lyrical/submissions/${bookId}/${type}`))).val(),
+    newEntryIds: async (bookId, type) => (await getDocsFromServer(collection(fs, 'submissions', bookId, type))).docs.map(d => d.id),
+  });
+};
+
+// Copy settings and backups the new storage lacks out of the old one. Never
+// replaces anything: each is written in a transaction that leaves it alone when
+// the new storage has it by then. The old copy stays. Returns how many were copied.
+window._fbCopyOldExtras = async ({ settings = [], backups = [] } = {}) => {
+  if (!auth.currentUser || !window.IS_PUBLISHER) throw new Error('Publisher access required');
+  let copied = 0;
+  for (const [kind, id] of [...settings.map(k => ['settings', k]), ...backups.map(k => ['backups', k])]) {
+    const old = (await get(ref(db, `lyrical/${kind}/${id}`))).val();
+    if (!old || typeof old.data !== 'string') continue;
+    const wrote = await runTransaction(fs, async (tx) => {
+      if ((await tx.get(doc(fs, kind, id))).exists()) return false;
+      if (kind === 'backups') writesFor(id, old.data).sets.forEach(([docId, fields]) => tx.set(doc(fs, kind, docId), fields));
+      else tx.set(doc(fs, kind, id), { data: old.data, ts: old.ts || Date.now() });
+      return true;
+    });
+    if (wrote) copied += 1;
+  }
+  return copied;
 };
 
 window._fbLoadCatalog = async (opts) => {

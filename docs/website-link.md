@@ -186,6 +186,8 @@ The switch is written to the server before this device uses it; then the old cop
 device saved there meanwhile is added through the normal (add-only) save. The old copy is never deleted. The Website
 orders card's **Storage check** compares every book's old copy with the new storage as the server holds it (never this
 device's cache) and lists any record only the old copy has, with **Copy these over** (add-only) for the owner to decide.
+It also looks for settings, backups and authors' entries only the old storage has (`src/lib/old-storage.js`,
+`_fbReadOldExtras`): settings and backups can be copied over, which never replaces anything; entries are only listed.
 
 **Keeping watch both ways.**
 

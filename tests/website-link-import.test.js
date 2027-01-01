@@ -523,6 +523,32 @@ describe('the storage check', () => {
     card().querySelector('[data-wl-action="storage-check"]').click();
     await waitFor(() => expect(card().textContent).toContain('1 record is only in the old storage'));
   });
+
+  it('copies settings and backups only the old storage has, and just lists old author entries', async () => {
+    const entry = { bookId: BOOK, type: 'sales', id: 's1', data: JSON.stringify({ date: '2026-05-01', chan: 'In Person', qty: 2 }) };
+    let left = { settings: ['mailingList', 'bankCheckLines1', 'bankCheckLines2'], backups: ['sb-1'], entries: [entry] };
+    const copies = [];
+    app.window._fbReadOldExtras = async () => left;
+    app.window._fbCopyOldExtras = async (what) => { copies.push(what); left = { settings: [], backups: [], entries: [entry] }; return 4; };
+    card().querySelector('[data-wl-action="storage-check"]').click();
+    await waitFor(() => expect(card().querySelector('[data-wl-action="copy-old-extras"]')).toBeTruthy());
+    const names = [...card().querySelector('[data-wl-action="copy-old-extras"]').closest('.wl-item').querySelectorAll('li')].map(li => li.textContent);
+    expect(names).toEqual(['Newsletter list', 'Bank check', '1 older backup']);
+
+    card().querySelector('[data-wl-action="copy-old-extras"]').click();
+    await waitFor(() => expect(card().textContent).toContain('Settings and backups are all in the new storage'));
+    expect(copies).toEqual([{ settings: ['mailingList', 'bankCheckLines1', 'bankCheckLines2'], backups: ['sb-1'] }]);
+    expect(card().textContent).toContain('Entries authors sent before the move (1)');
+    expect(card().textContent).toContain('Harbour Lights · Sale');
+  });
+
+  it('says so when settings and backups could not be compared, never that they are all there', async () => {
+    app.window._fbReadOldExtras = async () => { throw new Error('offline'); };
+    card().querySelector('[data-wl-action="storage-check"]').click();
+    await waitFor(() => expect(card().textContent).toContain('couldn’t be compared'));
+    expect(card().textContent).not.toContain('Settings and backups are all in the new storage');
+    delete app.window._fbReadOldExtras;
+  });
 });
 
 describe('the website going quiet', () => {
