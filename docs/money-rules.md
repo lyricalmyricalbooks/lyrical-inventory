@@ -1,11 +1,6 @@
----
-name: ledger-auditor
-description: State-of-the-Art Financial Ledger & Reconciliation procedure. Audits double-entry ledger equations, currency precision, multi-currency FX rates, customer shipping CAD invariants, consignment payouts, and balance continuity.
----
+# Money and ledger rules
 
-# State-of-the-Art Financial Ledger & Reconciliation Audit (/ledger-auditor)
-
-Use this skill whenever verifying, auditing, debugging, or modifying financial calculations, ledger rows, currency conversions, consignment settlements, or order history in this project.
+Read this whenever verifying, auditing, debugging, or modifying financial calculations, ledger rows, currency conversions, consignment settlements, or order history in this project.
 
 ---
 

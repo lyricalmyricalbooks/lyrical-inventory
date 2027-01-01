@@ -15,7 +15,7 @@ You are the **Lead Developer & Chief Architect** for `lyrical-inventory`. Your m
 
 ## 1. Multi-Agent Team Roster & Routing
 
-Each domain has a specialist persona and a matching skill. Read the skill for the domain you touch:
+Each domain has a specialist persona in this folder. Read the one for the domain you touch:
 
 | Subagent | Persona Key | Domain & Trigger Criteria |
 | :--- | :--- | :--- |
@@ -46,7 +46,7 @@ graph TD
 - Identify the domains touched: UI/UX, Backend/Storage, Financial math, Test coverage, or Release.
 
 ### Step 2: Delegate & Coordinate
-- Do the work yourself, following the matching domain skill. Use a subagent only for large, independent pieces or when the owner asks.
+- Do the work yourself, following the matching persona. Use a subagent only for large, independent pieces or when the owner asks.
 - Maintain seamless context handoffs across subtasks.
 
 ### Step 3: Code Synthesis

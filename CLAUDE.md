@@ -138,7 +138,7 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
   - Calm pages: no control repeated on a page, no wrapping rows of pills, rare actions in a More menu.
 - **Never the browser's own boxes.** Ask with `confirmDialog` / `promptDialog` (`src/lib/modal.js`), in plain words with a title and a button that says what it does.
 - **Restyles keep the layout.** A design-system restyle or mockup changes only the look: keep every screen's sections, order, navigation and phone layout. Mockups and design artifacts are in day (light) mode, and always check the phone layout.
-- **Guidelines:** the offline-first sync rules live in [.agents/skills/backend-architect/SKILL.md](.agents/skills/backend-architect/SKILL.md), and the financial ledger precision and role-based security rules in [.agents/skills/ledger-auditor/SKILL.md](.agents/skills/ledger-auditor/SKILL.md).
+- **Guidelines:** the offline-first sync rules live in [docs/offline-sync-rules.md](docs/offline-sync-rules.md), and the financial ledger precision and role-based security rules in [docs/money-rules.md](docs/money-rules.md).
 
 ## Canada Post shipping integration
 > [!WARNING]
@@ -164,4 +164,4 @@ Internal work (tests, refactors, CI) is hidden automatically; leave them out.
 
 ## Claude Code notes
 - `.claude/skills/run-lyrical-inventory/` runs and screenshots the app; use it for every change the owner can see.
-- `.agents/skills/` holds the longer procedures (offline sync, ledger, tests, release): read the one that fits.
+- `.agents/skills/release-manager/` holds the release procedure.
