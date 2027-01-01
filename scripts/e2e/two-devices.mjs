@@ -7,6 +7,7 @@
 //   3. The line drops in the middle of a save, once before the cloud has it and once after the cloud has it but before
 //      the phone hears so. Either way the sale ends up there once.
 //   4. A phone sells with no signal and is closed. Opened again later, it sends that sale by itself.
+//   5. A phone is closed while a sale is on its way, once before the cloud has it and once after. Either way it counts once.
 //
 //   npm run e2e
 //   node scripts/e2e/two-devices.mjs
@@ -128,4 +129,14 @@ await rig.run(async () => {
   const third = Object.assign(await open('phone', phone.context), { name: 'phone' });
   await settled(sales, [third, tablet]);
   await addsUp(start, sales, [third, tablet], { takenBack: [first] });
+
+  step('A phone sells, the cloud has it, but the phone is closed before it hears so');
+  cloud.dropNextSave('phone', 'after');
+  await third.sell(BOOK, TITLE, 1);
+  sales.push(await latest(third));
+  for (const end = Date.now() + 10000; !inCloud(sales.at(-1)) && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
+  await third.page.close({ runBeforeUnload: false });
+  const fourth = Object.assign(await open('phone', phone.context), { name: 'phone' });
+  await settled(sales, [fourth, tablet]);
+  await addsUp(start, sales, [fourth, tablet], { takenBack: [first] });
 });

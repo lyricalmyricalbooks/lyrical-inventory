@@ -50,7 +50,7 @@ export const saveBook = async (bookId, json, opts = {}) => {
       // starting point and the write overwrote it. A queued change carries the
       // base it was made on in `opts.base`.
       const base = opts.base || { ...hashes };
-      const sent = opts.sent; // what was on its way when the app closed: it may be in the cloud already
+      const sent = opts.sent; // what was on its way when the app closed, newest first: it may be in the cloud already
 
       // The merge, as a pure step over the server's copies (`snaps`, in the
       // order of `dirty`, each { exists, text } with any pieces joined): which
@@ -144,10 +144,13 @@ function mergerFor({ bookId, parts, hashes, dirty, base: before, hasMetaDirty, r
   const mergeForSave = (snaps) => {
     let base = before;
     if (sent) {
-      const valuesOf = (texts) => Object.fromEntries(Object.keys(sent).map((p) => [p, safeParse(texts[p]) ?? emptyPart(p)]));
       const there = { ...hashes, ...Object.fromEntries(readParts.map((p, i) => [p, snaps[i].exists ? snaps[i].text : null])) };
+      const arrived = sent.find((one) => {
+        const valuesOf = (texts) => Object.fromEntries(Object.keys(one).map((p) => [p, safeParse(texts[p]) ?? emptyPart(p)]));
+        return saveArrived(valuesOf(before), valuesOf(one), valuesOf(there));
+      });
       // It got there, so this device's changes start from it: only what was changed after it is still to be sent.
-      if (saveArrived(valuesOf(before), valuesOf(sent), valuesOf(there))) base = { ...before, ...sent };
+      if (arrived) base = { ...before, ...arrived };
     }
     const emptyFor = emptyPart;
     const merged = { ...parts };

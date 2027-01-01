@@ -8,13 +8,14 @@ import { BOOKS } from './store.js';
 import { liveBaseFor } from './cloud-copy.js';
 import { shown } from './saving-screen.js';
 import { getLocalStorage, getSessionStorage } from '../data/device.js';
+import { partHashesOf } from '../lib/merge-state.js';
 import { createSyncOverflowStore } from '../lib/sync-queue-overflow.js';
 import {
   getSyncTabId, isOrphanQueueKey, loadSyncQueue, markTabAlive, markTabGone, persistSyncQueue, queueKeyFor,
   readOrphanQueues, releaseOrphanKeys, SYNC_TAB_HEARTBEAT_MS,
 } from '../lib/sync-queue-store.js';
 
-/** @typedef {{ bookId: string, state: any, ts: number, base?: any, qid?: string, after?: string, adopted?: boolean, retryAt?: number, sent?: Record<string, string> }} WaitingChange */
+/** @typedef {{ bookId: string, state: any, ts: number, base?: any, qid?: string, after?: string, adopted?: boolean, retryAt?: number, tried?: boolean, sent?: Record<string, string>[] }} WaitingChange */
 
 const SYNC_TAB_ID = getSyncTabId(getSessionStorage(), getLocalStorage());
 const QUEUE_KEY = queueKeyFor(SYNC_TAB_ID);
@@ -149,14 +150,20 @@ export function showWaitingCount() {
   shown.chip();
 }
 
+/** The parts of a book that a save made on `base` changes, as they are stored. @param {any} state @param {Record<string, string>} [base] */
+export const changedParts = (state, base = {}) => Object.fromEntries(Object.entries(partHashesOf(state)).filter(([part, text]) => text !== base[part]));
+
+/** Everything of this change the cloud may already have: sent, but the answer was never heard. Newest first, and no more than three. @param {WaitingChange} item */
+export const maybeArrived = (item) => [...(item.tried ? [changedParts(item.state, item.base)] : []), ...(item.sent || [])].slice(0, 3);
+
 /**
  * Persist a not-yet-saved book state so an optimistic UI change is never
  * lost. Only the LATEST snapshot per book is kept — a newer edit supersedes
  * an older queued one, so rapid edits don't grow the queue unbounded.
  * @param {string} bookId @param {any} state @param {any} [baseOverride] the cloud copy the change was made on
- * @param {Record<string, string>} [sent] the parts that were on their way to the cloud, which may have them already
+ * @param {Record<string, string>[]} [sent] what was on its way to the cloud, which may have it already, newest first
  */
-export function queueSync(bookId, state, baseOverride, sent) {
+export function queueSync(bookId, state, baseOverride, sent = []) {
   // Keep the merge base of the change this one supersedes: the newer snapshot
   // was still made on top of it, not on whatever the cloud holds now. Without
   // it the flush can't tell another device's edits from our own starting point.
@@ -171,6 +178,7 @@ export function queueSync(bookId, state, baseOverride, sent) {
   // Made on top of the uploading snapshot: once that lands, this merges against
   // it (changeLanded swaps the base in). Until then it waits behind it.
   const after = prior?.after || uploading?.qid || undefined;
+  const unheard = prior ? maybeArrived(prior) : sent;
   syncQueue = syncQueue.filter(item => !replaceable(item));
   // A copy, not the live object: later edits mutate states[bookId] in place,
   // and the queued snapshot has to stay the one this base describes.
@@ -178,7 +186,7 @@ export function queueSync(bookId, state, baseOverride, sent) {
     bookId, state: JSON.parse(JSON.stringify(state)), ts: Date.now(), base,
     qid: `${SYNC_TAB_ID}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     ...(after ? { after } : {}),
-    ...(prior?.sent || sent ? { sent: prior?.sent || sent } : {}),
+    ...(unheard.length ? { sent: unheard } : {}),
   });
   // Must not throw: the upload below is attempted whether or not the device
   // copy landed, so a full storage can't strand the change with no retry.

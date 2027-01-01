@@ -7,8 +7,8 @@ import { completeBook, openBook } from './open-book.js';
 import { recomputeAfters } from './recompute.js';
 import { shown } from './saving-screen.js';
 import {
-  _syncQueueHeldInMemory, bookIsWaiting, dropChange, forgetWaitingChanges, keptInLargerStorage, leaveToTheOtherTab, queueSync, saveSyncQueueToDevice,
-  setInFlight, showWaitingCount, syncQueue, takenByAnotherTab, takenFromLargerStorage, whenChangesWait,
+  _syncQueueHeldInMemory, bookIsWaiting, changedParts, dropChange, forgetWaitingChanges, keptInLargerStorage, leaveToTheOtherTab, maybeArrived,
+  queueSync, saveSyncQueueToDevice, setInFlight, showWaitingCount, syncQueue, takenByAnotherTab, takenFromLargerStorage, whenChangesWait,
 } from './waiting-changes.js';
 import { bookSizeMessage, bookSizeReport } from '../lib/book-size.js';
 import { syncStoredStock } from '../lib/inventory.js';
@@ -102,13 +102,20 @@ export async function sendWaitingChanges() {
   try {
     // An item saved by an older build has no base: an empty one makes the merge a
     // union, which may keep a row another device deleted but never drops one.
+    const sent = maybeArrived(item);
+    // Noted on the device first: if the app closes before the answer, the next start asks whether this got there.
+    const first = !item.tried;
+    if (first) { item.tried = true; saveSyncQueueToDevice(); }
     /** @type {SaveAnswer} */
-    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {}, ...(item.sent ? { sent: item.sent } : {}) });
+    const res = await cloud.saveBook(item.bookId, JSON.stringify(item.state), { base: item.base || {}, ...(sent.length ? { sent } : {}) });
     if (res && res.ok === false && res.permanent) { changeRefused(item, res); return; }
     // The server copy couldn't be read, so nothing was written and the queued
     // change is still pending. Treat it exactly like a failed write: keep it
     // queued and let the backoff retry rather than dropping it.
-    if (res && res.ok === false) throw new Error(res.reason || 'save-unverified');
+    if (res && res.ok === false) {
+      if (first && res.reason !== 'write-failed') item.tried = false; // nothing was written
+      throw new Error(res.reason || 'save-unverified');
+    }
     changeLanded(item, res);
   } catch (e) {
     changeFailed(item, e);
@@ -287,8 +294,7 @@ export const whenSaved = (bookId) => saveRuns.get(bookId) || Promise.resolve();
  */
 function keepRunningSaves() {
   for (const [bookId, { json, base = liveBaseFor(bookId) || {} }] of onTheirWay) {
-    const sent = Object.entries(partHashesOf(JSON.parse(json))).filter(([part, text]) => text !== base[part]);
-    if (states[bookId]) queueSync(bookId, states[bookId], base, Object.fromEntries(sent));
+    if (states[bookId]) queueSync(bookId, states[bookId], base, [changedParts(JSON.parse(json), base)]);
   }
 }
 
@@ -358,7 +364,7 @@ async function saveStateNow(bookId, rebase) {
     // Couldn't read the server copy, so saveBook declined to overwrite it rather
     // than risk erasing a change made on another device. Queue and retry.
     if (res && res.ok === false) {
-      queueSync(bookId, JSON.parse(json), base);
+      queueSync(bookId, JSON.parse(json), base, res.reason === 'write-failed' ? [changedParts(JSON.parse(json), base)] : []);
       shown.status('error', '<b>Firestore</b> · could not verify cloud copy · retrying…');
       return undefined;
     }

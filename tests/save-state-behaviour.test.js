@@ -148,6 +148,24 @@ describe('closing the app while a save is on its way', () => {
   });
 });
 
+describe('a waiting change whose upload was cut off', () => {
+  it('remembers on the device that it was sent, and what was sent before a later correction', async () => {
+    app.cloud.saveImpl = () => ({ ok: false, reason: 'write-failed' });
+    recordSale();
+    await app.main.saveState(BOOK);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(app.waiting.syncQueue[0].sent[0].hist).toContain('S-1');
+    expect(app.waiting.syncQueue[0].tried).toBe(true);
+    state().hist[0].price = 14;
+    await app.main.saveState(BOOK);
+    const [now] = app.waiting.syncQueue;
+    expect(now.state.hist[0].price).toBe(14);
+    expect(now.sent.length).toBeGreaterThan(0);
+    expect(now.sent[0].hist).not.toContain('"price":14');
+    expect(Object.keys(localStorage).some((k) => k.startsWith('lm-sync-queue') && localStorage.getItem(k).includes('"sent":['))).toBe(true);
+  });
+});
+
 describe('when the cloud copy could not be verified ({ ok: false })', () => {
   beforeEach(() => {
     app.cloud.saveImpl = () => ({ ok: false, reason: 'server-read-failed' });
