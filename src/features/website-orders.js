@@ -20,6 +20,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { askScript } from '../data/sheet-script.js';
 import { coverHtml } from './bento.js';
 import { BOOKS, BOOK_LIST, states, activeBook, getBook, isSafeKey } from '../core/store.js';
 import { localDay, today } from '../lib/calendar-day.js';
@@ -28,7 +29,6 @@ import { stockToReturn } from '../lib/inventory.js';
 import { fmt, fmtD, getBookCurrencyCode } from '../lib/money.js';
 import { addSaleToState, syncHistoryVoidDeletion } from '../actions/sales-ledger.js';
 import { changeBook, sendRow } from '../actions/change-book.js';
-import { readScriptJson } from '../lib/script-reply.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import {
   findShippingLedgerOrder, linkablePostageExpenses, ordersWithLabels, renderOrderShippingSummary, setOrderShipped,
@@ -647,13 +647,7 @@ async function scanGmailWithRetries(sheetsUrl, daysBack, onStatus, maxRetries = 
       if (isCloudRoute('gmail')) {
         data = await callCloud('gmail', 'scangmail', { daysBack });
       } else {
-        const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=scanGmail&daysBack=' + daysBack;
-        const res = await fetch(destUrl, {
-          method: 'GET',
-          mode: 'cors'
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        data = await readScriptJson(res);
+        data = await askScript(sheetsUrl, 'scanGmail', { daysBack });
       }
       if (!data.ok) throw new Error(data.error || 'Server returned failure');
       return { parsed: data };

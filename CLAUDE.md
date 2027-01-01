@@ -40,7 +40,7 @@ src/actions/            What may be done to a book (a sale, a void...), through 
 src/core/               Books, saving, offline queue
 src/features/           One file per screen or job (pos, invoices, shipping...)
 src/lib/                Shared helpers (cents.js for money, csv, carriers/...)
-src/data/               The doors: cloud.js, and device.js for this device
+src/data/               The doors: cloud.js, device.js, sheet-script.js
 src/styles/             The one set of styles: one-style.css (shared with the website admin), base, parts, shell, popups,
                         pages/ one sheet per page; see src/styles/CLAUDE.md
 apps-script/            Google Apps Script (Code.gs; also in public/gas-code.txt, see below)

@@ -15,6 +15,7 @@
 // Cycles with both main.js and shipping.js. Safe for the reason asserted in
 // tests/features-boundary.test.js: nothing here runs at module-evaluation
 // time, so no import is read before it is initialised.
+import { tellScript } from '../data/sheet-script.js';
 import { BOOKS, states } from '../core/store.js';
 import { deviceNotifyPrefOn, notifyDevice, renderDeviceNotifySwitches, toggleDeviceNotify } from '../lib/device-notify.js';
 import { _reconFindPayment, _reconSession } from './payments-list.js';
@@ -381,29 +382,9 @@ async function fetchBigCartel(endpoint, accountId = '') {
       method: 'GET',
     });
   } else {
-    const payload = {
-      version: 2,
-      action: 'proxybigcartel',
-      eventId: 'bigcartel-' + Date.now(),
-      payload: {
-        url: url,
-        username: config.username,
-        password: config.password,
-        method: 'GET'
-      }
-    };
-
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      throw new Error(`HTTP error! status: ${res.status}`);
-    }
-
-    data = await res.json();
+    data = await tellScript(sheetsUrl, 'proxybigcartel', {
+      url, username: config.username, password: config.password, method: 'GET',
+    }, { eventId: 'bigcartel-' + Date.now() });
   }
   if (data.error) {
     throw new Error(data.error);
@@ -459,31 +440,11 @@ async function testBigCartelConnection() {
     if (isCloudRoute('shipping')) {
       data = await callCloud('shipping', 'bigcartel', { url, username, password, method: 'GET' });
     } else {
-      const payload = {
-        version: 2,
-        action: 'proxybigcartel',
-        eventId: 'bigcartel-test-' + Date.now(),
-        payload: {
-          url: url,
-          username: username,
-          password: password,
-          method: 'GET'
-        }
-      };
-
       if (!sheetsUrl) {
         throw new Error('Google Sheets Connection URL is not set in Settings -> Sheets.');
       }
 
-      const res = await fetch(sheetsUrl, {
-        method: 'POST',
-        mode: 'cors',
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) throw new Error(`Webhook error: ${res.status}`);
-
-      data = await res.json();
+      data = await tellScript(sheetsUrl, 'proxybigcartel', { url, username, password, method: 'GET' }, { eventId: 'bigcartel-test-' + Date.now() });
     }
     if (!data || data.error) throw new Error(data ? data.error : 'Connection failed');
     if (data.code !== 200) throw new Error(`API error ${data.code}`);

@@ -931,8 +931,6 @@ async function _postBatchToProjectLedger(rows) {
   await _warmBatchExpenseRates([native, ...rows.map(r => r.currency)], 'CAD');
 
   const author = isAuthor();
-  const s = getState();
-  if (!s.expenses) s.expenses = [];
 
   let logged = 0, receiptsLost = 0, done = 0;
   const failedUids = new Set();

@@ -13,6 +13,7 @@
  * - Offline-first fallback estimation for Canadian domestic and cross-border shipments
  */
 
+import { postToScript } from '../../data/sheet-script.js';
 import { localDay } from '../calendar-day.js';
 import {
   addLabelToArchive,
@@ -1282,26 +1283,17 @@ export async function executeCanadaPostProxy({
     if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       const gasProbe = withTimeout(isShipment ? 60000 : 15000);
       try {
-        const gasResp = await fetch(sheetsUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            version: 2,
-            action: 'proxycanadapost',
-            payload: {
-              endpoint: targetEndpoint,
-              method: httpMethod,
-              jsonPayload,
-              apiKey: key,
-              apiSecret: secret,
-              customerNumber,
-              zonosAccountKey,
-              isTest,
-              scope
-            }
-          }),
-          signal: gasProbe.signal
-        });
+        const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', {
+          endpoint: targetEndpoint,
+          method: httpMethod,
+          jsonPayload,
+          apiKey: key,
+          apiSecret: secret,
+          customerNumber,
+          zonosAccountKey,
+          isTest,
+          scope
+        }, { signal: gasProbe.signal });
         const relay = await readProxyResponse(gasResp);
         if (relay.kind === 'envelope') {
           const json = relay.json;
@@ -1948,20 +1940,12 @@ export async function verifyCanadaPostTrackingPin({
   const sheetsUrl = getSavedSheetsUrl();
   if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
     try {
-      const gasResp = await fetch(sheetsUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          version: 2,
-          action: 'proxycanadapost',
-          payload: {
-            endpoint: targetEndpoint,
-            apiKey: key,
-            apiSecret: secret,
-            isTracking: true,
-            isTest: env.isTest
-          }
-        })
+      const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', {
+        endpoint: targetEndpoint,
+        apiKey: key,
+        apiSecret: secret,
+        isTracking: true,
+        isTest: env.isTest
       });
       const relay = await readProxyResponse(gasResp);
       if (relay.kind === 'envelope') {
@@ -2849,16 +2833,7 @@ export async function fetchCanadaPostLabelArtifact({
   if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
     const probe = withTimeout(15000);
     try {
-      const gasResp = await fetch(sheetsUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          version: 2,
-          action: 'proxycanadapost',
-          payload: { endpoint: url, apiKey: key, apiSecret: secret, isArtifact: true }
-        }),
-        signal: probe.signal
-      });
+      const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', { endpoint: url, apiKey: key, apiSecret: secret, isArtifact: true }, { signal: probe.signal });
       if (gasResp.ok) {
         const json = await gasResp.json();
         const statusOk = json && json.ok !== false && (!json.status || (Number(json.status) >= 200 && Number(json.status) < 300));
@@ -2981,22 +2956,14 @@ export async function refundCanadaPostShipment({
     const sheetsUrl = getSavedSheetsUrl();
     if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
-        const gasResp = await fetch(sheetsUrl, {
+        const gasResp = await postToScript(sheetsUrl, 'proxycanadapost', {
+          endpoint: refundEndpoint,
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            version: 2,
-            action: 'proxycanadapost',
-            payload: {
-              endpoint: refundEndpoint,
-              method: 'POST',
-              jsonPayload: refundPayload,
-              apiKey: key,
-              apiSecret: secret,
-              customerNumber: custNum,
-              isTest
-            }
-          })
+          jsonPayload: refundPayload,
+          apiKey: key,
+          apiSecret: secret,
+          customerNumber: custNum,
+          isTest
         });
         const relay = await readProxyResponse(gasResp);
         if (relay.kind === 'envelope') {

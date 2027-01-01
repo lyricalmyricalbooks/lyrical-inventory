@@ -7,6 +7,7 @@
 // Invariant: Pure helper library — UI rendering and DOM bindings remain in feature modules.
 // Includes offline-first de minimis estimates when network/API is unavailable.
 
+import { postToScript } from '../data/sheet-script.js';
 import { getSavedSheetsUrl } from './sheets-url.js';
 import { callCloud, isCloudRoute } from './cloud-api.js';
 
@@ -159,15 +160,7 @@ export async function executeZonosGraphQL({ query, variables = {}, apiKey = DEFA
     const sheetsUrl = getSavedSheetsUrl();
     if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
-        const gasResp = await fetch(sheetsUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            version: 2,
-            action: 'proxyzonos',
-            payload: { query, variables, apiKey: token }
-          })
-        });
+        const gasResp = await postToScript(sheetsUrl, 'proxyzonos', { query, variables, apiKey: token });
         const json = await gasResp.json().catch(() => null);
         if (json?.error) {
           proxyErr = new Error(String(json.error));
@@ -247,15 +240,7 @@ export async function testZonosConnection(apiKey) {
     const sheetsUrl = getSavedSheetsUrl();
     if (!isCloudRoute('shipping') && sheetsUrl && !sheetsUrl.includes('mock-test')) {
       try {
-        const gasResp = await fetch(sheetsUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            version: 2,
-            action: 'proxyzonos',
-            payload: { query: 'query ZonosPing { __schema { queryType { name } } }', apiKey: token }
-          })
-        });
+        const gasResp = await postToScript(sheetsUrl, 'proxyzonos', { query: 'query ZonosPing { __schema { queryType { name } } }', apiKey: token });
         const json = await gasResp.json().catch(() => null);
         if (gasResp.ok && json) {
           if (json.data || json.raw?.data) return { ok: true, timestamp: new Date().toISOString() };

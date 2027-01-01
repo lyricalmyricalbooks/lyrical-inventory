@@ -2,7 +2,7 @@
 // bank's access token stay in the script; this side only asks for a link
 // token, hands back what Plaid Link returns, and pages through transactions.
 
-import { readScriptJson } from './script-reply.js';
+import { tellScript } from '../data/sheet-script.js';
 import { FINDER_ENDPOINT_PATTERN } from './receipt-finder-client.js';
 import { applyPlaidSync } from './bank-match.js';
 import { callCloud, isCloudRoute, makeIdempotencyKey } from './cloud-api.js';
@@ -19,12 +19,7 @@ export async function plaidCall({ endpoint, idToken, fetchImpl = fetch, signal, 
     return data;
   }
   if (!FINDER_ENDPOINT_PATTERN.test(endpoint || '')) throw new Error('Connect your Google Sheet script first');
-  const res = await fetchImpl(endpoint, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-    body: JSON.stringify({ version: 2, action: 'plaid', idToken, payload }), signal, redirect: 'follow',
-  });
-  if (!res.ok) throw new Error(`The script did not answer (${res.status}).`);
-  const data = await readScriptJson(res);
+  const data = await tellScript(endpoint, 'plaid', payload, { idToken, fetchImpl, signal });
   if (!data.ok) throw new Error(data.error || 'The bank link failed. Try again.');
   return data;
 }

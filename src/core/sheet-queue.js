@@ -2,6 +2,7 @@
 // time, trying again after a failure, and the log of what happened to each. A change to a book hands its row to
 // syncToSheets and carries on; being offline only means the row waits. The Sheet page (features/sheets-bridge.js) draws
 // the log and the "Sync all data" bar, and is asked through `screens` because this file draws nothing itself.
+import { sendText } from '../data/sheet-script.js';
 import { BOOKS, activeBook } from './store.js';
 import { sheetsUrl } from './sheet-address.js';
 import { isTestBookId } from './test-books.js';
@@ -77,13 +78,7 @@ async function fetchSheetsWithTimeout(url, payload, mode, timeoutMs) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    return await fetch(url, {
-      method: 'POST',
-      mode,
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload,
-      ...(controller ? { signal: controller.signal } : {})
-    });
+    return await sendText(url, payload, { mode, signal: controller?.signal });
   } finally {
     if (timer) clearTimeout(timer);
   }

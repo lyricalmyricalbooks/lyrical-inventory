@@ -1,4 +1,5 @@
 // Asking Gmail for something, through the cloud service when it is on and the owner's Google Sheet script when it is not.
+import { askScript } from '../data/sheet-script.js';
 import { callCloud, isCloudRoute } from '../lib/cloud-api.js';
 import { sheetsUrl } from './sheet-address.js';
 
@@ -13,12 +14,6 @@ export async function _gmailAction(cloudOp, cloudPayload, querySuffix, { signal 
   if (isCloudRoute('gmail')) {
     return callCloud('gmail', cloudOp, cloudPayload);
   }
-  const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + querySuffix;
-  const res = await fetch(destUrl, { method: 'GET', mode: 'cors', ...(signal ? { signal } : {}) });
-  if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`);
-    err.retryable = res.status >= 500;
-    throw err;
-  }
-  return res.json();
+  const [, action, rest = ''] = querySuffix.match(/^action=([^&]*)&?(.*)$/) || [];
+  return askScript(sheetsUrl, action, rest, { signal });
 }

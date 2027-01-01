@@ -1,4 +1,5 @@
 // Sending one email through whichever mail service is connected.
+import { tellScript } from '../data/sheet-script.js';
 import { parseMarkdownToHtml } from '../lib/markdown.js';
 import { hasHtmlTag } from '../lib/html.js';
 import { storageGet, storageRead } from '../data/device.js';
@@ -104,25 +105,14 @@ export async function sendSingleEmailViaBackend(to, subject, body, replyTo, html
     return data;
   } else {
     if (!sheetsUrl) throw new Error('Google Sheets/Webhook not connected. Please connect your sheet first.');
-    const payload = {
-      version: 2,
-      action: 'sendcampaignemail',
-      payload: {
-        to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, threadId, captureThread, fromAlias, fromName,
-        // A file (currently just the invoice PDF on a payment reminder) to
-        // attach — [{filename, mimeType, base64}]. Only the real Apps Script
-        // path knows how to attach it (v43+); the local mock backend above
-        // never sends real mail, so there's nothing worth wiring it into there.
-        attachments: attachments && attachments.length ? attachments : undefined,
-      }
-    };
-    const res = await fetch(sheetsUrl, {
-      method: 'POST',
-      mode: 'cors',
-      body: JSON.stringify(payload)
+    const data = await tellScript(sheetsUrl, 'sendcampaignemail', {
+      to, subject, body: finalPlainBody, htmlBody: finalHtmlBody, replyTo, threadId, captureThread, fromAlias, fromName,
+      // A file (currently just the invoice PDF on a payment reminder) to
+      // attach — [{filename, mimeType, base64}]. Only the real Apps Script
+      // path knows how to attach it (v43+); the local mock backend above
+      // never sends real mail, so there's nothing worth wiring it into there.
+      attachments: attachments && attachments.length ? attachments : undefined,
     });
-    if (!res.ok) throw new Error('Sheets connection failed');
-    const data = await res.json();
     if (data.error) throw new Error(data.error);
     return data;
   }

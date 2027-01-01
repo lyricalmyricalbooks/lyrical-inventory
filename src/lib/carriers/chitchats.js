@@ -1,3 +1,4 @@
+import { postToScript } from '../../data/sheet-script.js';
 import { resolveListShipmentsEndpoint, resolveShipmentEndpoint, isChitChatsEndpoint } from './chitchats-endpoints.js';
 import { getSavedSheetsUrl } from '../sheets-url.js';
 import { roundCents } from '../money.js';
@@ -32,11 +33,8 @@ export async function executeChitChatsProxy({ endpoint, method = 'GET', payload 
     }
     const sheetsUrl = getSavedSheetsUrl();
     if (sheetsUrl) {
-      const response = await fetch(sheetsUrl, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ version: 2, action: 'proxychitchats', payload: { endpoint, method, apiKey: token, jsonPayload: payload, isArtifact: artifact } }),
-        signal: AbortSignal.timeout(45000),
-      });
+      const relayed = { endpoint, method, apiKey: token, jsonPayload: payload, isArtifact: artifact };
+      const response = await postToScript(sheetsUrl, 'proxychitchats', relayed, { signal: AbortSignal.timeout(45000) });
       if (!response.ok) throw new Error(`Shipping connection failed (${response.status}).`);
       return response.json();
     }

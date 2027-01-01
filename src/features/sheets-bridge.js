@@ -6,6 +6,7 @@
 import { bookInSyncWithCloud } from '../core/book-saves.js';
 import { changeBook } from '../actions/change-book.js';
 import { readJson, writeJson } from '../data/device.js';
+import { whoAnswers } from '../data/sheet-script.js';
 import { activeBook, BOOKS, getBook, states } from '../core/store.js';
 import { confirmDialog } from '../lib/modal.js';
 import { escapeHtml } from '../lib/html.js';
@@ -364,9 +365,7 @@ async function fetchSheetsCapabilities() {
 const SHEETS_CAPS_KEY = 'lm-sheets-caps-v1';
 async function readSheetsCapabilities(url) {
   try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
+    const { report: data } = await whoAnswers(url);
     if (!data || typeof data.service !== 'string') return null;
     const caps = data.capabilities || {};
     writeJson(SHEETS_CAPS_KEY, { url, caps });
@@ -884,9 +883,8 @@ async function verifyUrl() {
   // A read-only check: it asks the script who it is and never writes a row.
   // "Test connection" is the button that sends a (labelled) test row.
   try {
-    const res = await fetch(sheetsUrl);
-    if (res.ok) {
-      const data = await res.json().catch(() => null);
+    const { ok, status, report: data } = await whoAnswers(sheetsUrl);
+    if (ok) {
       if (data && typeof data.service === 'string' && data.service.indexOf('lyrical-sheets-webhook') === 0) {
         showToast(`✓ Connection verified: ${data.sheetName || 'Active'}`);
         addSheetsLog('System', 'Verify', 'Handshake successful', 'ok');
@@ -909,7 +907,7 @@ async function verifyUrl() {
       }
     } else {
       showToast('⚠ Your sheet script didn\'t answer. Use "Test connection" to try sending a row.', 'warn', 7000);
-      addSheetsLog('System', 'Verify', `No answer (status ${res.status})`, 'err');
+      addSheetsLog('System', 'Verify', `No answer (status ${status})`, 'err');
     }
   } catch (e) {
     showToast('⚠ Couldn\'t reach your sheet script. Use "Test connection" to try sending a row.', 'warn', 7000);

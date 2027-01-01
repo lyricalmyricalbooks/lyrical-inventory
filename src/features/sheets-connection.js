@@ -1,4 +1,5 @@
 // The Google Sheet: connecting it, knowing whether it is up to date, and sending what waited once it can be reached.
+import { sendText, whoAnswers } from '../data/sheet-script.js';
 import { sheetsTab } from '../core/lazy-screens.js';
 import {
   EXPECTED_SCRIPT_VERSION, noteSheetVersion, notifyUrl, setSheetAddress, sheetsSpreadsheetUrl, sheetsUrl,
@@ -121,15 +122,12 @@ export function updateSheetsBadge() {
 export async function probeSheetsConnection(url) {
   // 1. Try a GET handshake first (Most reliable for initial verification)
   try {
-    const res = await fetch(url);
-    if (res.ok) {
-      const json = await res.json().catch(() => null);
-      // Match any deployed version (…-v2, -v4, …) so a server bump doesn't
-      // silently fail the fast GET handshake and fall back to a POST that
-      // writes a throwaway "Connection Probe" row.
-      if (json && typeof json.service === 'string' && json.service.indexOf('lyrical-sheets-webhook') === 0) {
-        return { ok: true, method: 'GET', sheetName: json.sheetName };
-      }
+    const { report: json } = await whoAnswers(url);
+    // Match any deployed version (…-v2, -v4, …) so a server bump doesn't
+    // silently fail the fast GET handshake and fall back to a POST that
+    // writes a throwaway "Connection Probe" row.
+    if (json && typeof json.service === 'string' && json.service.indexOf('lyrical-sheets-webhook') === 0) {
+      return { ok: true, method: 'GET', sheetName: json.sheetName };
     }
   } catch (e) {
     console.warn('GET probe failed', e);
@@ -154,12 +152,7 @@ export async function probeSheetsConnection(url) {
     }
   };
 
-  const res = await fetch(url, {
-    method: 'POST',
-    mode: 'cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(probePayload)
-  });
+  const res = await sendText(url, JSON.stringify(probePayload));
 
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json().catch(() => null);
@@ -296,20 +289,17 @@ export async function checkSheetsVersion() {
   if (!warningEl || !sheetsUrl) return;
 
   try {
-    const res = await fetch(sheetsUrl);
-    if (res.ok) {
-      const data = await res.json().catch(() => null);
-      if (data && data.service && data.service.indexOf('lyrical-sheets-webhook') === 0) {
-        const deployedVer = data.scriptVersion || 'unknown';
-        // Remembered so the To-do list and the notifications rail can report an
-        // out-of-date spreadsheet without re-fetching it on every render.
-        noteSheetVersion(deployedVer);
-        if (deployedVer !== EXPECTED_SCRIPT_VERSION) {
-          if (versionEl) versionEl.textContent = deployedVer;
-          warningEl.style.display = 'block';
-        } else {
-          warningEl.style.display = 'none';
-        }
+    const { report: data } = await whoAnswers(sheetsUrl);
+    if (data && data.service && data.service.indexOf('lyrical-sheets-webhook') === 0) {
+      const deployedVer = data.scriptVersion || 'unknown';
+      // Remembered so the To-do list and the notifications rail can report an
+      // out-of-date spreadsheet without re-fetching it on every render.
+      noteSheetVersion(deployedVer);
+      if (deployedVer !== EXPECTED_SCRIPT_VERSION) {
+        if (versionEl) versionEl.textContent = deployedVer;
+        warningEl.style.display = 'block';
+      } else {
+        warningEl.style.display = 'none';
       }
     }
   } catch (e) {

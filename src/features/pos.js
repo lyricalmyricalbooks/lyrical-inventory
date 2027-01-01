@@ -1460,7 +1460,6 @@ function recordRegisterLine(row, { method, currency, saleNum, comp = isCompMetho
     // A comp is a marketing expense, at what the copies cost to print.
     const expense = comp && compExpense(book, { qty, date: date || today(), num, fair });
     if (!expense) return false;
-    if (!Array.isArray(s.expenses)) s.expenses = [];
     s.expenses.unshift(expense);
     return true;
   }).result;

@@ -15,6 +15,7 @@
 // eslint's no-undef (an error, checked in CI) is what keeps the import list
 // honest: an identifier that isn't imported fails the build rather than
 // throwing at click time.
+import { askScript, tellScript } from '../data/sheet-script.js';
 import { BOOKS } from '../core/store.js';
 import { callCloud, hasBackend, isCloudRoute } from '../lib/cloud-api.js';
 import { _isCustomerSuppressed, mailingListHas, openCampaignWizard, suggestEmailTypo, switchCustomersSubTab } from './customers.js';
@@ -1690,10 +1691,7 @@ async function ocFetchThread_(threadId) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getthreadcontent', { threadId });
     } else {
-      const url = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + encodeURIComponent(threadId);
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getThreadContent', { threadId });
     }
     if (data.error) throw new Error(data.error);
     const entry = { at: Date.now(), messages: Array.isArray(data.messages) ? data.messages : [] };
@@ -2081,12 +2079,7 @@ async function ocFetchMailSenderInfo() {
     return data;
   }
   if (!sheetsUrl) throw new Error('Google Sheet not connected');
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'getmailsenderinfo', payload: {} })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'getmailsenderinfo', {});
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -2107,12 +2100,7 @@ async function _ocScheduleRequest(op, extra = {}) {
     if (data?.error) throw new Error(data.error);
     return data;
   }
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'ocschedule', payload: { op, ...extra } })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'ocschedule', { op, ...extra });
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -2142,12 +2130,7 @@ async function ocPushSnapshot_() {
     if (data?.error) throw new Error(data.error);
     return data;
   }
-  const res = await fetch(sheetsUrl, {
-    method: 'POST', mode: 'cors',
-    body: JSON.stringify({ version: 2, action: 'syncopencallsnapshot', payload: { contributors: ocSnapshotContributors_() } })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
+  const data = await tellScript(sheetsUrl, 'syncopencallsnapshot', { contributors: ocSnapshotContributors_() });
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -3249,14 +3232,7 @@ function ocPreviewModalEditInWizard(cId, _stageKey) {
 }
 
 async function ocGmailJob_(action, payload) {
-  let data;
-  if (isCloudRoute('gmail')) {
-    data = await callCloud('gmail', action, payload);
-  } else {
-    const res = await fetch(sheetsUrl, { method: 'POST', mode: 'cors', body: JSON.stringify({ version: 2, action, payload }) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    data = await res.json();
-  }
+  const data = await (isCloudRoute('gmail') ? callCloud('gmail', action, payload) : tellScript(sheetsUrl, action, payload));
   if (data.error) throw new Error(data.error);
   return data;
 }
@@ -3572,10 +3548,7 @@ async function ocToggleInlineThread(cId, threadId, title) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getthreadcontent', { threadId });
     } else {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getThreadContent&threadId=' + threadId;
-      const res = await fetch(destUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getThreadContent', { threadId });
     }
     if (data.error) throw new Error(data.error);
 
@@ -3759,10 +3732,7 @@ async function downloadOcAttachment(messageId, name, btnEl) {
     if (isCloudRoute('gmail')) {
       data = await callCloud('gmail', 'getattachment', { messageId, name });
     } else {
-      const destUrl = sheetsUrl + (sheetsUrl.includes('?') ? '&' : '?') + 'action=getAttachment&messageId=' + encodeURIComponent(messageId) + '&name=' + encodeURIComponent(name);
-      const res = await fetch(destUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
+      data = await askScript(sheetsUrl, 'getAttachment', { messageId, name });
     }
     if (data.error) throw new Error(data.error);
 

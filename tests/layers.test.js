@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 const src = path.resolve(import.meta.dirname, '../src');
 const MAY_USE = {
-  lib: ['lib', 'data/cloud.js', 'data/device.js'],
+  lib: ['lib', 'data/cloud.js', 'data/device.js', 'data/sheet-script.js'],
   data: ['data', 'lib'],
   core: ['core', 'data', 'lib', 'test-profile-boot.js'],
   actions: ['actions', 'core', 'data', 'lib'],
@@ -77,6 +77,11 @@ describe('the layers', () => {
     const around = files.filter((f) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(code(f)));
     // The practice profile lives one floor down: it swaps what the door opens onto.
     expect(around.sort()).toEqual(['data/device.js', 'firebase.js', 'lib/test-profile.js', 'test-profile-boot.js']);
+  });
+
+  it('send the Google Sheet script nothing except at its door', () => {
+    const around = files.filter((f) => f !== 'data/sheet-script.js' && /fetch(Impl)?\((sheetsUrl|destUrl|endpoint)\b|action: '(proxy|receipt|oc|plaid|getmail|sendcampaign)/i.test(fs.readFileSync(path.join(src, f), 'utf8')));
+    expect(around).toEqual([]);
   });
 
   it('need nothing in a circle', () => {

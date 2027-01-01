@@ -1,3 +1,4 @@
+import { tellScript } from '../data/sheet-script.js';
 import { aiOff, noteAiOff } from '../lib/ai-switch.js';
 import { areas, inspect } from './planner.js';
 import { buildAttentionSignals } from '../lib/attention-signals.js';
@@ -993,12 +994,7 @@ export async function mount(app) {
       !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)
     )
       throw Error('Check the Sheet connection.');
-    const res = await fetch(url, {
-      method: 'POST',
-      body: JSON.stringify({ action, idToken, payload: data }),
-      signal: AbortSignal.timeout(20000),
-    });
-    const out = await res.json();
+    const out = await tellScript(url, action, data, { idToken, signal: AbortSignal.timeout(20000) });
     if (!out.ok || !authorized()) throw Error(out.error || 'Paste the v68 Sheet script and redeploy it.');
     return out;
   }

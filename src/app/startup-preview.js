@@ -1,8 +1,8 @@
 // The first thing on screen on a device that has opened the app before: the copy it already holds, marked as updating.
 import { DEFAULT_BOOKS, applyStoredCatalog, catalogueStillToCome, noteCatalogueCopyShown } from '../core/catalogue.js';
-import { recomputeAfters } from '../core/recompute.js';
 import { startAuthorSession, startPublisherSession } from '../core/session.js';
-import { BOOKS, defaultState, setActiveBook, states } from '../core/store.js';
+import { openBook } from '../core/open-book.js';
+import { BOOKS, setActiveBook, states } from '../core/store.js';
 import { showTaxCenterCopy } from '../core/tax-book.js';
 import { showAppShell, showAuthorBookFrame } from './app-frame.js';
 import { renderCurrent } from './repaint.js';
@@ -59,9 +59,7 @@ export async function showStartupPreview(user, publisherAccount) {
   ids.forEach((id, i) => {
     if (states[id]) return;
     const book = BOOKS[id];
-    const st = { ...defaultState(book), ...copies[i] };
-    ['doneIds', 'artistTransfers', 'artistPayouts', 'expenses'].forEach(k => { if (!st[k]) st[k] = []; });
-    recomputeAfters(st, book);
+    const st = openBook(book, copies[i]);
     Object.defineProperty(st, '_preview', { value: true, enumerable: false, configurable: true });
     states[id] = st;
   });

@@ -1,8 +1,9 @@
 // The one way a book reaches the cloud. saveState sends the book on screen, or leaves the change waiting on this device
 // (waiting-changes.js) when the cloud can't be reached; sendWaitingChanges sends what waited. Either way the save is merged
 // with whatever another device wrote meanwhile, and the joined result comes back to the screen.
-import { BOOKS, activeBook, announceBookChanged, announceBookSaved, defaultState, states } from './store.js';
+import { BOOKS, activeBook, announceBookChanged, announceBookSaved, states } from './store.js';
 import { cloudReady, forgetCloudCopy, lastSaveTimes, lastSavedHashes, noteScreenBase, screenBaseFor } from './cloud-copy.js';
+import { completeBook, openBook } from './open-book.js';
 import { recomputeAfters } from './recompute.js';
 import { shown } from './saving-screen.js';
 import {
@@ -196,8 +197,7 @@ function matchScreenToLanded({ bookId, state }, newerPending) {
   // was built on, so the sale appears and nothing on screen is lost.
   if (screenJson === lastSavedHashes[bookId]) {
     const book = BOOKS[bookId];
-    states[bookId] = book ? { ...defaultState(book), ...JSON.parse(json) } : JSON.parse(json);
-    if (book) recomputeAfters(states[bookId], book);
+    states[bookId] = book ? openBook(book, JSON.parse(json)) : JSON.parse(json);
     lastSavedHashes[bookId] = json;
     noteScreenBase(bookId, partHashesOf(state));
     if (onScreen(bookId)) shown.redraw();
@@ -421,7 +421,7 @@ function adoptMergedState(bookId, res) {
   const book = BOOKS[bookId];
   // Backfill any key the merge dropped (deleted on both sides) the same way
   // loadBook does, so a renderer can't trip over a missing array.
-  states[bookId] = book ? { ...defaultState(book), ...res.state } : res.state;
+  states[bookId] = book ? completeBook(book, res.state) : res.state;
   // Track the server's version, not the defaults-filled local one — if they
   // differ, the next saveState writes the difference instead of skipping it.
   lastSavedHashes[bookId] = JSON.stringify(res.state);

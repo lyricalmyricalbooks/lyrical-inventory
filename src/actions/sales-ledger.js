@@ -220,7 +220,6 @@ async function recordGratuity(bookId, { qty = 1, ref = '', notes = '', date, gra
 
     let expense = null;
     if (expVal) {
-      if (!s.expenses) s.expenses = [];
       const totalExp = roundCents(qty * expVal);
       expense = {
         id: Date.now(),

@@ -2,6 +2,7 @@
 import { bookInSyncWithCloud, saveState } from '../core/book-saves.js';
 import { cloudReady, lastSaveTimes, lastSavedHashes, liveBaseFor, noteScreenBase } from '../core/cloud-copy.js';
 import { openCallScreen, shopBoxes, taxDatesFeature } from '../core/lazy-screens.js';
+import { openBook } from '../core/open-book.js';
 import { recomputeAfters } from '../core/recompute.js';
 import { isAuthor, isPublisherSession } from '../core/session.js';
 import { noteDeviceCopyFresh, noteStartupFinished } from '../core/startup-state.js';
@@ -53,26 +54,16 @@ export async function loadBook(bookId) {
     // What the screen is about to be built on: the copy just read.
     noteScreenBase(bookId, liveBaseFor(bookId));
     const book = BOOKS[bookId];
-    if (json) {
-      const loaded = JSON.parse(json);
-      states[bookId] = { ...defaultState(book), ...loaded };
-    } else {
-      states[bookId] = defaultState(book);
-    }
+    const loaded = json ? JSON.parse(json) : undefined;
     // A change made here that hasn't uploaded yet (say, a sale recorded offline
     // before a reload) isn't in the cloud copy. Show it: the next edit is built
     // on the screen and supersedes the queued change, so a screen without it
     // made that edit silently drop it. lastSavedHashes stays on the cloud copy
     // below, so the book still reads as having something to send.
     const pending = [...syncQueue].reverse().find(item => item.bookId === bookId && !item.adopted);
-    if (pending) states[bookId] = { ...defaultState(book), ...JSON.parse(JSON.stringify(pending.state)) };
-    if (!states[bookId].doneIds) states[bookId].doneIds = [];
-    if (!states[bookId].artistTransfers) states[bookId].artistTransfers = [];
-    if (!states[bookId].artistPayouts) states[bookId].artistPayouts = [];
-    if (!states[bookId].expenses) states[bookId].expenses = [];
+    states[bookId] = openBook(book, pending ? JSON.parse(JSON.stringify(pending.state)) : loaded);
     // Sync artist payment link to book object so publisher can read it in reimbursements
     if (states[bookId].artistPaymentLink) BOOKS[bookId].artistPaymentLink = states[bookId].artistPaymentLink;
-    recomputeAfters(states[bookId], BOOKS[bookId]);
     lastSavedHashes[bookId] = pending && json ? json : JSON.stringify(states[bookId]);
     // Sales another device saved to the old storage while this book was moving:
     // add them through the normal save, which only adds to the cloud copy.
@@ -112,11 +103,7 @@ export async function loadBook(bookId) {
       // what it has and the next good copy replaces it.
       let loaded;
       try { loaded = JSON.parse(json2); } catch (e) { reportClientError('watch-unreadable', `${bookId}: ${e && e.message}`); return; }
-      states[bookId] = { ...defaultState(book), ...loaded };
-      if (!states[bookId].doneIds) states[bookId].doneIds = [];
-      if (!states[bookId].artistTransfers) states[bookId].artistTransfers = [];
-      if (!states[bookId].artistPayouts) states[bookId].artistPayouts = [];
-      recomputeAfters(states[bookId], BOOKS[bookId]);
+      states[bookId] = openBook(book, loaded);
       lastSavedHashes[bookId] = json2;
       noteScreenBase(bookId, liveBaseFor(bookId));
       // Another device saved this book. Its expense rows reach the sheet even if

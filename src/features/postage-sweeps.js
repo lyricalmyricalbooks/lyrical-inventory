@@ -1,5 +1,6 @@
 // Labels bought outside the app, found on a timer: asking Canada Post what was
 // bought, and reading the carriers' emails for the rest.
+import { askScript } from '../data/sheet-script.js';
 import { orderLines } from '../core/order-lookup.js';
 import { applyConfidentShippingLinks, knownImportedPostageRefs } from './postage-links.js';
 import { websiteLedgerRows } from './shipping-followups.js';
@@ -514,14 +515,7 @@ export async function gmailJson(action, params) {
     if (data && data.error) throw new Error(String(data.error));
     return data || {};
   }
-  const url = `${sheetsUrl}${sheetsUrl.includes('?') ? '&' : '?'}action=${action}&${params}`;
-  const res = await fetch(url, { method: 'GET', mode: 'cors' });
-  if (!res.ok) {
-    const err = new Error(`Gmail search failed (${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
-  const data = await res.json();
+  const data = await askScript(sheetsUrl, action, String(params));
   // Apps Script reports its own failures as HTTP 200 plus {error}, so a bad
   // query or a stale deployment arrives looking like a success.
   if (data && data.error) throw new Error(String(data.error));
