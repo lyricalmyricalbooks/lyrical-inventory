@@ -1,5 +1,6 @@
 // To sort: one question at a time about everything that waits for an answer, what the app is sure of, and how far the month is.
 // The list is worked out in lib/money-sort.js. Every answer is written by the page that owns it: Bank check, the review list, Stripe.
+import { startupPreviewActive } from '../core/startup-state.js';
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { now, on } from '../lib/actions.js';
@@ -35,7 +36,7 @@ function readSorting() {
   const { items, rows } = reviewQueueSnapshot();
   const payments = paymentPiles(window._reconPayments || []).needs.map(({ p, c }) => ({ id: p.id, date: p.date, customer: p.customer, description: p.description, amount: p.amount, currency: p.currency, p, c }));
   const ids = new Set(sure.flatMap((m) => m.items.map((y) => y.id)));
-  list = toSort({ lines, reviews: items.map((/** @type {any} */ i) => ({ ...i, draft: rows.get(i.key)?.draft })), payments, twice: readTwice(), sure: ids, skip: M.skip });
+  list = toSort({ lines, reviews: items.map((/** @type {any} */ i) => ({ ...i, draft: rows.get(i.key)?.draft })), payments, twice: readTwice(), lost: startupPreviewActive() ? [] : hand?.lostCosts?.() || [], sure: ids, skip: M.skip });
   // The bank writes its shops in capitals with the town behind them.
   for (const x of list) if (x.line) x.shop = prettyShop(x.name) || x.name;
   const at = list.findIndex((x) => x.id === M.front);
@@ -69,7 +70,8 @@ const noPaper = '<span class="mp-paper is-none" aria-hidden="true"></span>';
 function pictures(/** @type {any} */ x, /** @type {string} */ bookId, /** @type {string} */ how) {
   const sum = money(x.amount, x.currency), parts = [];
   if (x.kind === 'twice') return twicePictures(x.find);
-  if (x.kind === 'charge' || x.kind === 'deposit') {
+  if (x.kind === 'lost') parts.push(pic(cardHtml(x.line.account || 'Your bank', sum, 'bank'), caption('Bank', shortDate(x.date))), x.gone.like ? pic(paperHtml(x.gone.like.vendor || x.gone.like.desc || 'A cost', sum), caption('Your books', shortDate(x.gone.like.date))) : pic(noPaper, caption('Your books', 'no cost')));
+  else if (x.kind === 'charge' || x.kind === 'deposit') {
     parts.push(pic(cardHtml(x.line.account || 'Your bank', `${x.kind === 'deposit' ? '+' : ''}${sum}`, 'bank'), caption('Bank', shortDate(x.date))));
     if (x.review) parts.push(pic(paperHtml(x.review.draft?.vendor || x.name, sum), caption('Email', 'receipt found')));
     else if (x.line.maybe) parts.push(pic(paperHtml(x.line.maybe.label.split(' · ')[0], sum), caption('Your books', 'the same amount')));
@@ -121,6 +123,7 @@ function askBody(/** @type {any} */ x) {
     acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('Match it to a sale', act('bank', x.line.id), 'gold'),
       more([...(q.how ? [item('Match it to something else', act('bank', x.line.id))] : []), ...FROM.map(([as, text]) => item(text, act('from', x.id, as)))])];
   } else if (x.kind === 'double' || x.kind === 'twice') acts = [btn(q.yes, act('yes', x.id), 'gold', yesKey), btn('Keep both', act('apart', x.id))];
+  else if (x.kind === 'lost') acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('See the charge', act('bank', x.line.id), 'gold'), ...(q.how === 'lostIs' ? [btn('No, put it back', act('putBack', x.id))] : []), btn(q.how ? 'I deleted it' : 'Yes, leave it', act('leaveOut', x.id))];
   else if (x.kind === 'label') acts = [btn('Pick the order', act('review', x.review.key), 'gold')];
   else if (open) {
     acts = [btn('File it', act('file', x.id), 'gold', cat && (sharesOf(x)?.ok ?? true) ? yesKey : 'disabled'), ...(q.how ? [btn('Back', act('change', ''), '', pressKey('C'))] : [])];
@@ -132,16 +135,23 @@ function askBody(/** @type {any} */ x) {
     if (x.kind === 'charge' && q.how !== 'personal') acts.push(btn('It’s personal', act('as', x.id, 'personal'), '', pressKey('P')));
     if (x.kind === 'receipt' && q.how) acts.push(btn('See it', act('review', x.review.key)));
   }
-  return `${pictures(x, x.kind === 'deposit' || x.kind === 'receipt' || M.pick.split ? '' : bookId, open ? '' : q.how)}${ask}${x.kind === 'twice' ? `<p class="mp-why">${esc(twiceWhy(x.find))}</p>` : ''}${open ? changeBody(x, q.file, bookId) : ''}<div class="mp-acts">${acts.join('')}${skip}</div>`;
+  return `${pictures(x, x.kind === 'deposit' || x.kind === 'receipt' || x.kind === 'lost' || M.pick.split ? '' : bookId, open ? '' : q.how)}${ask}${x.kind === 'twice' || x.kind === 'lost' ? `<p class="mp-why">${esc(x.kind === 'twice' ? twiceWhy(x.find) : lostWhy(x.gone))}</p>` : ''}${open ? changeBody(x, q.file, bookId) : ''}<div class="mp-acts">${acts.join('')}${skip}</div>`;
+}
+/** What goes back, or what may be standing in for it already. @param {any} g */
+function lostWhy(g) {
+  if (g.like) return 'It is the same amount, and no bank charge has paid for it yet.';
+  if (g.missing < g.of) return 'The other parts are still there.';
+  const on = g.books.filter(Boolean).map(titleOf).filter(Boolean);
+  return `It goes back ${g.of > 1 ? 'in the same parts' : `as ${g.category || 'Other'}`}${on.length ? `, for ${on.join(' and ')}` : ''}. Until then it isn’t in your costs or your taxes.`;
 }
 const WHAT_ELSE = new Set(['bill', 'personal', 'transfer', 'cash']);
 
-const KIND = { charge: ['bank', 'sky'], deposit: ['bank', 'sky'], payment: ['payments', 'mint'], receipt: ['mail', 'lilac'], label: ['truck', 'lilac'], double: ['copy', 'apricot'], twice: ['copy', 'apricot'] };
+const KIND = { charge: ['bank', 'sky'], deposit: ['bank', 'sky'], payment: ['payments', 'mint'], receipt: ['mail', 'lilac'], label: ['truck', 'lilac'], double: ['copy', 'apricot'], twice: ['copy', 'apricot'], lost: ['bank', 'apricot'] };
 /** Its one question in a few words, for the list. */
 function shortAsk(/** @type {any} */ x) {
   if (x.kind === 'charge') return x.line.maybe ? 'A cost you already have?' : x.line.bill ? `Your ${x.line.bill.name} bill?` : x.review ? 'Its receipt came by email' : x.line.guess === 'business' && x.line.guessCat ? `${x.line.guessCat}?` : 'What was it for?';
   if (x.kind === 'deposit') return x.line.maybe ? `${x.line.maybe.label}?` : 'Where did it come from?';
-  return { payment: x.pay?.p.disputed ? 'Disputed. Which book?' : x.pay?.p.refunded ? 'Part refunded. Which book?' : 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?', twice: 'In your books twice?' }[/** @type {'payment'} */ (x.kind)];
+  return { payment: x.pay?.p.disputed ? 'Disputed. Which book?' : x.pay?.p.refunded ? 'Part refunded. Which book?' : 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?', twice: 'In your books twice?', lost: 'Its cost is gone' }[/** @type {'payment'} */ (x.kind)];
 }
 const nameOf = (/** @type {any} */ x) => x.shop || x.name || 'No name on it';
 const listRow = (/** @type {any} */ x) => row({ pic: square(...(/** @type {[string, string]} */ (KIND[/** @type {'charge'} */ (x.kind)]))), name: nameOf(x), line: shortAsk(x), end: x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${money(x.amount, x.currency)}` : '', does: act('front', x.id) });
@@ -237,6 +247,11 @@ async function record(/** @type {any} */ x) {
   say(done.length ? `${many(qty, 'copy', 'copies')} of ${titleOf(bookId)} recorded. Undo it in Stripe, under Done.` : noRate ? 'Waiting for the day’s exchange rate. Try again shortly.' : 'That payment is already recorded.');
 }
 
+async function putBack(/** @type {any} */ x) {
+  const { why, undo } = await M.hand.putCostBack(x.line.id);
+  say(why || `The cost for ${nameOf(x)} is back in your books.`, undo || null);
+}
+
 async function yes(/** @type {string} */ id) {
   const x = find(id);
   if (!x) return;
@@ -248,6 +263,11 @@ async function yes(/** @type {string} */ id) {
   if (q.how === 'record' || x.kind === 'payment') return record(x);
   if (q.how === 'onto') return keepOnFiled(x);
   if (q.how === 'twice') return keepOneCopy(x.find);
+  if (q.how === 'lost') return putBack(x);
+  if (q.how === 'lostIs') {
+    const { why, undo } = await h.lostIsThisCost(x.line.id, String(x.gone.like.id));
+    return say(why || 'The charge is matched to that cost.', undo || null);
+  }
   if (q.how === 'file' || q.how === 'merge') return pressReview(q.how, x.review.key);
   if (WHAT_ELSE.has(q.how)) return inBank(() => h.press({ line: x.line.id, bankAnswer: q.how }));
 }
@@ -268,6 +288,8 @@ export const SORT_SAVES = {
   from: (id, as) => { const x = find(id); return x && inBank(() => M.hand.press({ line: x.line.id, bankDepAnswer: as })); },
   not: (id) => { const x = find(id); return x && inBank(() => M.hand.press({ bankReject: x.line.id })); },
   apart: (id) => { const x = find(id); return x && (x.find ? keepBothCopies(x.find) : pressReview('keepApart', x.review.key)); },
+  putBack: (id) => { const x = find(id); return x && putBack(x); },
+  async leaveOut(id) { const x = find(id); if (x) say('Left out. It won’t ask about this one again.', await M.hand.leaveCostOut(x.line.id)); },
   async yesAll() {
     const n = sure.reduce((k, m) => k + m.items.length, 0), h = M.hand, marks = [];
     for (const { month } of sure) { const before = h.undoMark(); await h.yesToAll(month); if (h.undoMark() !== before) marks.push(h.undoMark()); }

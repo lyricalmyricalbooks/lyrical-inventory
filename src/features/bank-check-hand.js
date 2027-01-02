@@ -10,6 +10,7 @@ import { addFound, notThis, sayYes, setAuto, undoByItself } from './bank-check-b
 import { DEPOSIT_CLICKS } from './bank-check-details.js';
 import { bankDesk } from './bank-check-helper.js';
 import { bankJobsDone, bankJobState, couldDo, inMonth, noteJob, setBankJob, undoBankJob } from './bank-check-jobs.js';
+import { leaveCostOut, lostCosts, lostIsThisCost, putCostBack } from './bank-check-lost.js';
 import { doneByItself, monthPlan, openMonth } from './bank-check-month.js';
 import { askAbove, computeDeposits, ledgerCosts, readyItems, sorted } from './bank-check-sorting.js';
 import { bank, lineById, save, setLink, unticked, withEveryDate } from './bank-check-state.js';
@@ -118,7 +119,7 @@ export const bankHand = {
   /** The books a shared charge went on, '' for the press; none when it is one cost. @param {string} id @returns {string[]} */
   sharedWith: (id) => (bank.data.splits[id]?.rows || []).map((/** @type {any} */ r) => r.bookId || ''),
 
-  paidFor,
+  paidFor, lostCosts, putCostBack, leaveCostOut, lostIsThisCost,
   /** These charges paid for the other copy of a cost. @param {string[]} lines @param {string} costId @returns {Promise<() => Promise<void>>} how to point them back */
   async relink(lines, costId) {
     const was = lines.map((id) => [id, bank.data.links[id]]);

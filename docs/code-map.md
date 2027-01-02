@@ -138,6 +138,7 @@ One file per screen or job.
 - `bank-check-helper.js` What the AI helper may ask of the Bank check
 - `bank-check-jobs.js` The jobs the Money page may hand to the bank check: putting an emailed receipt on the cost it fits, and setting aside the lines that are surely not business
 - `bank-check-ledger.js` Filing the answers in the books: each charge once, deposits as income, and shop sales marked paid
+- `bank-check-lost.js` Charges that say they are filed while the cost they point at is no longer in the books
 - `bank-check-month-clicks.js` The buttons of the month: moving between months, yes to all, balances and the statement check
 - `bank-check-month.js` The month on screen: what is left to answer, what was done by itself, and the check against the statement
 - `bank-check-piles.js` The lists of charges: the ones to review, the ones done and the ones set aside
