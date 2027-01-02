@@ -267,3 +267,4 @@
   .cust-filter-fold { flex: 1 1 0 }
   .cust-filter-grid { grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)) }
 }
+#cust-stripe-status:empty { display: none }

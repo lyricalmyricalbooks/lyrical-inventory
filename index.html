@@ -1447,7 +1447,7 @@
     </div>
 
     <!-- Find, narrow, then write to them: one row. On a phone the lists fold behind Filter. -->
-    <div class="cust-bar">
+    <div class="cust-bar" id="cust-bar">
     <div class="cust-fold cust-filter-fold">
     <button type="button" class="btn cust-fold-toggle" id="cust-filter-toggle" aria-expanded="false" aria-controls="cust-filter-body" data-action='["toggleCustFold","$this"]'>Filter</button>
     <div class="cust-fold-body" id="cust-filter-body">
@@ -1503,7 +1503,7 @@
          and hidden entirely when no filter is on. -->
     <div id="cust-active-filters" class="seg-filter-bar" role="status" aria-live="polite" hidden></div>
 
-    <div id="cust-stripe-status" style="font-size:12.5px;color:var(--os-muted);margin-bottom:10px;min-height:14px;line-height:1.5;"></div>
+    <div id="cust-stripe-status" style="font-size:12.5px;color:var(--os-muted);margin-bottom:10px;line-height:1.5;"></div>
     <div class="tbl-wrap sys-sticky-head cust-tbl-wrap"><table class="tbl">
       <thead><tr><th>Name</th><th>Email</th><th class="r">Orders</th><th class="r">Units</th><th>Books</th><th class="r">Spent</th><th>Last order</th><th>Source</th><th>Action</th></tr></thead>
       <tbody id="cust-body"></tbody>

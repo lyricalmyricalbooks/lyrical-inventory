@@ -133,8 +133,9 @@ export function renderCustomersAudience() {
   // The look sheets lay a table with buyers in it out as rows. A class, not
   // `:has(.cust-actions-cell)`: that made the browser restyle every screen.
   body.closest('table')?.classList.toggle('cust-tbl', list.length > 0);
-  // With no buyer yet the big empty page has this button.
-  const pull = $('cust-stripe-btn'); if (pull) pull.hidden = !all.length;
+  // With no buyer yet there is nobody to find or write to, and the big empty page has the Stripe button.
+  for (const id of ['cust-stripe-btn', 'cust-bar']) { const el = $(id); if (el) el.hidden = !all.length; }
+  if (summary) summary.hidden = !all.length && !all._noEmail;
   const rows = list.length
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);

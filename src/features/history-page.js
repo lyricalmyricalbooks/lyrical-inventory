@@ -193,7 +193,7 @@ function histEmptyStateHtml(chanFilter, totalCount) {
   // Import is publisher-only everywhere else in the app (#import-btn is hidden
   // for authors), so offering it here would dead-end an author on a control
   // they cannot see.
-  const importFile = window.IS_PUBLISHER ? [{ label: 'Import from a spreadsheet', press: ['$press', 'import-file-input'] }] : [];
+  const importFile = window.IS_PUBLISHER ? [{ label: 'Import from a spreadsheet', press: ['$press', 'import-file-input'], quiet: true }] : [];
   return firstHtml({ tint: 'sky', covers: [coverHtml(getBook())], title: 'Every copy, in one list', line: 'Each copy you sell, send to a shop or give away is listed here, with the stock it left behind.', main: { label: 'Add a sale', press: ['switchTab', 'manual'] }, others: [{ label: 'Open checkout', press: ['switchTab', 'pos'] }, ...importFile] });
 }
 

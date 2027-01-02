@@ -10,7 +10,7 @@ import { escapeHtml as esc } from './html.js';
 import { moreIconHtml as icon } from './more-icons.js';
 import { ONE_ART } from './one-art.js';
 
-/** @typedef {{ label: string, short?: string, press?: any[], data?: string, icon?: string, danger?: boolean, off?: boolean, busy?: boolean }} Press  press: [function, ...values]; `data` is a ready attribute instead (data-action="nav.tab"); `short` is for a phone's list row */
+/** @typedef {{ label: string, short?: string, press?: any[], data?: string, icon?: string, danger?: boolean, quiet?: boolean, off?: boolean, busy?: boolean }} Press  press: [function, ...values]; `data` is a ready attribute instead (data-action="nav.tab"); `short` is for a phone's list row; `quiet` is an underlined word for the least likely choice */
 /** @typedef {'plain' | 'good' | 'waiting' | 'bad'} Tone */
 /** @typedef {'mint' | 'sky' | 'lilac' | 'apricot'} Tint  mint is money, sky is stock, lilac is people, apricot waits for the owner */
 /** @typedef {keyof typeof ONE_ART} Art */
@@ -21,7 +21,7 @@ const tinted = (/** @type {string | undefined} */ tint) => (tint ? ` is-tint is-
 
 /** @param {Press} b @param {string} [kind] 'is-main' for the one next step, 'is-small' */
 export function buttonHtml(b, kind = '') {
-  const look = ['pt-btn', kind, b.danger && 'is-danger', b.busy && 'is-busy'].filter(Boolean).join(' ');
+  const look = ['pt-btn', kind, b.danger && 'is-danger', b.quiet && 'is-link', b.busy && 'is-busy'].filter(Boolean).join(' ');
   const words = b.short ? `<span class="pt-short" aria-hidden="true">${esc(b.short)}</span><span class="pt-long">${esc(b.label)}</span>` : esc(b.label);
   return `<button type="button" class="${look}"${b.short ? ` aria-label="${esc(b.label)}"` : ''}${b.off || b.busy ? ' disabled' : ''}${b.busy ? ' aria-busy="true"' : ''} ${does(b)}>${b.icon && !b.busy ? icon(b.icon) : ''}${words}</button>`;
 }
