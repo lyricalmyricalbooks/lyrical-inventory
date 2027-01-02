@@ -1,6 +1,7 @@
 // What the app does on its own: a switch for each job, one offer at a time for a job nobody has said yes or no to, and
 // everything it did with an Undo beside it. The jobs are in bank-check-jobs.js, receipt-jobs.js and stripe-auto-sales.js.
-import { JOBS, jobToOffer } from '../lib/money-jobs.js';
+import { BOOKS, states } from '../core/store.js';
+import { JOBS, didInMonth, jobToOffer } from '../lib/money-jobs.js';
 import { M, bankReady, say } from './money-state.js';
 import { act, btn, esc, many, money, shortDate, square, switchHtml } from './money-parts.js';
 import { on } from '../lib/actions.js';
@@ -39,11 +40,18 @@ export function offerHtml(list) {
   return `<section class="mp-tile is-sky mp-offer"><div><h3>Want me to do this from now on?</h3><p>${esc(job.offer(could[job.id]))} ${esc(job.does)} You can undo each one.</p></div><div class="mp-acts">${btn('Yes, from now on', act('job', job.id, 'on'), 'gold', M.busy ? 'disabled' : '')}${btn('No thanks', act('job', job.id, 'off'), 'mp-white')}</div></section>`;
 }
 
-/** @param {{ id: string, name: string, does: string, isOn: boolean }} j */
-const jobRow = (j) => `<li class="mp-row">${pic(j.id)}<span class="mp-row-txt"><b>${esc(j.name)}</b><small>${esc(j.does)}</small></span>${switchHtml(j.isOn, j.name, act('job', j.id, j.isOn ? 'off' : 'on'))}</li>`;
+/** How many things each job did this month. Card sales are counted together, beside whichever of their two switches is on. */
+function doneThisMonth() {
+  const month = localDay().slice(0, 7), inMonth = (/** @type {number} */ at) => localDay(new Date(at)).startsWith(month);
+  const sales = Object.entries(states).reduce((n, [id, s]) => n + (BOOKS[id] ? (s?.hist || []).filter((h) => h?.autoRecorded && !h.voided && String(h.date).startsWith(month)).length : 0), 0);
+  return { ...didInMonth(M.hand?.jobs.log() || {}, inMonth), everyday: done().filter((/** @type {any} */ d) => d.job === 'everyday' && inMonth(d.at)).length, [stripeSaleAutoEnabled() ? 'links' : 'sales']: sales };
+}
+
+/** @param {{ id: string, name: string, does: string, isOn: boolean, did?: number }} j */
+const jobRow = (j) => `<li class="mp-row">${pic(j.id)}<span class="mp-row-txt"><b>${esc(j.name)}</b><small>${esc(j.does)}</small></span>${j.did ? `<span class="mp-did"><b>${j.did}</b> this month</span>` : ''}${switchHtml(j.isOn, j.name, act('job', j.id, j.isOn ? 'off' : 'on'))}</li>`;
 
 export function autoHtml() {
-  const hand = bankReady(), jobs = hand?.jobs, list = done();
+  const hand = bankReady(), jobs = hand?.jobs, list = done(), did = /** @type {Record<string, number>} */ (doneThisMonth());
   const all = [
     ...(hand ? [{ id: 'everyday', name: 'File everyday bank costs', does: `Costs it is sure of, under ${money(jobs.limit())}, and payments that fit an invoice to the cent.`, isOn: jobs.everyday().mode === 'on' }] : []),
     { id: 'links', name: 'Record sales from your QR codes', does: 'A card payment through a book’s own link goes on that book and takes the copy off stock.', isOn: stripeSaleAutoEnabled() },
@@ -52,7 +60,7 @@ export function autoHtml() {
   const today = localDay(), dayOf = (/** @type {number} */ at) => { const d = localDay(new Date(at)); return d === today ? 'Today' : shortDate(d); };
   return `<div class="mp-from"><button type="button" class="mp-link" ${on.click('openMoney', 'sort')}>Back to To sort</button></div>
     <div class="mp-grid is-auto"><section class="mp-tile"><div class="mp-head"><div><h3>On its own</h3><p class="mp-small">Nothing starts until you switch it on. Nothing here ever sends money.</p></div></div>
-      <ul class="mp-list">${all.map(jobRow).join('')}</ul>${hand ? '' : `<p class="mp-small">${M.failed ? 'The bank jobs couldn’t be opened. Check your connection.' : 'Opening the bank jobs.'}</p>`}</section>
+      <ul class="mp-list">${all.map((j) => jobRow({ ...j, did: did[j.id] })).join('')}</ul>${hand ? '' : `<p class="mp-small">${M.failed ? 'The bank jobs couldn’t be opened. Check your connection.' : 'Opening the bank jobs.'}</p>`}</section>
     <section class="mp-tile"><div class="mp-head"><div><h3>Done for you</h3><p class="mp-small">${list.length ? `${many(list.length, 'thing')}, newest first. Card sales are under Done in Stripe.` : 'What it does shows here, with an Undo.'}</p></div></div>
       ${list.length ? `<ul class="mp-list">${list.slice(0, M.most * 2).map((/** @type {any} */ d) => `<li class="mp-row">${pic(d.job)}<span class="mp-row-txt"><b>${esc(d.name)}</b><small>${esc([dayOf(d.at), d.what, d.why].filter(Boolean).join(', '))}</small></span><span class="mp-sum">${esc(money(Math.abs(d.sum || 0), d.currency))}</span><button type="button" class="mp-link" ${act('undoJob', d.key)} aria-label="Undo ${esc(d.name)}"${M.busy ? ' disabled' : ''}>Undo</button></li>`).join('')}</ul>` : `<div class="mp-empty">${square('clock', 'sky')}<p>Nothing yet</p></div>`}</section></div>`;
 }

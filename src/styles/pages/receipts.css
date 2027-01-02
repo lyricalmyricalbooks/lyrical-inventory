@@ -11,7 +11,7 @@
 .scan-read-note { margin-top: 0 }
 .tc-storage-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 .tc-email-import-tab { position: relative }
-.tc-email-import-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 7px; padding: 0 5px; background: var(--os-apricot); color: var(--os-text-warn); font-size: 12.5px; vertical-align: middle }
+.tc-email-import-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 7px; padding: 0 5px; background: var(--os-apricot); color: var(--os-on-colour); border-radius: var(--os-r-pill); font-size: 12.5px; vertical-align: middle }
 .email-search-row { display: flex; gap: 8px; margin-bottom: 8px }
 .email-search-input-wrap { position: relative; flex: 1; display: flex; align-items: center }
 .email-search-input { width: 100% }
@@ -660,7 +660,7 @@ button.email-connected-pill:hover { opacity: .88 }
 #email-panel-gmail .finder-setaside-x:hover { color: var(--os-text-bad); border-color: var(--os-hair) }
 #email-panel-gmail .rf .finder-draft-x:focus-visible, #email-panel-gmail .rf .finder-draft > summary:hover .finder-draft-x { border-color: var(--os-hair) }
 .appr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; touch-action: manipulation; transform: none; border: 0; border-radius: var(--os-r-pill); background: var(--on); color: var(--os-ink); font: 600 14px/1.2 var(--os-font); min-height: 34px; padding: 0 14px; font-size: 14px }
-:is(.tc-trip-stat-card, .rec-stat, .tc-receipt-tile, .tc-action-card, .tc-trip-card, .rec-monitor-bar, .tc-cache-bar, .tc-receipts-advanced) { border: 0; border-radius: var(--os-r-small); background: var(--os-hover) }
+:is(.tc-trip-stat-card, .rec-stat, .tc-receipt-tile, .tc-action-card, .tc-trip-card, .rec-monitor-bar, .tc-cache-bar) { border: 0; border-radius: var(--os-r-small); background: var(--os-hover) }
 .appr-btn.approve { background: var(--os-ink); color: var(--os-on-ink) }
 .appr-btn.reject { background: var(--on); color: var(--os-ink) }
 :is(.preset-chip-btn, .pos-discount-btn, .dest-chip, .pos-pay-opt, .phone-mode-opt, .phone-seg-opt):is(.active, .is-active, .selected, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) { background: var(--os-ink); color: var(--os-on-ink) }

@@ -119,3 +119,49 @@ it('can take back a match, and “not that one”', async () => {
   await hand.undo(hand.undoMark());
   expect(lineOf('odd').place).toBe(before);
 });
+
+it('shares a charge between books, each part a cost of its own, and takes it back whole', async () => {
+  deps.fileBankSplitExpense = async (row) => { const e = { id: 100 + costs.length, ...row }; costs.push(e); return e; };
+  deps.removeBankSplitExpenses = async (line) => { costs = costs.filter((e) => e.bankLine !== line); };
+  await open();
+  const before = lineOf('odd').place, others = costs.length;
+  expect(await hand.fileSplit('odd', 'Printing', [{ bookId: 'a', amount: 5 }, { bookId: '', amount: 6 }])).toContain('add up');
+  expect(costs).toHaveLength(others);
+  expect(await hand.fileSplit('odd', 'Printing', [{ bookId: 'a', amount: 7.01 }, { bookId: '', amount: 4.99 }])).toBe('');
+  expect(costs.filter((e) => e.bankLine === 'odd').map((e) => [e.bookId, e.amount, e.cat])).toEqual([['a', 7.01, 'Printing'], ['', 4.99, 'Printing']]);
+  expect(lineOf('odd').place).toBe('done');
+  expect(hand.sharedWith('odd')).toEqual(['a', '']);
+  await hand.undo(hand.undoMark());
+  expect(costs.some((e) => e.bankLine === 'odd')).toBe(false);
+  expect(lineOf('odd').place).toBe(before);
+  expect(hand.sharedWith('odd')).toEqual([]);
+});
+
+it('files a charge whose old cost was deleted since, shared or not, instead of counting it as done', async () => {
+  deps.fileBankSplitExpense = async (row) => { const e = { id: 100 + costs.length, ...row }; costs.push(e); return e; };
+  deps.removeBankSplitExpenses = async (line) => { costs = costs.filter((e) => e.bankLine !== line); };
+  await open({ links: { odd: 'gone', food: 'gone2' } });
+  expect(await hand.fileSplit('odd', 'Printing', [{ bookId: 'a', amount: 7 }, { bookId: '', amount: 5 }])).toBe('');
+  expect(costs.filter((e) => e.bankLine === 'odd')).toHaveLength(2);
+  await hand.undo(hand.undoMark());
+  expect(costs.some((e) => e.bankLine === 'odd')).toBe(false);
+  await hand.press({ bankFileCat: 'food', cat: 'Other' });
+  expect(costs.filter((e) => e.bankLine === 'food')).toHaveLength(1);
+});
+
+it('knows every cost a charge paid for, also by a match nobody wrote down, a shared charge, and a finished month', async () => {
+  const c = (id, n, desc, amount, more) => ({ id, date: localDayPlus(-n), desc, vendor: desc, cat: 'Other', amount, currency: 'CAD', ...more });
+  costs = [c('r', 10, 'Odd Place', 12), c('s1', 20, 'Green Grocer', 20), c('s2', 20, 'Green Grocer', 21.2)];
+  await open({ links: { food: 's1,s2' } });
+  const paid = hand.paidFor();
+  expect([...paid.get('r').lines]).toEqual(['odd']);
+  expect(paid.get('s1')).toMatchObject({ shared: true });
+  const { bank } = await import('../src/features/bank-check-state.js');
+  expect(bank.data.links.odd).toBeUndefined();
+  const back = await hand.relink(['odd'], 'x');
+  expect(bank.data.links.odd).toBe('x');
+  await back();
+  expect(bank.data.links.odd).toBeUndefined();
+  bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['odd'] } };
+  expect(hand.lockedOn(['r'])).toContain('Locked');
+});

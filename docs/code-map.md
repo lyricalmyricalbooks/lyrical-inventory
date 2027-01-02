@@ -247,6 +247,7 @@ One file per screen or job.
 - `manual-sale.js` Record a sale by hand: what the form offers, its price in the book's currency, and saving it (or sending an author's for approval)
 - `money-auto.js` What the app does on its own: a switch for each job, one offer at a time for a job nobody has said yes or no to, and everything it did with an Undo beside it
 - `money-in.js` Money in: what you are owed and by whom, what came in each day of a month, and where each sale's money is on its way to the bank
+- `money-keys.js` To sort answered from the keyboard: each button says its letter, and the letter presses the button that is on the screen, so it can never do something that isn't offered
 - `money-links.js` One way for any money page to say "open this exact record": the right page, the right sub-tab, scrolled to the row and picked out for a moment
 - `money-nav.js` The row at the top of every money page: To sort, Money in and Money out on one side, Stripe, Bank check and Receipts on the other
 - `money-openers.js` Following money from one page to the record behind it: each kind of link, and the page it opens
@@ -254,8 +255,10 @@ One file per screen or job.
 - `money-page.js` The Money page (Money in the menu): To sort, Money in, Money out, and what the app does on its own
 - `money-parts.js` The small pictures of the Money page: a till receipt, a bank card, a book cover of any size, a switch, and how a sum is written
 - `money-sorting.js` To sort: one question at a time about everything that waits for an answer, what the app is sure of, and how far the month is
+- `money-split.js` To sort, one charge shared between books: pick the covers, and each gets an even part unless an amount is typed for it
 - `money-state.js` What the Money page remembers while it is open
 - `money-sums.js` Who owes the publisher, what a month brought in and cost, and where each artist stands, read out of the books
+- `money-twice.js` To sort, one purchase in the books twice
 - `more-sheet.js` The phone's bar along the bottom, and the sheet behind its More button
 - `needs-you.js` The one line at the top of every page that says what is waiting for the owner, in place of the old banners
 - `notifications-panel.js` The notification history: the bell and its count, the window that lists everything, the latest few on the landing page, and where a pressed phone notification leads

@@ -10,7 +10,7 @@ import { amountOnDate, nextRecurringDate } from '../lib/recurring.js';
 import { findReceiptsInEmail } from './find-receipts.js';
 import { openMoneyRecord } from './money-links.js';
 import { M } from './money-state.js';
-import { act, bookCoverHtml, btn, costsNow, esc, longDate, many, money, moneys, monthPicker, row, sheetHtml, shortDate, square, titleOf } from './money-parts.js';
+import { act, bookCoverHtml, btn, costsNow, esc, longDate, many, money, moneys, monthBefore, monthPicker, monthShown, row, sheetHtml, shortDate, square, titleOf } from './money-parts.js';
 import { artists, titles } from './money-sums.js';
 import { receipts } from './receipts-door.js';
 import { taxCentre } from './taxcentre-door.js';
@@ -20,10 +20,11 @@ const sumOf = (/** @type {any} */ e) => money(Number(e.amount) || 0, String(e.cu
 const nameOf = (/** @type {any} */ e) => e.vendor || e.desc || 'A cost';
 
 function spentTile(/** @type {any[]} */ costs) {
-  const s = spentIn(costs, M.month, _fxRateCache);
-  return `<section class="mp-tile"><div class="mp-head"><h3>Spent</h3>${monthPicker()}</div><p class="mp-big">${esc(money(s.total))}</p>
+  const month = monthShown((v) => spentIn(costs, v, _fxRateCache).count > 0), s = spentIn(costs, month, _fxRateCache);
+  const than = monthBefore(month, s.total, (v) => spentIn(costs, v, _fxRateCache).total);
+  return `<section class="mp-tile"><div class="mp-head"><h3>Spent</h3>${monthPicker(month)}</div><p class="mp-big">${esc(money(s.total))}</p>${than ? `<p class="mp-small">${esc(than)}</p>` : ''}
     ${s.kinds.length ? `<div class="mp-split" aria-hidden="true">${s.kinds.map((k, i) => `<i class="is-${TONES[i]}" style="--w:${Math.max(3, k.part).toFixed(1)}" title="${esc(k.name)}"></i>`).join('')}</div>
-    <ul class="mp-kinds">${s.kinds.map((k, i) => `<li><i class="is-${TONES[i]}" aria-hidden="true"></i><span>${esc(k.name)}</span><b>${esc(money(k.amount))}</b></li>`).join('')}</ul>` : '<p>No costs in this month yet.</p>'}
+    <ul class="mp-kinds">${s.kinds.map((k, i) => `<li><i class="is-${TONES[i]}" aria-hidden="true"></i><span>${esc(k.name)}</span><b>${esc(money(k.amount))}</b></li>`).join('')}</ul>` : '<p>No costs in this month.</p>'}
     ${s.unknown ? `<p class="mp-small">${many(s.unknown, 'cost')} in another currency ${s.unknown === 1 ? 'waits' : 'wait'} for that day’s rate.</p>` : ''}</section>`;
 }
 

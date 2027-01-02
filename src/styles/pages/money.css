@@ -2,6 +2,7 @@
 .mp-body { display: grid; gap: var(--os-gap); min-width: 0 }
 .mp-grid { display: grid; gap: var(--os-gap); min-width: 0 }
 .mp-grid.is-lead { grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr) }
+.mp-grid.is-long { align-items: start }
 .mp-grid.is-alone { grid-template-columns: minmax(0, 1fr) }
 .mp-grid.is-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) }
 .mp-grid.is-half, .mp-grid.is-auto { grid-template-columns: repeat(2, minmax(0, 1fr)) }
@@ -15,17 +16,29 @@
 /* The charge, its receipt and its book, held together by a dashed line. */
 .mp-pics { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; gap: 16px; min-height: 290px; margin: 20px 0 24px }
 .mp-pics:is(.is-2, .is-3)::before { content: ""; position: absolute; inset: calc(50% - 22px) 16% auto; border-top: 2px dashed color-mix(in srgb, var(--os-ink) 34%, transparent) }
-.mp-pics > div { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 16px; max-width: 100% }
+.mp-pics > div { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 16px; width: 100% }
 .mp-cap { font-size: 14px; text-align: center }
 .mp-cap > b { margin-right: 2px }
 .mp-cap > b::after { content: "," }
-.mp-card { display: flex; flex-direction: column; justify-content: space-between; width: min(208px, 100%); aspect-ratio: 1.59; padding: 18px; border-radius: var(--os-r-small); background: var(--os-rail); color: var(--os-rail-ink); transform: rotate(-3deg) }
+.mp-card { display: flex; flex-direction: column; justify-content: space-between; width: min(248px, 100%); aspect-ratio: 1.59; padding: 18px; border-radius: var(--os-r-small); background: var(--os-rail); color: var(--os-rail-ink); transform: rotate(-3deg) }
 .mp-card > span { display: flex; justify-content: space-between; gap: 8px; font-size: 14px }
 .mp-card > span > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mp-card > strong { font: 600 24px/1 var(--os-font); letter-spacing: -.02em }
 .mp-paper.is-none { background: var(--os-apricot); clip-path: none; border: 2px dashed color-mix(in srgb, var(--os-ink) 38%, transparent); border-radius: var(--os-r-badge) }
-.mp-pics .bn-cover.is-large { width: min(160px, 100%); transform: rotate(-2deg) }
+.mp-pics > div > .mp-paper { width: min(206px, 100%) }
+.mp-pics .bn-cover.is-large { width: min(176px, 100%); transform: rotate(-2deg) }
 .mp-pics .bn-cover.is-large b { font-size: 19px }
+.mp-pics.is-small { min-height: 0; margin: 16px 0 20px }
+.mp-pics.is-small::before { inset-inline: 25% }
+.mp-pics.is-small .mp-card { width: min(150px, 100%); padding: 12px }
+.mp-pics.is-small .mp-card > strong { font-size: 16px }
+.mp-pics.is-small .mp-paper { width: min(104px, 100%); padding: 12px 10px }
+.mp-pics.is-small .mp-paper > b { margin-bottom: 6px; font-size: 12.5px }
+.mp-pics.is-small .mp-paper > strong { inset: auto 10px 14px; padding-top: 5px; font-size: 14px }
+.mp-pics.is-small .mp-paper > i:nth-of-type(n+3) { display: none }
+.mp-pics.is-small .bn-cover.is-large { width: 88px; padding: 11px 9px 9px 13px }
+.mp-pics.is-small .bn-cover.is-large b { font-size: 12.5px }
+.mp-pics.is-small .bn-cover.is-large small { display: none }
 .mp-tile.is-lead { display: flex; flex-direction: column; min-height: 420px; padding: 28px }
 .mp-tile.is-lead > .mp-pics { flex: 1 }
 .mp-tile.is-lead > p + .mp-acts, .mp-tile.is-lead > :is(p, h3):first-child { margin-top: auto }
@@ -38,6 +51,14 @@
 .mp-cat { display: grid; gap: 6px; max-width: 340px; font: var(--os-strong) }
 .mp-cat > select { min-height: 48px; background-color: var(--os-tile) }
 .mp-change > .mp-covers { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); max-height: 250px; margin: 0 -3px }
+.mp-change > .mp-head { align-items: center; margin-bottom: -10px }
+.mp-shares { display: grid; gap: 10px }
+.mp-shares > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; list-style: none }
+.mp-shares li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 14px; border-radius: var(--os-r-small); background: var(--on) }
+.mp-shares b { flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--os-strong) }
+.mp-shares li > input[type] { width: 108px; min-height: 44px; flex: none; padding: 0 14px; border-radius: var(--os-r-field); background: var(--os-tile); text-align: right; font-variant-numeric: tabular-nums }
+.mp-share-press { width: 24px; aspect-ratio: 2 / 3; flex: none; border: 1.5px dashed var(--os-line); border-radius: var(--os-r-mini) }
+.mp-why { margin: -8px 0 0; max-width: 62ch }
 .mp-press { display: grid; place-items: center; width: 60px; aspect-ratio: 2 / 3; border: 2px dashed var(--os-line); border-radius: var(--os-r-badge); font: 600 12.5px/1.2 var(--os-font) }
 
 /* The month, one tick for each thing in it. */
@@ -114,11 +135,19 @@
 .mp-has { font-size: 13px; color: var(--soft) }
 
 
+/* What a job did this month. */
+.mp-did { flex: none; padding: 6px 12px; border-radius: var(--os-r-pill); background: var(--os-inset); font-size: 13px; white-space: nowrap }
+
 /* What was just done, with its Undo. */
 .mp-said { position: fixed; z-index: 60; left: calc(50% + var(--os-rail-w) / 2); bottom: 28px; display: flex; align-items: center; gap: 6px; max-width: min(620px, calc(100vw - 32px)); padding: 6px 6px 6px 22px; border-radius: var(--os-r-pill); background: var(--os-rail); color: var(--os-rail-ink); transform: translateX(-50%); box-shadow: var(--shadow); --on: var(--os-rail-lit) }
 .mp-said > span { padding: 8px 10px 8px 0; font: var(--os-strong) }
-.mp-said > button { min-height: 40px; padding: 0 16px; border-radius: var(--os-r-pill); background: var(--on); font: var(--os-button) }
+.mp-said > button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 40px; padding: 0 16px; border-radius: var(--os-r-pill); background: var(--on); font: var(--os-button) }
 .mp-said > .mp-x { min-width: 40px; padding: 0; background: none; font-size: 19px }
+/* The letter that presses a button, where there is a keyboard. */
+@media (min-width: 1024px) and (hover: hover) {
+  [data-press-key]::after { content: attr(data-press-key) / ""; display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 10px; border-radius: var(--os-r-mini); background: color-mix(in srgb, currentColor 14%, transparent); font: 600 12.5px/1 var(--os-font) }
+  .mp-acts > .gold[data-press-key]::after { background: color-mix(in srgb, currentColor 22%, transparent) }
+}
 @media (prefers-reduced-motion: no-preference) {
   .mp-switch::after { transition: left .15s }
 }
@@ -136,6 +165,8 @@
   .mp-card > strong { font-size: 15px }
   .mp-card .ic { display: none }
   .mp-pics .bn-cover.is-large b { font-size: 14px }
+  .mp-pics.is-3 .mp-paper > i:nth-of-type(n+3) { display: none }
+  .mp-did { padding: 5px 9px; font-size: 12.5px }
   .mp-dots { display: none }
   .mp-kinds { grid-template-columns: minmax(0, 1fr) }
   .mp-head:has(> .mp-tools) { flex-direction: column }

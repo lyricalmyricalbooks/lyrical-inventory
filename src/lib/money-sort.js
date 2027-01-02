@@ -1,8 +1,9 @@
 // One list out of everything about money that waits for an answer: bank charges, receipts from email, and card payments with
 // no book. A charge and the receipt that came for it are one question. Pure: what each answer writes stays with the page
 // that owns it (Bank check, the review list, Stripe).
-import { toCents } from './cents.js';
+import { fromCents, toCents } from './cents.js';
 import { daysBetween } from './fair-plan.js';
+import { allocate } from './invoices.js';
 
 const PAIR_DAYS = 7;
 /** Words that say nothing about which shop it is. */
@@ -43,12 +44,27 @@ export function receiptsForCharges(lines, receipts) {
 const isOpen = (/** @type {any} */ l) => !l.locked && (l.place === 'waiting' || l.place === 'maybe');
 
 /**
+ * One charge shared between books: what was typed for a book stays, and the rest is shared evenly between the others, to the
+ * cent. It can be filed when every book has something and nothing is left over.
+ * @param {number} amount @param {string[]} books '' is the press @param {Record<string, string | number>} typed
+ * @returns {{ parts: { bookId: string, amount: number }[], left: number, ok: boolean }} `left` is under 0 when too much was given out
+ */
+export function shareOut(amount, books, typed = {}) {
+  const fixed = books.filter((b) => b in typed), open = books.filter((b) => !(b in typed));
+  const sum = new Map(fixed.map((b) => [b, Math.max(0, toCents(Number(typed[b]) || 0))]));
+  const rest = toCents(amount) - [...sum.values()].reduce((n, c) => n + c, 0);
+  allocate(fromCents(Math.max(0, rest)), open.map(() => 1)).forEach((part, i) => sum.set(open[i], toCents(part)));
+  const left = open.length ? Math.min(0, rest) : rest;
+  return { parts: books.map((bookId) => ({ bookId, amount: fromCents(sum.get(bookId) || 0) })), left: fromCents(left), ok: books.length > 1 && left === 0 && books.every((b) => (sum.get(b) || 0) > 0) };
+}
+
+/**
  * Everything to answer, each thing once: what one press can answer comes first, then the newest. `skip` holds the ids put off for now, which go to the end; `sure` the
  * bank lines one press already covers, which are left out.
- * @param {{ lines?: any[], reviews?: any[], payments?: any[], sure?: Set<string>, skip?: string[] }} from
- * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, filed?: any, pay?: any }[]}
+ * @param {{ lines?: any[], reviews?: any[], payments?: any[], twice?: any[], sure?: Set<string>, skip?: string[] }} from
+ * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'twice' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, filed?: any, pay?: any, find?: any }[]}
  */
-export function toSort({ lines = [], reviews = [], payments = [], sure = new Set(), skip = [] }) {
+export function toSort({ lines = [], reviews = [], payments = [], twice = [], sure = new Set(), skip = [] }) {
   const open = lines.filter((l) => isOpen(l) && !sure.has(l.id));
   const waiting = reviews.filter((r) => r.kind === 'receipt' && !r.duplicate);
   const pairs = receiptsForCharges(open.filter((l) => l.out && !l.maybe && !l.bill), waiting);
@@ -60,6 +76,7 @@ export function toSort({ lines = [], reviews = [], payments = [], sure = new Set
     ...open.map((l) => ({ id: `line:${l.id}`, kind: l.out ? 'charge' : 'deposit', date: l.date, name: l.name, amount: l.amount, currency: l.currency, line: l, review: pairs.get(l.id) || null })),
     ...reviews.filter((r) => !paired.has(r.key)).map((r) => ({ id: `review:${r.key}`, kind: r.kind, date: r.draft?.date || r.date || '', name: r.draft?.vendor || r.title, amount: r.draft?.amountUnknown ? 0 : Number(r.draft?.amount) || 0, currency: String(r.draft?.currency || 'CAD').toUpperCase(), review: r, filed: filed.get(r.key) || null })),
     ...payments.map((p) => ({ id: `pay:${p.id}`, kind: 'payment', date: p.date, name: p.customer || p.description || 'A card payment', amount: Number(p.amount) || 0, currency: p.currency, pay: p })),
+    ...twice.map((f) => ({ id: `twice:${f.id}`, kind: 'twice', date: f.drop.date, name: f.shop?.name || f.drop.desc || f.keep.desc || 'A cost', amount: Number(f.amount) || 0, currency: f.currency, find: f })),
   ];
   const at = (/** @type {any} */ x) => skip.indexOf(x.id);
   const easy = (/** @type {any} */ x) => (x.kind === 'payment' || questionFor(x).yes ? 0 : 1);
@@ -92,6 +109,7 @@ export function questionFor(x, bookTitle = '') {
     if (r.duplicate) return { ask: 'This cost is in your books already. Keep the receipt with it?', yes: 'Yes, keep it there', how: 'file', file: '' };
     return { ask: `Is this ${r.draft?.category || 'a business cost'}${onBook}?`, yes: 'Yes, file it', how: 'file', file: r.draft?.category || '' };
   }
+  if (x.kind === 'twice') return { ask: 'Is this one purchase, in your books twice?', yes: 'Yes, keep one', how: 'twice', file: '' };
   if (x.kind === 'double') return { ask: 'Is this the same cost counted twice?', yes: 'Yes, merge them', how: 'merge', file: '' };
   if (x.kind === 'label') return { ask: 'Which order was this label for?', yes: '', how: '', file: '' };
   return { ask: bookTitle ? `Was this a copy of ${bookTitle}?` : 'Which book was it?', yes: bookTitle ? 'Yes, record it' : '', how: bookTitle ? 'record' : '', file: '' };

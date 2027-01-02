@@ -28,10 +28,26 @@ export function moneys(by, none = '') {
   return list.length ? list.map(([code, n]) => money(n, code)).join(' + ') : none;
 }
 
-/** The month the sums are about: this one and the eleven before it. */
-export function monthPicker() {
-  const [y, m] = localDay().split('-').map(Number), list = Array.from({ length: 12 }, (_, i) => localDay(new Date(y, m - 1 - i, 15)).slice(0, 7));
-  return `<select class="mp-month" aria-label="Month" ${on.change('moneyPress', 'month', now('value'))}>${list.map((v) => `<option value="${v}"${v === M.month ? ' selected' : ''}>${monthTitle(v)}</option>`).join('')}</select>`;
+/** This month and the eleven before it, newest first. */
+function lastMonths() {
+  const [y, m] = localDay().split('-').map(Number);
+  return Array.from({ length: 12 }, (_, i) => localDay(new Date(y, m - 1 - i, 15)).slice(0, 7));
+}
+/** The month a tile is about: the one picked, or the newest with something in it. @param {(month: string) => boolean} has */
+export const monthShown = (has) => M.month || lastMonths().find(has) || lastMonths()[0];
+/** Beside a month's sum, the month before it. @param {string} month @param {number} sum @param {(month: string) => number} sumIn */
+export function monthBefore(month, sum, sumIn) {
+  const [y, m] = month.split('-').map(Number), before = localDay(new Date(y, m - 2, 15)).slice(0, 7), was = sumIn(before);
+  if (!(was > 0)) return '';
+  // A month that is still going can't be set against a whole one.
+  if (month === localDay().slice(0, 7)) return `${money(was)} in all of ${monthName(before)}`;
+  const gap = Math.round((sum - was) * 100) / 100;
+  return gap ? `${money(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} than ${monthName(before)}` : `The same as ${monthName(before)}`;
+}
+/** The month the sums are about. @param {string} shown */
+export function monthPicker(shown) {
+  const list = lastMonths();
+  return `<select class="mp-month" aria-label="Month" ${on.change('moneyPress', 'month', now('value'))}>${list.map((v) => `<option value="${v}"${v === shown ? ' selected' : ''}>${monthTitle(v)}</option>`).join('')}</select>`;
 }
 
 /** A press the page answers (features/money-page.js). @param {string} what @param {...any} more */
