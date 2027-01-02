@@ -585,6 +585,39 @@
 .modal .modal-title { gap: 14px; padding: 0; border: 0; background: none; align-items: center; margin-bottom: 20px; justify-content: space-between; --on: inherit }
 .modal > .modal-footer { justify-content: flex-end !important }
 .modal > .modal-title { top: -28px; margin: -28px 0 8px; padding: 28px 0 12px; background: var(--os-tile); --on: var(--os-inset) }
+@keyframes more-below { 0%, 90% { opacity: 1 } 100% { opacity: 0 } }
+/* The shared pop-up (one-parts.css .pt-popup-top): its top in the colour of the job, or of the book it is about. The white
+   edge is the title's own ground, so words scrolling under it never show beside the colour. */
+@media (min-width: 769px) {
+  .modal { --pt-r-big: 26px; --pt-r-top: 18px; border-radius: var(--pt-r-big) }
+  .modal > .modal-title { margin: -28px -28px 12px; padding: 28px 28px 24px; border-radius: var(--pt-r-big) var(--pt-r-big) 0 0; color: var(--os-on-colour); font: 600 24px/1.2 var(--os-font); letter-spacing: -.035em }
+  .modal > .modal-title::before { content: ""; position: absolute; z-index: -1; inset: 10px 10px 6px; border-radius: var(--pt-r-top); background: var(--pop-book, var(--pop, var(--os-sky))) }
+  .modal > .modal-title :is(.modal-title-badge, .modal-close-btn) { background: var(--os-tile); color: var(--os-ink) }
+  .modal > .modal-title .modal-close-btn { font-size: 15px; font-weight: 500 }
+  .modal > .modal-title .modal-title-left.has-book { grid-template-rows: 1fr 1fr; row-gap: 4px }
+  .modal > .modal-title .modal-title-book { align-self: start }
+  .modal > .modal-title .modal-title-sub { letter-spacing: 0 }
+  /* Adding a book: the next step is the black button, and last, until the last step. */
+  .is-stepping > #book-modal-next-btn { order: 2; background: var(--os-ink); color: var(--os-on-ink) }
+  .is-stepping > #book-modal-next-btn:hover { background: var(--os-ink-hover) }
+  .is-stepping > #add-book-save-btn { background: var(--os-inset); color: var(--os-ink) } /* token-ok: an id, not a colour */
+  .is-stepping > #add-book-save-btn:hover { background: var(--os-line) } /* token-ok: an id, not a colour */
+  .modal > .modal-title .modal-close-btn:hover { background: var(--os-hover) }
+  .modal > .modal-title :is(.modal-title-sub, .modal-title-book, span, small):not(.modal-title-badge *, .bn-cover, .bn-cover *) { color: inherit }
+  /* While there is more below the buttons it fades out instead of being cut through; at the end, or with no scrolling, no fade. */
+  @supports (animation-timeline: scroll()) {
+    .overlay:not(#m-confirm, #m-prompt) > .modal > .modal-footer::before { display: block; height: 32px; bottom: 100%; opacity: 0; animation: more-below linear both; animation-timeline: scroll(nearest) }
+  }
+  .iv-table.iv-table :is(th, td):first-child { padding-left: 16px }
+  .iv-table.iv-table :is(th, td):last-child { padding-right: 16px }
+  /* On its own colour a drawn cover turns dark, as on the Books page. */
+  .modal > .modal-title .bn-cover { filter: drop-shadow(0 5px 9px rgb(0 0 0 / .2)) }
+  .modal > .modal-title .bn-cover:not(:has(> img)) { background: var(--os-book-ink); color: var(--os-rail-ink) }
+  #m-confirm:has(#m-confirm-ok.danger-btn) .modal { --pop: var(--os-red) }
+  #m-confirm:has(#m-confirm-ok.danger-btn) .modal-title-badge.modal-title-badge { background: var(--os-tile) }
+  #m-confirm-ok.danger-btn.danger-btn { background: var(--os-danger); color: var(--os-on-danger) }
+  #m-confirm-ok.danger-btn.danger-btn:hover { background: color-mix(in srgb, var(--os-danger) 86%, var(--os-ink)) }
+}
 :is(.rec-edit-signals, .rec-preview, .rec-edit-history):empty { display: none }
 .cl-menu-item:is(:hover, :focus-visible) { background: var(--on) }
 .bm-metric-card:nth-child(2), .bm-metric-card:nth-child(3), .bm-metric-card:nth-child(4) { background: var(--os-inset) }

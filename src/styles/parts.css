@@ -1358,3 +1358,18 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 .tbl-wrap > .tbl.tbl > tbody > :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) > td:has(> .pt-first) { display: block; width: 100%; padding: 0 !important }
 #tab-dashboard .tbl-wrap > .tbl.tbl .sys-empty-row > td:has(> .pt-first) { width: 100% !important; max-width: none; padding: 0 !important }
 .pub-shell #tab-history #hist-body:has(> .hist-empty-row .pt-first) { border: 0; background: none }
+/* The shared list (one-parts.css .pt-list) on the tables that were here before it: its corner, its quiet headings, the
+   name of each row in bold, and the row under the pointer lit. Tables inside a card or a pop-up keep the smaller corner. */
+@media (min-width: 769px) {
+  .tab-panel .tbl-wrap:not(.card *, .modal *) { --pt-r-big: 26px; border-radius: var(--pt-r-big) }
+  .tab-panel .tbl thead th { font: var(--os-label); color: var(--os-muted) }
+  .tab-panel .tbl tbody tr:not(:has(.pt-first)):hover > td { background: color-mix(in srgb, var(--os-hover) 60%, transparent) }
+  /* The pencil that shows under the pointer has its own place, so a long name never leaves an empty line for it. */
+  #tab-consignment .tbl td:has(> .edit-btn) { position: relative; padding-right: 44px }
+  #tab-consignment .tbl td > .edit-btn { position: absolute; top: 50%; right: 8px; margin: 0; translate: 0 -50% }
+  .tab-panel .tbl tbody td:first-child > strong { font: 600 15px/1.3 var(--os-font); letter-spacing: -.01em }
+}
+/* Form questions as on the shared form (one-parts.css .pt-label): full ink, one step bigger. */
+@media (min-width: 769px) {
+  .form-group > label, .form-group > .form-label { font: 600 14px/1.3 var(--os-font); color: var(--os-ink) }
+}

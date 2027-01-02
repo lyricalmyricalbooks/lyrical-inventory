@@ -2610,8 +2610,8 @@
   <div class="modal-footer">
     <div class="iv-footer-actions" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%; justify-content:flex-end;">
       <button type="button" class="btn" data-action='["attemptCloseModal","inventory-valuation-modal"]'>Close</button>
-      <button type="button" class="btn gold" data-action='["downloadInventoryValuationCSV"]'><span class="lead-emoji" aria-hidden="true">📥 </span>Download for Excel</button>
       <button type="button" class="btn outline" data-action='["printInventoryValuationReport"]'><span class="lead-emoji" aria-hidden="true">🖨️ </span>Print</button>
+      <button type="button" class="btn gold" data-action='["downloadInventoryValuationCSV"]'><span class="lead-emoji" aria-hidden="true">📥 </span>Download for Excel</button>
       <button type="button" class="btn iv-adjust-btn" data-action='["openInventoryWriteOffModal"]' title="Record a lower year-end value, or copies that were damaged or thrown away"><span class="lead-emoji" aria-hidden="true">📉 </span>Write stock down</button>
     </div>
   </div>
@@ -5241,7 +5241,7 @@
       </select>
     </div>
     <div class="form-group" style="display:flex;flex-direction:column;justify-content:flex-end;">
-      <div style="font-size:12.5px;color:var(--os-muted);line-height:1.6;padding-bottom:4px;">Stripe Checkout will charge in this currency. Changing it after a link is created will invalidate the old link.</div>
+      <div style="font-size:12.5px;color:var(--os-muted);line-height:1.6;padding-bottom:4px;">Stripe Checkout will charge in this currency. Change it after you made a payment link and the old link stops working.</div>
     </div>
   </div>
 
@@ -5652,7 +5652,7 @@
   <div class="modal-title">
     <div class="modal-title-left">
       <span class="modal-title-badge" aria-hidden="true">📖</span>
-      <span class="modal-title-text"><span id="add-book-modal-title">Add new book</span><span class="modal-title-sub" id="book-modal-subtitle">Step 1 of 3: who made it</span></span>
+      <span class="modal-title-text"><span id="add-book-modal-title">Add new book</span><span class="modal-title-sub" id="book-modal-subtitle">Step 1 of 3: the book and who made it</span></span>
       <span class="modal-badge-pill" id="book-modal-badge" hidden>📖 Book details</span>
     </div>
     <button class="btn tx modal-close-btn" type="button" data-action="bookForm.close" aria-label="Close dialog" title="Close (Esc)">✕</button>
@@ -6408,7 +6408,7 @@
 <!-- Styled confirm dialog (replaces browser confirm/alert) -->
 <div class="overlay" id="m-confirm" style="display:none;z-index:1200;">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:440px;">
-    <div class="modal-title"><div class="modal-title-left"><span class="modal-title-badge" aria-hidden="true"><svg class="ic is-ask" focusable="false"><use href="#ic-help"/></svg><svg class="ic is-warn" focusable="false"><use href="#ic-alert"/></svg></span><span id="m-confirm-title">Are you sure?</span></div></div>
+    <div class="modal-title"><div class="modal-title-left"><span class="modal-title-badge" aria-hidden="true"><svg class="ic is-ask" focusable="false"><use href="#ic-help"/></svg><svg class="ic is-warn" focusable="false"><use href="#ic-alert"/></svg></span><span id="m-confirm-title">Are you sure?</span></div><button type="button" class="btn tx modal-close-btn" data-action='["$press","m-confirm-cancel"]' aria-label="Close dialog" title="Close (Esc)">✕</button></div>
     <div id="m-confirm-body" style="font-size:14px;color:var(--os-second);line-height:1.55;white-space:pre-wrap;"></div>
     <div class="modal-footer">
       <button type="button" class="btn" id="m-confirm-cancel">Cancel</button>
