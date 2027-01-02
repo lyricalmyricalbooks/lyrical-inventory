@@ -5,6 +5,7 @@ import { fromCents, toCents } from '../lib/cents.js';
 import { daysBetween } from '../lib/fair-plan.js';
 import { bankDesk } from './bank-check-helper.js';
 import { checkPeriodLock } from './bank-check-answers.js';
+import { paidFor } from './bank-check-paid.js';
 import { ledgerCosts, sorted } from './bank-check-sorting.js';
 import { bank, enterpriseContext, setLink, withEveryDate } from './bank-check-state.js';
 
@@ -39,8 +40,8 @@ export function lostCosts() {
     });
   }
   if (!out.length) return out;
-  const paid = new Set(Object.values(bank.data.links).flatMap((l) => String(l).split(',')));
-  const free = ledgerCosts().filter((c) => !c.bankLine && !paid.has(String(c.id)));
+  const paid = paidFor();
+  const free = ledgerCosts().filter((c) => c && !c.deleted && !c.voided && !c.bankLine && !paid.has(String(c.id)));
   for (const x of out) {
     const line = bank.data.lines.find((l) => String(l.id) === x.id);
     x.like = free.find((c) => toCents(c.amount) === toCents(x.amount) && String(c.currency || 'CAD').toUpperCase() === String(line?.currency || 'CAD').toUpperCase() && Math.abs(daysBetween(c.date, x.date)) <= NEAR_DAYS) || null;
@@ -101,5 +102,13 @@ export async function lostIsThisCost(id, costId) {
   const link = bank.data.links[id];
   setLink(id, String(costId));
   await bankDesk.commit();
-  return { why: '', async undo() { setLink(id, link); await bankDesk.commit(); return ''; } };
+  return {
+    why: '',
+    async undo() {
+      if (checkPeriodLock(id)) return bank.message;
+      setLink(id, link);
+      await bankDesk.commit();
+      return '';
+    },
+  };
 }

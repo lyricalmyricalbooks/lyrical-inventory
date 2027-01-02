@@ -141,6 +141,7 @@ One file per screen or job.
 - `bank-check-lost.js` Charges that say they are filed while the cost they point at is no longer in the books
 - `bank-check-month-clicks.js` The buttons of the month: moving between months, yes to all, balances and the statement check
 - `bank-check-month.js` The month on screen: what is left to answer, what was done by itself, and the check against the statement
+- `bank-check-paid.js` Which bank charges paid for which costs
 - `bank-check-piles.js` The lists of charges: the ones to review, the ones done and the ones set aside
 - `bank-check-rows.js` The rows of the page: one charge with its guess, its answers and its match
 - `bank-check-rules.js` The rule builder: writing, trying, ordering and removing a rule

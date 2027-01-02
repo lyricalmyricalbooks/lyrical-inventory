@@ -205,6 +205,27 @@ describe('a charge that says filed with no cost behind it', () => {
     expect(hand.lostCosts()).toHaveLength(1);
     expect(costs).toHaveLength(1);
   });
+  it('never offers a cost that was deleted or voided, or that another charge was matched to by itself', async () => {
+    for (const off of [{ deleted: true }, { voided: true }]) {
+      costs = [row('r', off)];
+      await open({ answers: filed, links: { odd: 'gone' } });
+      expect(hand.lostCosts()).toMatchObject([{ id: 'odd', like: null }]);
+    }
+    costs = [row('r')];
+    await open({ lines: [...LINES, L('odd2', localDayPlus(-9), 'ODD PLACE', 12)], answers: filed, links: { odd: 'gone' } });
+    expect(kept().links.odd2).toBeUndefined();
+    expect(hand.paidFor().get('r')).toBeDefined();
+    expect(hand.lostCosts()).toMatchObject([{ id: 'odd', like: null }]);
+  });
+  it('doesn’t undo a match once its month is finished', async () => {
+    costs = [row('r')];
+    await open({ answers: filed, links: { odd: 'gone' } });
+    const { undo } = await hand.lostIsThisCost('odd', 'r');
+    const { bank } = await import('../src/features/bank-check-state.js');
+    bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['odd'] } };
+    expect(await undo()).toContain('Locked');
+    expect(bank.data.links.odd).toBe('r');
+  });
   it('is not claimed while books are still arriving, for a voided cost, or for one that is there', async () => {
     await open({ answers: filed, links: { odd: 'gone' } });
     const all = deps.bankEnterpriseData;
