@@ -13,6 +13,7 @@ import { _fxRateCache } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
+import { noneHtml } from '../lib/parts.js';
 
 /** @type {Set<string>} */
 let _tccSelectedExpenseIds = new Set();
@@ -134,12 +135,7 @@ function renderProdCostCalcList() {
   }
 
   if (!visible.length) {
-    draw(listEl, `
-      <div class="tcc-empty-state">
-        <strong>No expenses match</strong>
-        <span>Try another word, or choose All expenses.</span>
-      </div>
-    `);
+    draw(listEl, noneHtml({ title: 'No costs match', line: 'Try another word, or choose All expenses.' }));
     return;
   }
 

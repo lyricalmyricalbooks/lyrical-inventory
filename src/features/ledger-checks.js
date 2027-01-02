@@ -32,6 +32,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { firstHtml } from '../lib/parts.js';
 
 /** Groups the filter row offers, and the kinds in each. */
 const FILTERS = [
@@ -369,12 +370,7 @@ function renderLedgerChecks() {
     : '';
 
   if (!open.length) {
-    draw(host, undoBar + `<div class="empty-state sys-empty">
-        <div class="e-icon" aria-hidden="true">✓</div>
-        <strong>Nothing looks wrong</strong>
-        <span>No costs or sales entered twice, no amounts or dates that look like typing slips, and no price changes the books missed.
-          This checks again every time you open it.</span>
-      </div>${hiddenNote}`);
+    draw(host, undoBar + `${firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Nothing looks wrong', line: 'Nothing entered twice, no odd amounts or dates, and no price change missed. This checks again each time you open it.' })}${hiddenNote}`);
     return;
   }
 

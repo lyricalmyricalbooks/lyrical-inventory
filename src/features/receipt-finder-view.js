@@ -15,6 +15,7 @@ import {
   active, emailLabel, finder, labelTried, persist, PILES, RENDER_INTERVAL_MS, runPool, SCAN_CONCURRENCY, statusOf,
   tokenLive,
 } from './receipt-finder-state.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 /** The page before anything is found. */
 export function finderPage() {
@@ -382,28 +383,21 @@ function renderEmpty() {
       needs: ['Nothing needs you', 'Emails that couldn’t be read, and receipts worth a second look, land here.'],
       aside: ['Nothing set aside', 'Emails the finder decided weren’t receipts land here, so you can read one again.'],
       filed: ['Nothing filed yet', 'Receipts you file appear here.'] }[pile];
-    if (words) return `<div class="empty-state"><h4>${words[0]}</h4><p>${words[1]}</p></div>`;
+    if (words) return noneHtml({ title: words[0], line: words[1] });
   }
   if (finder.state.drafts.length) {
-    return `<div class="empty-state"><div class="e-icon" aria-hidden="true">🔍</div><h4>Nothing matches this view</h4>
-      <p>Choose All, or clear the search box, to see your other receipts again.</p>
-      <button type="button" class="btn" data-action="show-all">Show all receipts</button></div>`;
+    return noneHtml({ title: 'Nothing matches this view', line: 'Your other receipts are still here.', press: { label: 'Show all receipts', data: 'data-action="show-all"' } });
   }
   // A scan whose emails were all already filed, dismissed or not receipts
   // found plenty, just nothing new. Saying "no receipts in that period" next to
   // a report listing them read as the finder being broken.
   if (finder.state.lastScan && finder.state.lastReport?.rows?.some(row => row.key?.startsWith(finder.state.account + ':'))) {
-    return `<div class="empty-state"><h4>Nothing new to file</h4>
-      <p>The last scan didn’t turn up any new receipts. “What this scan did” above shows what happened to each email it checked.</p></div>`;
+    return noneHtml({ title: 'Nothing new to file', line: 'The last scan didn’t turn up any new receipts. “What this scan did” above shows what happened to each email it checked.' });
   }
   if (finder.state.lastScan) {
-    return `<div class="empty-state"><div class="e-icon" aria-hidden="true">📭</div><h4>No receipts in that period</h4>
-      <p>That search found no invoices or receipts. Try a longer period, or clear the keyword box to search more widely.</p>
-      <button type="button" class="btn gold" data-preset="90">Widen to 3 months</button></div>`;
+    return noneHtml({ title: 'No receipts in that period', line: 'Try a longer period, or clear the keyword box to search more widely.', press: { label: 'Widen to 3 months', data: 'data-preset="90"' } });
   }
-  return `<div class="empty-state"><div class="e-icon" aria-hidden="true">🧾</div><h4>Your receipts will appear here</h4>
-    <p>Invoices and receipts from your mail, even inside PDFs and photos.</p>
-    <button type="button" class="btn gold" data-action="scan-day">Scan yesterday</button></div>`;
+  return firstHtml({ small: true, tint: 'sky', art: 'receipt', title: 'Your receipts will appear here', line: 'Invoices and receipts from your mail, even inside PDFs and photos.', main: { label: 'Scan yesterday', data: 'data-action="scan-day"' } });
 }
 
 export function markPeriod(preset) {

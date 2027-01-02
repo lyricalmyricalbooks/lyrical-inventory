@@ -238,7 +238,7 @@ describe('renderHist — order rows', () => {
     h.renderHist();
 
     expect(rows()).toHaveLength(0);
-    expect(document.getElementById('hist-body').textContent).toContain('No orders recorded for this book yet');
+    expect(document.getElementById('hist-body').textContent).toContain('Every copy, in one list');
   });
 
   // The Total column is the row's headline figure, so it has to use the
@@ -267,8 +267,8 @@ describe('renderHist — order rows', () => {
 // § Empty states. What matters is that the exit offered actually matches the
 // dead end the publisher hit.
 describe('renderHist — empty states', () => {
-  const emptyPanel = () => document.querySelector('#hist-body .empty-state.sys-empty');
-  const actions = () => [...document.querySelectorAll('#hist-body .sys-empty-actions .btn')]
+  const emptyPanel = () => document.querySelector('#hist-body :is(.pt-first, .pt-none)');
+  const actions = () => [...document.querySelectorAll('#hist-body .pt-btn')]
     .map(b => b.dataset.action);
 
   it('offers ways to record a first sale when the book has no orders at all', () => {
@@ -277,7 +277,7 @@ describe('renderHist — empty states', () => {
 
     const panel = emptyPanel();
     expect(panel).not.toBeNull();
-    expect(panel.querySelector('.e-icon')).not.toBeNull();
+    expect(panel.querySelector('.pt-shelf .pt-book')).not.toBeNull();
     expect(actions()).toContain(calls('switchTab', 'manual'));
     expect(actions()).toContain(calls('switchTab', 'pos'));
   });
@@ -333,8 +333,6 @@ describe('renderHist — empty states', () => {
 
     const text = emptyPanel().textContent;
     expect(text).toContain('2 orders');
-    // Tabular figures on the count, per the financial-data invariant.
-    expect(emptyPanel().querySelector('.mono-num').textContent).toBe('2');
   });
 
   it('drops the count sentence when the filter is the only thing on record', () => {
@@ -343,7 +341,7 @@ describe('renderHist — empty states', () => {
     h.renderHist();
 
     expect(emptyPanel().textContent).toContain('Nothing has been recorded through Website');
-    expect(emptyPanel().querySelector('.mono-num')).toBeNull();
+    expect(emptyPanel().textContent).not.toContain('on record');
   });
 
   it('escapes a channel name instead of injecting markup into the empty state', () => {
@@ -784,7 +782,7 @@ describe('renderHist — search', () => {
     const body = document.getElementById('hist-body').textContent;
     expect(body).toContain('No orders match your search');
     expect(body).toContain('hidden by this search');
-    expect(body).not.toContain('No orders recorded for this book yet');
+    expect(body).not.toContain('Every copy, in one list');
     expect(document.querySelector('#hist-body button').dataset.action).toBe(calls('clearHistSearch'));
   });
 

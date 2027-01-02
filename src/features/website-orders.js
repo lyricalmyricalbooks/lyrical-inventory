@@ -37,6 +37,7 @@ import { orders, setScannedOrders } from '../core/scanned-orders.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { WEBSITE_SALE_LOCKED } from '../core/website-sale.js';
 import { screens } from '../core/screens.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // ── WEBSITE ORDERS — persistent scan memory
 const SCAN_MEMORY_KEY = 'lm-scan-memory';
@@ -220,8 +221,8 @@ export function renderOrders() {
 
   if (!visible.length) {
     const msg = hiddenCount > 0
-      ? `<div class="empty-state web-empty success"><div class="e-icon">✅</div><strong>Everything is up to date</strong><span>All ${hiddenCount} found order(s) are already applied or hidden. Scan again to check for newer receipts.</span></div>`
-      : `<div class="empty-state web-empty"><div class="e-icon">📬</div><strong>No orders found for this book</strong><span>Make sure Google Sheets is connected, then press Scan Gmail at the top of this screen.</span></div>`;
+      ? firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Everything is up to date', line: `All ${hiddenCount} orders found are already in your records or hidden. Scan again for newer ones.` })
+      : noneHtml({ title: 'No orders found for this book', line: 'Check that Google Sheets is connected, then press Scan Gmail at the top of this page.' });
     draw(list, msg);
     $('apply-all-btn').disabled = true;
     setApplyAllHint(hiddenCount > 0 ? 'Nothing new to apply. Scan Gmail again for newer receipts.' : 'Scan Gmail first to find new orders.');

@@ -29,6 +29,7 @@ import { addLog } from '../lib/busy-button.js';
 import { isPermissionDenied } from '../lib/permission-denied.js';
 import { screens } from '../core/screens.js';
 import { cloud } from '../data/cloud.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── RECEIPT CAPTURE ─────────────────────────────────────────────────────
 // The dropzone, the email/Gmail receipt import, the AI scan and batch expense
@@ -451,7 +452,7 @@ function _renderExpenseReceiptsModal() {
   const body = $('exp-receipts-list'), sub = $('exp-receipts-sub'), addBtn = $('exp-receipts-add-btn');
   const exp = (getState().expenses || []).find(x => x.id === _openReceiptsExpenseId);
   if (!body) return;
-  if (!exp) { draw(body, '<div class="empty-state">This expense is no longer in the ledger.</div>'); return; }
+  if (!exp) { draw(body, noneHtml({ title: 'This cost is no longer in your records' })); return; }
   if (sub) sub.textContent = `${exp.desc || 'Expense'} · ${fmtD(exp.date) ?? ''} · ${fmt(exp.origAmount ?? exp.amount, exp.origCurrency || exp.currency)}`;
   const refs = receiptRefsOf(exp);
   if (addBtn) addBtn.disabled = refs.length >= MAX_RECEIPT_PICKS;

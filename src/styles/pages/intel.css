@@ -94,8 +94,8 @@
 :where(#tab-intel) .intel-disclosure, :where(#tab-intel .intel-rail-btn:not(.intel-rail-recent)) { border-color: var(--os-hair); border-width: 1px }
 .intel-rail { display: flex; flex-direction: column; gap: 16px; flex: 0 0 13rem; min-width: 0; overflow-y: auto; border: 0; background: transparent; padding: 16px; --on: inherit }
 .intel-thread { display: flex; flex-direction: column; gap: 24px; min-height: 26rem; max-height: min(64vh, 46rem); overflow-y: auto; scrollbar-gutter: stable; scroll-padding: 24px; padding: 24px; content-visibility: auto; contain-intrinsic-size: auto 42rem; container: hc / inline-size; background: transparent; --on: inherit }
-:is(.wl-card, .web-orders-hero, .web-orders-status, .web-empty, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk) { border: 0 }
-:where(:is(.wl-card, .web-orders-hero, .web-orders-status, .web-empty, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk)) { border-radius: var(--os-r-tile); background: var(--os-tile) }
+:is(.wl-card, .web-orders-hero, .web-orders-status, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk) { border: 0 }
+:where(:is(.wl-card, .web-orders-hero, .web-orders-status, .ag-card, .intel-panel, .intel-disclosure, #intel-bulk)) { border-radius: var(--os-r-tile); background: var(--os-tile) }
 .intel-foot { margin: 0 24px 16px; line-height: 1.6; color: var(--os-muted); font-size: 13px }
 .intel-composer { display: flex; flex-direction: column; gap: 8px; margin: 0 12px 12px; padding: 12px; border: 0; border-radius: var(--os-r-tile); background: var(--os-hover); --on: var(--os-tile) }
 .intel-input { width: 100%; resize: none; field-sizing: content; max-height: 12rem; outline: none }

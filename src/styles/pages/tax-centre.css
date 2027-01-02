@@ -28,7 +28,6 @@
 .cf-chart-bar { position: relative; flex: 0 1 26px; max-width: 26px; min-width: 0; height: var(--cf-v); min-height: 2px; cursor: pointer }
 .cf-chart-val, .tc-empty-phone { display: none }
 .cf-chart-axis { padding-top: 4px; text-align: center; font-size: 12.5px; color: var(--os-muted); white-space: nowrap }
-.tc-empty-action { margin-top: 12px }
 .cf-detail-card { background: var(--os-ground); border: 1px solid var(--os-hair); border-radius: var(--os-r-field); padding: 12px; --on: var(--os-tile) }
 .cf-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px }
 .cf-detail-kicker { font-size: 12.5px; font-weight: 700; color: var(--os-muted); margin-bottom: 2px }
@@ -71,7 +70,6 @@
 .tc-trip-grid { container-type: inline-size; container-name: tc-trips; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px }
 .tc-trip-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px }
 .tc-trip-badge-new { display: inline-block; font-size: 12.5px; font-weight: 700; color: var(--os-ink); background: var(--os-inset); border: 1px solid var(--os-line); border-radius: var(--os-r-pill); padding: 3px 9px; --on: var(--os-tile) }
-.tc-trip-empty-state { background: var(--os-tile); border: 1px dashed var(--os-hair); border-radius: var(--os-r-field); padding: 32px 16px; text-align: center; --on: var(--os-inset) }
 @container tc-trips (max-width: 480px) {
   .tc-trip-card-head { flex-direction: column; align-items: flex-start; gap: 4px }
 }
@@ -290,7 +288,6 @@
 @media (max-width: 768px) {
   #tab-taxcenter :is(.tc-ledger-actions, .tc-form-actions-row, .tc-form-actions-buttons, .email-import-actions) { flex-wrap: wrap; min-width: 0 }
   #tab-taxcenter .email-manual-grid { grid-template-columns: minmax(0, 1fr) }
-  #tab-taxcenter .tc-trip-empty-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; background: none; border: 0; text-align: left; --on: inherit }
   #tab-taxcenter .cf-chart-plot { flex-direction: column; height: auto; gap: 8px }
   #tab-taxcenter .cf-chart-col { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: center; column-gap: 8px }
   #tab-taxcenter .cf-chart-lane { grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; padding-right: 6.5rem; border-bottom: 0 }
@@ -304,9 +301,6 @@
   #tab-taxcenter .cf-title { white-space: nowrap }
 }
 .cf-head select#tc-year { min-width: 90px }
-@media (max-width: 768px) {
-  #tab-taxcenter .tc-trip-empty-state > p, #tab-taxcenter .tc-trip-empty-state > .e-icon { display: none }
-}
 #tab-taxcenter .amount-field .price-wrap { display: flex; align-items: stretch; gap: 8px }
 @media (max-width: 768px) {
   #tab-taxcenter .amount-field .price-wrap { display: flex; align-items: stretch }
@@ -324,11 +318,7 @@
   #tab-taxcenter #tc-cf-stats .cf-stat-label { grid-column: 2 / -1; margin: 0 }
   #tab-taxcenter #tc-cf-stats .cf-stat-val { grid-column: 2; grid-row: 2; min-width: 0 }
   #tab-taxcenter #tc-cf-stats .cf-stat-sub { grid-column: 2 / -1; margin-top: 2px }
-  #tab-taxcenter #tc-pending-list .tc-pending-empty { padding: 0; text-align: left; align-items: flex-start }
-  #tab-taxcenter #tc-recurring-empty .empty-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; text-align: left }
-  #tab-taxcenter #tc-recurring-empty .tc-empty-desk, #tab-taxcenter #tc-recurring-empty .tc-empty-action, #tab-taxcenter #tc-pending-list .tc-pending-empty > span, #tab-taxcenter #tc-pending-list .tc-pending-empty > .e-icon, #tab-taxcenter #tc-recurring-empty .empty-state > .e-icon { display: none }
   #tab-taxcenter #tc-recurring-empty .tc-empty-phone { display: inline }
-  #tab-taxcenter #tc-pending-list .tc-pending-empty > strong { margin: 0; font-size: 13px }
   #tab-taxcenter #tc-sec-ledger > #tc-expense-form-card { order: 0 }
   #tab-taxcenter #tc-sec-ledger > :not(#tc-expense-form-card):not(.cf-card) { order: 2 }
 }
@@ -351,7 +341,6 @@
 }
 :is(#tab-shipping, #tab-taxcenter) { font-variant-emoji: normal }
 .iv-book { display: flex; align-items: center; gap: 14px; min-width: 190px }
-.tcc-empty-state strong { color: var(--os-ink) }
 .iv-book > div, :where(.ye-pane):not([hidden]) .yc-card > * { min-width: 0 }
 @media (max-width: 768px) {
   .iv-stores small { margin-left: 4px }
@@ -504,7 +493,6 @@
 .tcc-row-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 0; font: 400 13px/1.4 var(--os-font); color: var(--os-second) }
 .tcc-amount-main { color: var(--os-ink); font-feature-settings: 'tnum' 1; font: 700 15px/1.4 var(--os-font) }
 .tcc-amount-orig { font: 400 13px/1.4 var(--os-font); color: var(--os-second) }
-.tcc-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--os-muted); text-align: center; gap: 4px; padding: 44px 16px; font: 400 14px/1.5 var(--os-font) }
 .iv-none { color: var(--os-second) }
 .sc-list { display: flex; flex-direction: column; padding-bottom: 8px; gap: 14px }
 .sc-item { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: 22px; border: 0; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }

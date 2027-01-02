@@ -598,7 +598,6 @@
   #tab-opencall .oc-list-toolbar #oc-search { grid-column: 1 / -1; width: 100% }
 }
 #tab-sheets .oc-collapse-body { padding: 22px 0 0 }
-#tab-opencall .empty-state { border-radius: 20px; background: var(--os-hover) }
 #tab-sheets .oc-collapse-body > p.tc-form-hint { margin: 12px 0 0 }
 #tab-sheets .tc-integration-section .oc-collapse-body[hidden], #tab-sheets .oc-collapse-head[aria-expanded="false"] + .oc-collapse-body { padding: 0 }
 .oc-pick-row:hover { background: var(--os-hover) }

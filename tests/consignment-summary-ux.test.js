@@ -168,8 +168,8 @@ describe('Combined Consignment Summary UX/UI enhancements', () => {
     harness.onConSearchInput('NonexistentStore');
     const body = document.getElementById('all-con-body');
 
-    expect(body.innerHTML).toContain('No consignment accounts matching filters.');
-    expect(body.innerHTML).toContain('Reset filters');
+    expect(body.innerHTML).toContain('No shops match your filters');
+    expect(body.innerHTML).toContain('Show all shops');
 
     // Clicking reset clears search and filter
     harness.clearConSearchAndFilter();

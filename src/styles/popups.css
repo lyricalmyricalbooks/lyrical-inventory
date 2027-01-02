@@ -301,7 +301,6 @@
   .modal .modal-preview:empty, .ri-shell[data-view="list"] .ri-detail, .ri-shell[data-view="detail"] .ri-list, .modal .modal-footer > div[data-phone-folded]:not(.phone-more-open) .phone-more-panel { display: none }
 }
 .ri-filter.is-active .ri-count { color: var(--os-rail-text) }
-.empty-state.sys-empty.ri-empty { height: 100%; min-height: 240px; box-sizing: border-box }
 .wl-edit-open:has(> .open-on-website[hidden]) { display: none }
 @media (max-width: 768px) {
   .modal .modal-title-left > span:last-child { overflow-wrap: anywhere }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { callList, calls, now, on } from '../../src/lib/actions.js';
 import { draw } from '../../src/lib/draw.js';
+import * as parts from '../../src/lib/parts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -166,8 +167,8 @@ function deviceDoor(deps) {
  */
 export function buildHarness({ names, deps = {}, moduleState = '', returns }) {
   const body = names.map(n => extractDecl(n)).join('\n\n');
-  // Every template says what its buttons call with these.
-  deps = { on, now, calls, callList, draw, ...deviceDoor(deps), ...deps };
+  // Every template says what its buttons call with these, and is made from the shared parts.
+  deps = { on, now, calls, callList, draw, ...parts, ...deviceDoor(deps), ...deps };
   // What another screen does is asked for through `screens` (src/core/screens.js); a test gives it by its plain name.
   deps.screens ??= deps;
   // And the cloud through its one door (src/data/cloud.js); a test that looks at it gives its own.

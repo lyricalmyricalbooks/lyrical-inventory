@@ -12,6 +12,7 @@ import {
   _batchExpenseRow, batch,
 } from './receipt-batch-state.js';
 import { _buildDuplicateExpenseIndex } from './receipt-duplicates.js';
+import { noneHtml } from '../lib/parts.js';
 
 export function _onBatchExpenseModalClose() {
   if (batch.scanAbort) { batch.scanAbort.abort(); batch.scanAbort = null; }
@@ -56,7 +57,7 @@ export function renderBatchExpenseRows() {
   wrap.closest?.('.modal')?.classList.toggle('is-bx-empty', !rows.length);
 
   if (!rows.length) {
-    wrap.innerHTML = `<div class="empty-state bx-empty">Nothing here yet. Drop your receipts above, or add a row and type one in.</div>`;
+    wrap.innerHTML = noneHtml({ title: 'Nothing here yet', line: 'Drop your receipts above, or add a row and type one in.' });
     _updateBatchExpenseSummary();
     return;
   }

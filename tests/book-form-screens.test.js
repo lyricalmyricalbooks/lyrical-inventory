@@ -102,7 +102,7 @@ describe('the book list', () => {
     w.renderCatalogList();
     expect([...document.querySelectorAll('#catalog-list strong.tnum')].map((e) => e.textContent)).toContain('CA$40');
     expect(el('test-catalog-list').textContent).toContain('No test books');
-    expect(el('test-catalog-list').querySelector('button').textContent).toBe('+ Add a test book');
+    expect(el('test-catalog-list').querySelector('button').textContent).toBe('Add a test book');
   });
 });
 

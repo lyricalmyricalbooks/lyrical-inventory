@@ -22,21 +22,20 @@ describe('Challenger 1 Adversarial Suite: Liquid Spring Motion Physics Verificat
 
 describe('Challenger 1 Adversarial Suite: Zero Blank States & Miller Chunking', () => {
   it('renders Miller-chunked Mailing List empty state with iconography and actionable CTAs', () => {
-    expect(customersJs).toContain('class="empty-state sys-empty"');
-    expect(customersJs).toContain('✉️');
+    expect(customersJs).toContain('firstHtml(');
     expect(customersJs).toContain('addAllBuyersToMailingList()');
     expect(customersJs).toContain('focusMailingListAdd()');
   });
 
   it('renders Miller-chunked Email Campaign Drafts and Sent empty states with CTAs', () => {
-    expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📝[\s\S]*?No saved drafts/);
-    expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📣[\s\S]*?Nothing sent yet/);
+    expect(customersJs).toMatch(/(first|none)Html\(\{[^}]*No saved drafts/);
+    expect(customersJs).toMatch(/(first|none)Html\(\{[^}]*Nothing sent yet/);
   });
 
   it('renders Miller-chunked Book Catalog empty state with 📚 icon and + Add your first book CTA', () => {
     expect(js).toContain('No books yet');
     expect(js).toContain('📚');
-    expect(js).toContain('+ Add your first book');
+    expect(js).toContain('Add your first book');
     expect(js).toContain('openAddBookModal()');
   });
 

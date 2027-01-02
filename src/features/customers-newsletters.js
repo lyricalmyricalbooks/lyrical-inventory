@@ -11,6 +11,7 @@ import { showToast } from '../lib/toast.js';
 import { unionById } from '../lib/unread-settings.js';
 import { dayLeafHtml } from './bento.js';
 import { _cloudRead, _readCloudList } from './customers-unsubscribed.js';
+import { noneHtml } from '../lib/parts.js';
 
 const CAMPAIGNS_KEY = 'lm-campaigns';
 let CAMPAIGNS = [];
@@ -104,11 +105,7 @@ export async function renderCampaigns() {
         </div>
       </div>
     `).join('')
-    : `<div class="empty-state sys-empty" style="padding:2rem 1.5rem;">
-        <div class="e-icon" aria-hidden="true">📝</div>
-        <strong>No saved drafts</strong>
-        <span>Newsletters you start but don’t send wait here.</span>
-      </div>`;
+    : noneHtml({ title: 'No saved drafts', line: 'Newsletters you start but don’t send wait here.' });
 
   sentList.innerHTML = sent.length
     ? sent.map(c => `
@@ -135,9 +132,5 @@ export async function renderCampaigns() {
         </div>
       </div>
     `).join('')
-    : `<div class="empty-state sys-empty" style="padding:2rem 1.5rem;">
-        <div class="e-icon" aria-hidden="true">📣</div>
-        <strong>Nothing sent yet</strong>
-        <span>Newsletters you send are listed here.</span>
-      </div>`;
+    : noneHtml({ title: 'Nothing sent yet', line: 'Newsletters you send are listed here.' });
 }

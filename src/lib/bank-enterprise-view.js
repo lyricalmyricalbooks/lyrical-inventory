@@ -20,6 +20,7 @@ import {
 } from './bank-rules.js';
 import { OTHER_INCOME_CATEGORIES, sumDeposits } from './bank-deposits.js';
 import { nothingEntered } from './bank-reconcile.js';
+import { noneHtml } from './parts.js';
 
 const money = (amount, currency = 'CAD') => {
   const n = Number(amount) || 0;
@@ -282,7 +283,7 @@ export function renderDepositsView({
   </p>`;
 
   if (!deposits.all.length) {
-    return `${summary}<div class="bank-empty"><p class="bank-hello-title">No money-in transactions in this view</p><p class="finder-note">Deposits, Stripe/Big Cartel payouts, consignment payments, author repayments, and vendor refunds show up here once imported.</p></div>`;
+    return `${summary}${noneHtml({ title: 'No money in here', line: 'Deposits, payouts, shops’ payments, author repayments and refunds show here once you bring in your bank lines.' })}`;
   }
 
   const rowHtml = (row, mode) => {
@@ -405,7 +406,7 @@ export function renderRegisterView({
   currency = 'CAD',
 }) {
   if (!rows.length) {
-    return '<div class="bank-empty"><p class="bank-hello-title">No transactions match these filters</p><p class="finder-note">Try clearing a filter or widening the date range.</p></div>';
+    return noneHtml({ title: 'No lines match these filters', line: 'Try clearing a filter or widening the dates.' });
   }
 
   const ariaSort = col => (sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');

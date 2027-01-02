@@ -533,7 +533,7 @@ describe('the payout history list', () => {
   it('shows the guided empty state once there are none', async () => {
     await app.resetBook(BOOK, { hist: SALES, revenue: 320, sold: 8, stock: 92 });
     win.renderProfitSharingBreakdown(BOOK);
-    expect(document.querySelector('#ps-dash-content .ps-payout-empty').textContent).toMatch(/No payouts recorded yet/);
+    expect(document.querySelector('#ps-dash-content .pt-first').textContent).toMatch(/No payouts yet/);
   });
 });
 

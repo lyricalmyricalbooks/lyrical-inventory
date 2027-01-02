@@ -21,6 +21,7 @@ import { loadTaxCenter, saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── Recurring subscription editor ───────────────────────────────────────────
 // One modal serves both "add" and "edit"; _tcEditingRecurring holds the id of
@@ -72,7 +73,7 @@ function _tcRenderRateRows(list) {
   const rows = Array.isArray(list) ? list : [];
   draw(wrap, rows.length
     ? rows.map(r => _tcRateRowHtml(r)).join('')
-    : `<div class="rec-rate-empty">No price changes — the amount above applies to every charge.</div>`);
+    : noneHtml({ title: 'No price changes', line: 'The amount above applies to every charge.' }));
 }
 
 /** Read the rows exactly as typed, blanks included, for validation and redraws. */

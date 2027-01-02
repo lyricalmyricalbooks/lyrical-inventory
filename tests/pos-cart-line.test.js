@@ -139,11 +139,10 @@ describe('posCartEmptyHtml', () => {
     const h = makeHarness();
     const el = mount(h.posCartEmptyHtml());
 
-    expect(el.querySelector('.e-icon')).not.toBeNull();
     expect(el.textContent).toContain('Nothing in the cart yet');
     // The two ways to start a sale.
     expect(el.textContent).toContain('start a sale');
-    expect(el.querySelector('kbd')).not.toBeNull();
+    expect(el.textContent).toContain('press / to search');
   });
 });
 

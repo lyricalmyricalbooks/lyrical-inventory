@@ -2,6 +2,7 @@
 import { didTag, entryTag, entryTitle, entryWho } from '../record.js';
 import { clock, costWords, dayGroup, sayHtml, whenText } from '../words.js';
 import { ICONS } from './note-view.js';
+import { noneHtml } from '../../lib/parts.js';
 
 const KINDS = [['', 'Everything'], ['question', 'What I asked'], ['request', 'Requests between the apps'], ['reply', 'Drafted replies'], ['practice', 'Practice'], ['wrong', 'Marked wrong']];
 const tagHtml = ([text, tone], esc) => `<span class="ag-tag" data-tone="${tone}">${esc(text)}</span>`;
@@ -18,7 +19,7 @@ export function renderRecordList(vm) {
   const note = vm.problem ? `<div class="ag-record-note"><p role="status">${esc(vm.problem)}</p><button type="button" class="ag-b ag-b-sm" data-agent="record-retry">Try again</button></div>` : '';
   if (!entries.length) {
     if (vm.loading) return `${note}<p class="ag-empty" role="status">Opening the record…</p>`;
-    return `${note}<div class="ag-empty"><h3>${vm.searching ? 'Nothing like that in the record' : 'Nothing here yet'}</h3><p>${vm.searching ? 'Try fewer words, or show everything.' : 'Everything you ask, and everything it prepares, is kept here.'}</p></div>`;
+    return `${note}${noneHtml(vm.searching ? { title: 'Nothing like that in the record', line: 'Try fewer words, or show everything.' } : { title: 'Nothing here yet', line: 'Everything you ask, and everything it prepares, is kept here.' })}`;
   }
   const days = [];
   for (const e of entries) {

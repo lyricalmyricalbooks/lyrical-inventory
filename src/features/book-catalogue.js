@@ -21,6 +21,7 @@ import { buildBookSwitcher } from './book-menu.js';
 import { persistProductionCosts } from '../core/book-payment-settings.js';
 import { screens } from '../core/screens.js';
 import { cloud } from '../data/cloud.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 /**
  * "Use the website's" on Website orders › Details that differ from the website:
@@ -144,26 +145,14 @@ export function renderCatalogList() {
   const regularBooks = BOOK_LIST.filter(b => !isTestBook(b));
 
   if (regularBooks.length === 0) {
-    draw(container, `
-      <div class="empty-state sys-empty" style="padding:32px; text-align:center;">
-        <div class="e-icon" aria-hidden="true">📚</div>
-        <strong style="color:var(--os-ink); font-size:14px;">No books yet</strong>
-        <p>Add your first title to start counting stock and sales.</p>
-        <button class="btn gold lg" ${on.click('openAddBookModal')}>+ Add your first book</button>
-      </div>`);
+    draw(container, firstHtml({ small: true, tint: 'sky', art: 'shelf', title: 'No books yet', line: 'Add your first title to start counting stock and sales.', main: { label: 'Add your first book', press: ['openAddBookModal'] } }));
   } else {
     draw(container, regularBooks.map(catalogCardHtml).join(''));
   }
 
   if (testContainer) {
     if (testBooks.length === 0) {
-      draw(testContainer, `
-        <div class="empty-state" style="padding:16px;text-align:center;">
-          <div class="e-icon" aria-hidden="true">🧪</div>
-          <strong style="color:var(--os-ink);font-size:13px;">No test books</strong>
-          <p>Put “test” in a book’s title to keep it here.</p>
-          <button type="button" class="btn sm" ${on.click('openAddBookModal')}>+ Add a test book</button>
-        </div>`);
+      draw(testContainer, noneHtml({ title: 'No test books', line: 'Put “test” in a book’s title to keep it here.', press: { label: 'Add a test book', press: ['openAddBookModal'] } }));
     } else {
       draw(testContainer, testBooks.map(catalogCardHtml).join(''));
     }

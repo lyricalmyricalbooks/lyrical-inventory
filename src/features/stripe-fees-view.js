@@ -11,6 +11,7 @@ import {
 import { moneyLinkHtml } from './money-links.js';
 import { reconcileStripeAgainstSales } from './stripe-fees-check.js';
 import { _stripeFmtMoney, _stripeFriendlyType } from './stripe-fees-read.js';
+import { noneHtml } from '../lib/parts.js';
 
 /** What the page is showing. */
 export const fees = {
@@ -327,7 +328,7 @@ export function renderStripeFeesReport() {
   if (fees.year !== 'all' && !report.years.includes(fees.year)) fees.year = report.years[0] ?? 'all';
 
   const { cardsHtml } = renderStripeFeesCards(report, fees.year, TAX_CENTER.businessExpenses || []);
-  draw(wrap, cardsHtml || `<div class="sp-empty sp-empty-short"><span>Stripe has no balance activity on this account yet.</span></div>`);
+  draw(wrap, cardsHtml || noneHtml({ title: 'No activity on this Stripe account yet' }));
   wrap.style.display = '';
   _sfSyncActions();
 }

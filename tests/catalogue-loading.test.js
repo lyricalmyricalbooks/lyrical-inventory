@@ -85,10 +85,10 @@ describe('catalogueEmptyHtml', () => {
     const el = mountList();
     el.innerHTML = makeHarness().catalogueEmptyHtml();
 
-    expect(el.querySelector('.empty-state.sys-empty')).not.toBeNull();
-    expect(el.querySelector('.e-icon')).not.toBeNull();
-    expect(el.textContent).toContain('No books in your catalogue yet');
-    expect(el.querySelector('.sys-empty-actions .btn')).not.toBeNull();
+    expect(el.querySelector('.pt-first')).not.toBeNull();
+    expect(el.querySelector('.pt-art')).not.toBeNull();
+    expect(el.textContent).toContain('Add your first book');
+    expect(el.querySelector('.pt-first-do .pt-btn')).not.toBeNull();
   });
 
   it('is not mistaken for the loading state', () => {

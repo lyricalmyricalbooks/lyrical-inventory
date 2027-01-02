@@ -20,6 +20,7 @@ Colour that means something. Few words, and plain ones. Nothing lost, nothing cr
 | [The sign-in poster](taste/yes-sign-in-poster.jpg) | It "used to look much cooler" of its replacement, then "Put the old one back" (22 December 2026) | Something made by hand, with character, beats something tidy. Never restyle it. |
 | [Open Call](taste/yes-open-call.jpg) | "put it back, i liked it better" (22 December 2026) | A layout that works stays. Polish its finish, never move its sections. |
 | Shipping and the Tax Centre in the inventory app | Likes them as they are | The same: leave the layout alone. |
+| Two sets of shared parts side by side: Colophon's, and ours with covers and drawn invoices | "Both together" (1 January 2027) | Colophon's calm parts are the base. On them: real covers, late invoices drawn as papers, and a book's page and pop-ups in its own colour. An empty page is one coloured tile with a small drawing. |
 
 ## Turned down
 

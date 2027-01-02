@@ -12,6 +12,7 @@ import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── PENDING / TO-CONFIRM EXPENSES ─────────────────────────────────────────
 // Costs the publisher knows about but cannot log yet: the amount is unknown,
@@ -249,11 +250,7 @@ function _tcRenderPendingPanel() {
   }
 
   if (!rows.length) {
-    draw(list, `<div class="empty-state sys-empty tc-pending-empty">
-      <div class="e-icon" aria-hidden="true">🕑</div>
-      <strong>Nothing pending</strong>
-      <span>Waiting on an invoice, or spent something you can't total yet? Note it here so it doesn't get lost before tax time.</span>
-    </div>`);
+    draw(list, noneHtml({ title: 'Nothing pending', line: 'Waiting on an invoice, or spent something you can’t total yet? Note it here so it isn’t lost before tax time.' }));
     return;
   }
 

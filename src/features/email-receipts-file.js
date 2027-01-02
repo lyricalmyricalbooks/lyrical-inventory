@@ -10,7 +10,8 @@ import { today } from '../lib/calendar-day.js';
 import { attachLocalShippoFiles, isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
 import { hasBackend } from '../lib/cloud-api.js';
 import { $ } from '../lib/dom.js';
-import { escapeHtml } from '../lib/html.js';
+import { firstHtml } from '../lib/parts.js';
+import { draw } from '../lib/draw.js';
 import { roundCents } from '../lib/money.js';
 import { backfillableGmailExpenses, gmailMessageIdOf, isOurCloudReceipt, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { showToast } from '../lib/toast.js';
@@ -257,14 +258,11 @@ export async function importEmailReceiptDrafts() {
       const wrap = $('email-receipt-results');
       if (wrap) {
         const summary = msgParts.join(' · ') || 'Receipts filed.';
-        wrap.innerHTML = `<div class="empty-state" style="padding:18px 16px;">
-          <div style="font-weight:700;font-size:14px;color:var(--os-ink);margin-bottom:4px;">${filedAny ? '✓ Filed to your expenses' : 'Already in your expenses'}</div>
-          <div style="font-size:13px;color:var(--os-second);margin-bottom:12px;">${escapeHtml(summary)}</div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-            <button type="button" class="btn gold sm" data-erd-done="ledger">${filedAny ? 'Open in your ledger' : 'View in Tax Centre Ledger'}</button>
-            <button type="button" class="btn sm" data-erd-done="gmail">Check Gmail finder</button>
-          </div>
-        </div>`;
+        draw(wrap, firstHtml({
+          small: true, tint: 'mint', art: 'receipt', title: filedAny ? 'Filed to your expenses' : 'Already in your expenses', line: summary,
+          main: { label: filedAny ? 'Open in your ledger' : 'See it in the ledger', data: 'data-erd-done="ledger"' },
+          others: [{ label: 'Look in Gmail', data: 'data-erd-done="gmail"' }],
+        }));
         // Lands on the receipt just filed (the newest, when several were),
         // not the top of the ledger.
         const filedNow = (TAX_CENTER.businessExpenses || []).filter(e => e && !filedBefore.has(String(e.id)));

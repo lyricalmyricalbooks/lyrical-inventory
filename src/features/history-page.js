@@ -22,6 +22,8 @@ import { describeHistorySearch, filterHistoryRows, historySearchIsActive } from 
 import { plural } from '../lib/plural.js';
 import { bookFeeTotals } from '../lib/stripe-sale-fee.js';
 import { isWebsiteFulfilled } from '../lib/website-link.js';
+import { coverHtml } from './bento.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // Active channel drill-down filter for the history tab. Set by tapping a
 // channel row in the All-books analytics legend; cleared via the chip's ✕,
@@ -134,14 +136,7 @@ function renderHistSearchBar({ visible, described, query }) {
 // The table has rows, but not for what was typed. Says what is doing the hiding
 // and offers the way back, rather than reading like a book with no history.
 function histNoSearchMatchHtml(described) {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🔍</div>
-      <strong>No orders match your search</strong>
-      <span>${escapeHtml(described.detail)}</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('clearHistSearch')}>✕ Clear search</button>
-      </div>
-    </div>`;
+  return noneHtml({ title: 'No orders match your search', line: described.detail, press: { label: 'Clear search', press: ['clearHistSearch'] } });
 }
 
 // Read-only Order-History row for a consignment movement (shipment out / return
@@ -185,39 +180,21 @@ export function renderConsignHistRow(e, after) {
 // orders it is looking for already exist one click away.
 function histEmptyStateHtml(chanFilter, totalCount) {
   if (chanFilter !== null && chanFilter !== undefined) {
-    const label = escapeHtml(chanLabel(chanFilter));
+    const label = chanLabel(chanFilter);
     const others = Number.isFinite(totalCount) ? totalCount : 0;
     // Naming the number is the whole point: it tells the publisher the book is
     // not empty, only this slice of it is, which is the difference between
     // "nothing sold" and "nothing sold HERE".
     const copy = others > 0
-      ? `This book has <strong class="mono-num">${others}</strong> order${others === 1 ? '' : 's'} on record — none of them came through ${label}.`
+      ? `This book has ${others} order${others === 1 ? '' : 's'} on record, and none of them came through ${label}.`
       : `Nothing has been recorded through ${label} for this book yet.`;
-    return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🔍</div>
-      <strong>No ${label} orders for this book</strong>
-      <span>${copy}</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('clearHistChanFilter')}>✕ Show all orders</button>
-      </div>
-    </div>`;
+    return noneHtml({ title: `No ${label} orders for this book`, line: copy, press: { label: 'Show all orders', press: ['clearHistChanFilter'] } });
   }
   // Import is publisher-only everywhere else in the app (#import-btn is hidden
   // for authors), so offering it here would dead-end an author on a control
   // they cannot see.
-  const importBtn = window.IS_PUBLISHER
-    ? `<button class="btn lg" ${on.click('$press', 'import-file-input')}>⬆ Import from spreadsheet</button>`
-    : '';
-  return `<div class="empty-state sys-empty">
-    <div class="e-icon" aria-hidden="true">📖</div>
-    <strong>No orders recorded for this book yet</strong>
-    <span>Every copy you sell, send to a store or give away is listed here, with the stock count it left behind.</span>
-    <div class="sys-empty-actions">
-      <button class="btn gold lg" ${on.click('switchTab', 'manual')}>✎ Record a sale</button>
-      <button class="btn lg" ${on.click('switchTab', 'pos')}>💳 Open checkout</button>
-      ${importBtn}
-    </div>
-  </div>`;
+  const importFile = window.IS_PUBLISHER ? [{ label: 'Import from a spreadsheet', press: ['$press', 'import-file-input'] }] : [];
+  return firstHtml({ tint: 'sky', covers: [coverHtml(getBook())], title: 'Every copy, in one list', line: 'Each copy you sell, send to a shop or give away is listed here, with the stock it left behind.', main: { label: 'Add a sale', press: ['switchTab', 'manual'] }, others: [{ label: 'Open checkout', press: ['switchTab', 'pos'] }, ...importFile] });
 }
 
 // Highlights the active channel filter above the table, with a one-click way
