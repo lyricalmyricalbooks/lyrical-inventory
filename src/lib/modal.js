@@ -257,6 +257,8 @@ export function normalizeConfirmArgs(message, opts = {}) {
     okLabel: options.okLabel || options.confirmText || '',
     cancelLabel: options.cancelLabel || options.cancelText || '',
     danger: !!options.danger,
+    // Only tells you something: one button, nothing to cancel.
+    notice: !!options.notice,
     // Optional [label, value] rows rendered as an aligned table ABOVE the prose.
     // A purchase confirmation has facts to check (service, price, account) and
     // a caution to read, and the two want different typography: padding the
@@ -345,6 +347,8 @@ export function confirmDialog(message, opts = {}) {
   if (titleEl) titleEl.textContent = questionTitle(args);
   ok.textContent = args.okLabel || 'Confirm';
   cancel.textContent = args.cancelLabel || 'Cancel';
+  cancel.hidden = args.notice;
+  overlay.classList.toggle('is-notice', args.notice);
   ok.classList.toggle('danger-btn', args.danger);
   ok.classList.toggle('gold', !args.danger);
 

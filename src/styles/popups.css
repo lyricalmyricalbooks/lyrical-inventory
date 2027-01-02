@@ -382,7 +382,7 @@
 #inv-view-bar .modal-close-btn { grid-column: 3; grid-row: 1 }
 #inv-view-bar .inv-view-actions { grid-column: 2; grid-row: 1; display: flex; gap: 8px }
 #inv-view-bar .modal-title-left { font: 700 24px/1.2 var(--os-font); letter-spacing: -.03em }
-#m-prompt-body:empty, #pp-preview:empty, .pb-qr:has(#pb-qr-note:empty), #m-confirm:has(#m-confirm-ok.danger-btn) .is-ask { display: none }
+#m-prompt-body:empty, #pp-preview:empty, .pb-qr:has(#pb-qr-note:empty), #m-confirm:is(.is-notice, :has(#m-confirm-ok.danger-btn)) .is-ask, #m-confirm:not(.is-notice) .is-done { display: none }
 #m-payment-qr .pqr-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start }
 .pb-qr #pb-qr-note { grid-area: note; align-self: end }
 @media (max-width: 768px) {
@@ -613,7 +613,10 @@
   /* On its own colour a drawn cover turns dark, as on the Books page. */
   .modal > .modal-title .bn-cover { filter: drop-shadow(0 5px 9px rgb(0 0 0 / .2)) }
   .modal > .modal-title .bn-cover:not(:has(> img)) { background: var(--os-book-ink); color: var(--os-rail-ink) }
-  #m-confirm:has(#m-confirm-ok.danger-btn) .modal { --pop: var(--os-red) }
+  /* Red wins over the book's colour: the cover still says which book. */
+  #m-confirm:has(#m-confirm-ok.danger-btn) .modal > .modal-title::before { background: var(--os-red) }
+  #m-confirm .modal-footer { padding-top: 24px }
+  #m-confirm.is-notice .modal { --pop: var(--os-mint) }
   #m-confirm:has(#m-confirm-ok.danger-btn) .modal-title-badge.modal-title-badge { background: var(--os-tile) }
   #m-confirm-ok.danger-btn.danger-btn { background: var(--os-danger); color: var(--os-on-danger) }
   #m-confirm-ok.danger-btn.danger-btn:hover { background: color-mix(in srgb, var(--os-danger) 86%, var(--os-ink)) }

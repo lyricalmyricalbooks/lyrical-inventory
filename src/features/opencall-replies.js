@@ -146,7 +146,8 @@ export async function ocScanReplies(options = {}) {
         });
         await confirmDialog(
           `Gmail scan found ${n} update${n === 1 ? '' : 's'}.\n\nNothing has been applied yet — approve ${n === 1 ? 'it' : 'them'} in “Review scan results”:\n` +
-          summaryDetails.join('\n')
+          summaryDetails.join('\n'),
+          { title: 'Scan finished', okLabel: 'Got it', notice: true }
         );
       }
     } else {

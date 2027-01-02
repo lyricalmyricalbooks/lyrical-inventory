@@ -100,7 +100,7 @@ async function performFullMigration() {
     "This will read EVERY book, EVERY expense, EVERY sale, and ALL settings from the Realtime Database and bulk-slice them into Cloud Firestore.\n\n" +
     "This cannot be easily undone. Once this process reaches 100%, your application will be permanently cut over to Firestore globally.\n\n" +
     "Are you absolutely sure you want to proceed?",
-    { title: 'Mass migration', okLabel: 'Proceed', danger: true }
+    { title: 'Mass migration', okLabel: 'Move everything', danger: true }
   ))) return;
 
   if ((await promptDialog('Type CONFIRM to start moving everything.', '', { title: 'One last check', okLabel: 'Start' })) !== "CONFIRM") {

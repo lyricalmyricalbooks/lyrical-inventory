@@ -313,7 +313,7 @@ export async function ocImportGmailConfirm() {
   closeOcImportGmailModal();
   screens.renderOpenCall();
   if (added > 0) {
-    await confirmDialog(`Imported ${added} submission${added === 1 ? '' : 's'} from Gmail.\n\nEach contributor's submission thread was captured, so every stage email will reply into that same conversation.`, { title: 'Import complete', okLabel: 'Great', cancelLabel: 'Close' });
+    await confirmDialog(`Imported ${added} submission${added === 1 ? '' : 's'} from Gmail.\n\nEach contributor's submission thread was captured, so every stage email will reply into that same conversation.`, { title: 'Import complete', okLabel: 'Got it', notice: true });
   } else {
     showToast('Nothing imported — those contributors already exist');
   }

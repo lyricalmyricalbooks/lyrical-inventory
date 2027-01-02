@@ -765,7 +765,7 @@ const ACTIONS = {
     if (
       id !== 'status' &&
       !(await confirmDialog('Change scheduled email checks to ' + id + '?', {
-        title: 'Google Sheet schedule',
+        title: 'Google Sheet schedule', okLabel: 'Change schedule',
       }))
     )
       return;

@@ -213,7 +213,7 @@ async function batchScanAndRelinkReceipts() {
   }
 
   const msg = `✓ Receipt Batch Audit Completed\n\n• ${totalChecked} expense receipts verified\n• ${totalRelinked} mislinked files auto-relinked\n• ${totalUnlinked} files unlinked / missing on disk`;
-  confirmDialog(msg, { title: 'Batch Re-link Results', okLabel: 'OK', cancelLabel: 'Close' });
+  confirmDialog(msg, { title: 'Receipts checked', okLabel: 'Got it', notice: true });
   showToast(`✓ Batch audit finished: ${totalRelinked} receipts auto-relinked`, 'ok');
 }
 
