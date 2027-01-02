@@ -27,7 +27,7 @@ describe('the shared parts', () => {
 
   it('are the same file in the website admin (change both, then these numbers; its oneStyle.test.ts has them too)', () => {
     const mark = (f) => createHash('sha256').update(read(f)).digest('hex').slice(0, 16);
-    expect({ style: mark('src/styles/one-style.css'), parts: mark('src/styles/one-parts.css') }).toEqual({ style: '86d14c69a4da9988', parts: '009dead24d45cb39' });
+    expect({ style: mark('src/styles/one-style.css'), parts: mark('src/styles/one-parts.css') }).toEqual({ style: '86d14c69a4da9988', parts: '36a50b18bace21dd' });
   });
 
   it('show typed words as words, never as markup', () => {
