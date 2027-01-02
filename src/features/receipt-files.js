@@ -598,16 +598,11 @@ export async function renderReceiptCacheStatus() {
   if (!el) return;
   const { count, bytes, previews } = cacheStats(await listCachedReceiptMeta());
   if (!count) {
-    draw(el, `<div class="tc-cache-bar"><span class="tc-cache-badge">On this device</span> <span class="tc-cache-desc">No copies saved here yet. Use “Keep copies on this device” below so receipts still open without internet.</span></div>`);
+    draw(el, '<p>No copies on this device yet, so they need the internet to open.</p>');
     el.style.display = '';
     return;
   }
-  draw(el, `<div class="tc-cache-bar is-cached">`
-    + `<span class="tc-cache-badge">On this device</span> `
-    + `<span class="tc-cache-desc"><strong>${count} receipt${count === 1 ? '' : 's'}</strong> (${escapeHtml(formatCacheSize(bytes))}) saved on this device`
-    + (previews ? ` · ${previews} stored as compact previews` : '')
-    + ` — these open even without internet.</span>`
-    + `</div>`);
+  draw(el, `<p><b>${count} receipt${count === 1 ? '' : 's'}</b> (${escapeHtml(formatCacheSize(bytes))}) also kept on this device${previews ? `, ${previews} as small pictures` : ''}. These open with no internet.</p>`);
   el.style.display = '';
 }
 

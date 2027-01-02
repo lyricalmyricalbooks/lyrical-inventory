@@ -63,13 +63,54 @@ export function _renderEmailPasteMeta() {
   if (count) count.textContent = text.trim() ? `${text.trim().length.toLocaleString()} characters pasted` : '';
 }
 
+/** What the app noticed about a draft, in one line each: [words, tone]. */
+function draftNotes(r, { dup, sub, shippo }) {
+  const notes = [];
+  if (dup) notes.push(['Looks like a cost you already have', 'warn']);
+  if (sub) notes.push([sub.text, sub.tone === 'warn' ? 'warn' : '']);
+  else if (shippo) notes.push({
+    matched: [`Goes with the Shippo label for ${(shippo.expenses || []).map(e => e.label).join(', ')}`, ''],
+    'already-attached': ['Already kept with its Shippo label', ''],
+    separate: ['A Shippo charge of its own, filed by itself', ''],
+  }[shippo.status] || ['No Shippo label fits. Pick one, or say it stands alone.', 'warn']);
+  if (r._attachError) notes.push([r._attachError, 'bad']);
+  if (r.amountUnknown) notes.push(['The amount wasn’t clear. Type it in before filing.', 'warn']);
+  if ((r.confidence ?? 1) < 0.5) notes.push(['Hard to read, so check each part', 'warn']);
+  return notes;
+}
+
+/** Where the draft came from, folded away. */
+function draftSource(r) {
+  const files = r.selectedAtts || [];
+  const links = (Array.isArray(r.receiptUrls) && r.receiptUrls.length ? r.receiptUrls : [r.receipt]).filter(url => /^https?:/i.test(String(url || '')));
+  if (!(r.sourceSnippet || r.emailSubject || r.emailFrom || r.emailDate || files.length || r.receiptUrls?.length || r.receipt)) return '';
+  const line = (name, text) => (text ? `<div><strong>${name}:</strong> ${escapeHtml(text)}</div>` : '');
+  return `<details class="email-receipt-source"><summary>See the email</summary>${line('Subject', r.emailSubject)}${line('From', r.emailFrom)}${line('Email date', r.emailDate)}${line('Receipt text', r.sourceSnippet)}${files.map(att => line('Attachment', att.name || 'Receipt file')).join('')}${links.map((url, n) => `<div><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Open the receipt${n ? ` ${n + 1}` : ''}</a></div>`).join('')}</details>`;
+}
+
+/** One receipt to check: what it is, when, for what and how much, each open to change. */
+function draftCard(r, i, { dup, sub, shippo, catOptionsHtml, curOptionsHtml }) {
+  const esc = escapeHtml, at = `data-erd-i="${i}"`;
+  const files = r.selectedAtts?.length || 0;
+  const goesTo = (r.msgId || !r._inboxId) ? `Kept as ${files ? `${files === 1 ? 'a file' : `${files} files`} and the email` : r.msgId ? 'the email' : 'a copy'} in ${describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' })}` : '';
+  return `<li class="mp-tile erd-card${dup ? ' is-dup' : ''}" data-erd-row="${i}">
+      <input type="checkbox" data-erd-include="${i}" aria-label="File the receipt from ${esc(r.vendor || 'this shop')}" ${r.include !== false ? 'checked' : ''}>
+      <div class="erd-what"><input type="text" data-erd-field="vendor" ${at} value="${esc(r.vendor)}" placeholder="Shop" aria-label="Shop">
+        <input type="text" data-erd-field="description" ${at} value="${esc(r.description)}" placeholder="What it was for" aria-label="What it was for"></div>
+      <div class="erd-sum"><input type="number" step="0.01" data-erd-field="amount" ${at} value="${r.amountUnknown ? '' : Number(r.amount).toFixed(2)}" placeholder="${r.amountUnknown ? 'How much?' : ''}" aria-label="Amount"${r.amountUnknown ? ' aria-invalid="true"' : ''}><select data-erd-field="currency" ${at} aria-label="Currency">${curOptionsHtml}</select></div>
+      <div class="erd-more"><input type="date" data-erd-field="date" ${at} value="${esc(r.date)}" aria-label="Date"><select data-erd-field="category" ${at} aria-label="Kind of cost">${catOptionsHtml}</select><input type="text" data-erd-field="reference" ${at} value="${esc(r.reference)}" placeholder="Receipt number" aria-label="Receipt number"></div>
+      <div class="erd-says">${draftNotes(r, { dup, sub, shippo }).map(([text, tone]) => `<p class="${tone ? `is-${tone}` : ''}">${esc(text)}</p>`).join('')}${_subscriptionPickHtml(r, i)}${!sub ? _shippoPickHtml(r, i) : ''}${goesTo ? `<p>${esc(goesTo)}</p>` : ''}${draftSource(r)}</div>
+      ${(r._fromSweep || r._inboxId) ? `<button class="mp-link erd-drop" type="button" ${on.click('dismissEmailReceiptDraft', i)} aria-label="Discard the receipt from ${esc(r.vendor || 'this shop')}">Discard</button>` : ''}
+    </li>`;
+}
+
 export function renderEmailReceiptDrafts(receipts) {
   const wrap = $('email-receipt-results');
   const bulkCatBar = $('email-bulk-category-bar');
   if (typeof screens._updateReviewTabBadge === 'function') screens._updateReviewTabBadge(Array.isArray(receipts) ? receipts.length : 0);
   if (!wrap) return;
   if (!Array.isArray(receipts) || !receipts.length) {
-    wrap.innerHTML = '<div class="empty-state" style="padding:14px;font-size:13px;color:var(--os-muted);">No receipts waiting for review.</div>';
+    wrap.innerHTML = '<div class="mp-tile mp-empty"><h3>No receipts to check</h3><p>The ones found in your email wait here for your yes.</p></div>';
     if (bulkCatBar) bulkCatBar.style.display = 'none';
     return;
   }
@@ -99,72 +140,16 @@ export function renderEmailReceiptDrafts(receipts) {
   const dupCount = dupByRow.filter(Boolean).length;
 
   wrap.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-      <div style="font-size:13px;color:var(--os-second);">${receipts.length} draft${receipts.length > 1 ? 's' : ''} extracted${dupCount ? ` · <span style="color:var(--os-text-warn);font-weight:600;">${dupCount} possible duplicate${dupCount > 1 ? 's' : ''}</span>` : ''}. Edit any field, deselect rows you don't want.</div>
-      <div style="display:flex;gap:6px;">
+    <div class="erd-head">
+      <p><b>${receipts.length === 1 ? 'One receipt' : `${receipts.length} receipts`} to check.</b>${dupCount ? ` <span class="is-warn">${dupCount === 1 ? 'One looks' : `${dupCount} look`} like a cost you already have.</span>` : ''}</p>
+      <div class="erd-picks">
         <button class="btn sm" type="button" ${on.click('toggleAllEmailDrafts', true)}>Select all</button>
         <button class="btn sm" type="button" ${on.click('toggleAllEmailDrafts', false)}>Select none</button>
-        ${dupCount ? `<button class="btn sm" type="button" ${on.click('deselectDuplicateEmailDrafts')}>Deselect duplicates</button>` : ''}
+        ${dupCount ? `<button class="btn sm" type="button" ${on.click('deselectDuplicateEmailDrafts')}>Untick the ones you have</button>` : ''}
       </div>
     </div>
-    <div class="tbl-wrap erd-table-wrap">
-      <table class="tbl erd-table">
-        <thead><tr>
-          <th></th><th>Date</th><th>Vendor / Description</th><th>Category</th><th>Ref</th>
-          <th class="r" style="min-width:130px;">Amount</th><th></th>
-        </tr></thead>
-        <tbody>
-        ${receipts.map((r, i) => {
-    const dup = dupByRow[i];
-    const shippo = shippoByRow[i];
-    const lowConf = (r.confidence ?? 1) < 0.5;
-    return `<tr data-erd-row="${i}" style="${dup ? 'background:rgba(220,170,40,.06);' : ''}">
-            <td><input type="checkbox" data-erd-include="${i}" ${r.include !== false ? 'checked' : ''}></td>
-            <td><input type="date" data-erd-field="date" data-erd-i="${i}" value="${esc(r.date)}" style="font-size:13px;font-family:var(--os-font);font-feature-settings:'tnum' 1;"></td>
-            <td>
-              <input type="text" data-erd-field="vendor" data-erd-i="${i}" value="${esc(r.vendor)}" placeholder="Vendor" style="font-size:13px;width:100%;margin-bottom:2px;">
-              <input type="text" data-erd-field="description" data-erd-i="${i}" value="${esc(r.description)}" placeholder="Description" style="font-size:12.5px;width:100%;color:var(--os-second);">
-              ${dup ? `<div style="font-size:12.5px;color:var(--os-text-warn);margin-top:2px;font-weight:600;">⚠ matches an existing expense</div>` : ''}
-              ${subByRow[i] ? `<div style="font-size:12.5px;color:var(${subByRow[i].tone === 'warn' ? '--amber' : '--blue'});margin-top:2px;font-weight:600;">🔁 ${esc(subByRow[i].text)}</div>` : ''}
-              ${_subscriptionPickHtml(r, i)}
-              ${!subByRow[i] && shippo ? `<div style="font-size:12.5px;color:var(${shippo.status === 'matched' || shippo.status === 'already-attached' || shippo.status === 'separate' ? '--blue' : '--amber'});margin-top:2px;font-weight:600;">${shippo.status === 'matched' ? `📦 Matches Shippo label (${esc(shippo.expenses.map(e => e.label).join(', '))})` : shippo.status === 'already-attached' ? '📦 Already kept on Shippo label' : shippo.status === 'separate' ? '📦 Marked as a separate Shippo charge — will file on its own' : '⚠ Shippo label not matched — pick a label or mark separate'}</div>` : ''}
-              ${!subByRow[i] ? _shippoPickHtml(r, i) : ''}
-              ${r._attachError ? `<div style="font-size:12.5px;color:var(--os-text-bad);margin-top:2px;font-weight:600;">⚠ ${esc(r._attachError)}</div>` : ''}
-              ${r.amountUnknown ? `<div style="font-size:12.5px;color:var(--os-text-warn);margin-top:2px;font-weight:600;">⚠ no confident amount — check before importing</div>` : ''}
-              ${lowConf ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">low confidence (${(r.confidence * 100 | 0)}%)</div>` : ''}
-              ${r.msgId
-        ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">${(r.selectedAtts && r.selectedAtts.length) ? `📎 ${r.selectedAtts.length} file${r.selectedAtts.length > 1 ? 's' : ''} + email` : `📄 email`} → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>`
-        : (!r._inboxId ? `<div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">📄 receipt copy → ${esc(describeDestination({ date: r.date || today(), cat: EXPENSE_CATEGORIES.includes(r.category) ? r.category : 'Other' }))}</div>` : '')}
-              ${(r.sourceSnippet || r.emailSubject || r.emailFrom || r.emailDate || r.selectedAtts?.length || r.receiptUrls?.length || r.receipt)
-        ? `<details class="email-receipt-source"><summary>View source details</summary>
-                    ${r.emailSubject ? `<div><strong>Subject:</strong> ${esc(r.emailSubject)}</div>` : ''}
-                    ${r.emailFrom ? `<div><strong>From:</strong> ${esc(r.emailFrom)}</div>` : ''}
-                    ${r.emailDate ? `<div><strong>Email date:</strong> ${esc(r.emailDate)}</div>` : ''}
-                    ${r.sourceSnippet ? `<div><strong>Receipt text:</strong> ${esc(r.sourceSnippet)}</div>` : ''}
-                    ${(r.selectedAtts || []).map(att => `<div><strong>Attachment:</strong> ${esc(att.name || 'Receipt file')}</div>`).join('')}
-                    ${(Array.isArray(r.receiptUrls) && r.receiptUrls.length ? r.receiptUrls : [r.receipt]).filter(url => /^https?:/i.test(String(url || ''))).map((url, fileIndex) => `<div><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open original receipt${fileIndex ? ` ${fileIndex + 1}` : ''}</a></div>`).join('')}
-                  </details>` : ''}
-            </td>
-            <td><select data-erd-field="category" data-erd-i="${i}" style="font-size:13px;">${catOptionsHtml}</select></td>
-            <td><input type="text" data-erd-field="reference" data-erd-i="${i}" value="${esc(r.reference)}" placeholder="—" style="font-size:13px;"></td>
-            <td class="r">
-              <div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;">
-                <select data-erd-field="currency" data-erd-i="${i}" style="font-size:13px;font-family:var(--os-font);">${curOptionsHtml}</select>
-                <input type="number" step="0.01" data-erd-field="amount" data-erd-i="${i}" value="${r.amountUnknown ? '' : Number(r.amount).toFixed(2)}" placeholder="${r.amountUnknown ? 'amount?' : ''}" style="font-size:13px;text-align:right;font-family:var(--os-font);font-feature-settings:'tnum' 1;${r.amountUnknown ? 'border-color:var(--os-text-warn);' : ''}">
-              </div>
-            </td>
-            <td>
-              ${(r._fromSweep || r._inboxId) ? `<button class="btn sm" type="button" title="Discard this receipt" aria-label="Discard this receipt" ${on.click('dismissEmailReceiptDraft', i)}>Discard</button>` : ''}
-            </td>
-          </tr>`;
-  }).join('')}
-        </tbody>
-      </table>
-    </div>
-    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:flex-end;">
-      <span style="font-size:12.5px;color:var(--os-muted);font-family:var(--os-font);">FX rates auto-fetched at import</span>
-      <button class="btn gold" type="button" ${on.click('importEmailReceiptDrafts')}>File selected receipts</button>
-    </div>
+    <ul class="erd-list">${receipts.map((r, i) => draftCard(r, i, { dup: dupByRow[i], sub: subByRow[i], shippo: shippoByRow[i], catOptionsHtml, curOptionsHtml })).join('')}</ul>
+    <div class="erd-foot"><p>Another currency is changed to dollars at that day’s rate.</p><button class="btn gold" type="button" ${on.click('importEmailReceiptDrafts')}>File selected receipts</button></div>
   `;
 
   // Selects carry the shared option markup, so their current value is applied

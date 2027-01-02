@@ -117,10 +117,18 @@ export async function addFoundReceipt(draftId, where) {
   return refs;
 }
 
-/** Undo: takes the receipt off the cost again and puts it back with the ones waiting. */
-export async function dropFoundReceipt(draftId, where, refs) {
+/** What ties a cost to the email its receipt came from, for an Undo on another device. */
+export const foundReceiptEmail = draftId => { const draft = finder.state.drafts.find(d => d.id === draftId); return draft ? emailFields(draft) : null; };
+
+/**
+ * Undo: takes the receipt off the cost again and puts it back with the ones waiting. What was read from email stays on the
+ * device that read it, so another device passes `email` and only changes the cost.
+ */
+export async function dropFoundReceipt(draftId, where, refs, email = null) {
   const draft = finder.state.drafts.find(d => d.id === draftId);
-  if (!active() || !draft || !(await finder.deps.releaseEmailReceipt(where, refs, emailFields(draft)))) return false;
+  const fields = draft ? emailFields(draft) : email;
+  if (!active() || !fields || !(await finder.deps.releaseEmailReceipt(where, refs, fields))) return false;
+  if (!draft) return true;
   setJoined(draft, 'draft', '');
   await persist(); render();
   return true;

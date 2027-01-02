@@ -1,6 +1,6 @@
 // Screens fetched the first time they are opened, so the app starts sooner.
 import { lazyFeature } from '../lib/lazy-feature.js';
-import { INTEL_WINDOW_NAMES, INVENTORY_VALUATION_WINDOW_NAMES, SHEETS_TAB_WINDOW_NAMES } from '../lib/lazy-screen-names.js';
+import { INTEL_WINDOW_NAMES, INVENTORY_VALUATION_WINDOW_NAMES, MONEY_WINDOW_NAMES, SHEETS_TAB_WINDOW_NAMES } from '../lib/lazy-screen-names.js';
 import { OPEN_CALL_EXPORTS } from '../lib/opencall-handlers.js';
 import { showToast } from '../lib/toast.js';
 
@@ -36,6 +36,8 @@ export const taxDatesFeature = lazyFeature(() => import('../features/tax-dates.j
 // The next box for each shop running out: on its card and in To-do.
 export const shopBoxes = lazyFeature(() => import('../features/shop-box.js'), []);
 export const bookNetScreen = lazyFeature(() => import('../features/booknet.js'), [], { onError: lazyLoadFailed('BookNet') });
+// The Money page: To sort, Money in, Money out and what it does on its own.
+export const moneyScreen = lazyFeature(() => import('../features/money-page.js'), MONEY_WINDOW_NAMES, { onError: lazyLoadFailed('The Money page') });
 export const quickLogFeature = lazyFeature(() => import('../features/quick-log.js'), [], {
   onError: lazyLoadFailed('Quick log'),
 });

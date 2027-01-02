@@ -215,6 +215,7 @@ fold:index.html#page/details[help-q]~41
 fold:index.html#page/details[help-q]~42
 fold:index.html#page/details[help-q]~43
 fold:index.html#page/details[help-q]~44
+fold:index.html#page/details[help-q]~45
 fold:index.html#page/details[help-q]~5
 fold:index.html#page/details[help-q]~6
 fold:index.html#page/details[help-q]~7
@@ -225,6 +226,7 @@ fold:index.html#page/details[kpi-more]
 fold:index.html#page/details[man-more]
 fold:index.html#page/details[pm-settings]
 fold:index.html#page/details[recon-fold notif-device-fold]
+fold:index.html#page/details[recon-keyfold]
 fold:index.html#page/details[sheets-adv-details]
 fold:index.html#page/details[sheets-instructions-details]
 fold:index.html#page/details[sheets-legacy-details]
@@ -232,10 +234,11 @@ fold:index.html#page/details[ship-flow-group ship-cc-details]
 fold:index.html#page/details[ship-more-options]
 fold:index.html#page/details[ship-sender-fold]
 fold:index.html#page/details[so-options]
+fold:index.html#page/details[sp-set-fold sale-codes-box]
+fold:index.html#page/details[sp-set-fold tc-receipts-advanced]
 fold:index.html#page/details[tc-legacy-ai-details]
 fold:index.html#page/details[tc-miscat-acc]
 fold:index.html#page/details[tc-missing-acc]
-fold:index.html#page/details[tc-receipts-advanced]
 fold:src/agent/drawer.js#renderDrawerHtml/details
 fold:src/agent/ui-primitives.js#stepLedgerHtml/details[ag-ledger]
 fold:src/agent/ui-primitives.js#stepLedgerHtml/details[ag-ledger]~2
@@ -267,16 +270,17 @@ fold:src/features/cloud-services.js#drawCloudServices/details[cs-details]~2
 fold:src/features/dashboard-payout-list.js#getPayoutHistoryHtml/details
 fold:src/features/dashboard-share.js#moneyCardMore/details[ps-money-more]
 fold:src/features/dashboard-share.js#moneyCardMore/details[ps-money-more]~2
-fold:src/features/email-receipts-drafts.js#renderEmailReceiptDrafts/details[email-receipt-source]
+fold:src/features/email-receipts-drafts.js#draftSource/details[email-receipt-source]
 fold:src/features/fair-setup.js#booksHtml/details[fs-extra]
 fold:src/features/fair-setup.js#printHtml/details[fs-tile fs-settings]
 fold:src/features/gst-return.js#returnHtml/details[gst-help]
 fold:src/features/income-tax.js#formHtml/details[gst-help]
 fold:src/features/intel-view.js#intelBatchHtml/details[intel-rejected]
 fold:src/features/ledger-checks.js#quietHtml/details[lc-quiet]
-fold:src/features/payments-list.js#_reconAutoRow/details[sp-auto-row]
-fold:src/features/payments-list.js#_reconNeedCard/details[sp-order]
-fold:src/features/payments-list.js#renderReconcile/details[recon-fold recon-done]
+fold:src/features/payments-cards.js#answerHtml/details[sp-order]
+fold:src/features/payments-cards.js#doneTileHtml/details[sp-rest]
+fold:src/features/payments-cards.js#needTilesHtml/details[sp-row sp-need]
+fold:src/features/payments-cards.js#readyRow/details[sp-row sp-auto-row]
 fold:src/features/receipt-finder-aside.js#renderLinkOnly/details[finder-failures finder-links]
 fold:src/features/receipt-finder-aside.js#renderSetAside/details[finder-failures finder-setaside]
 fold:src/features/receipt-finder-connection.js#renderHealth/details[finder-health-more]
@@ -334,6 +338,7 @@ page:help
 page:history
 page:intel
 page:manual
+page:money
 page:myqr
 page:opencall
 page:pop-up/add-book
@@ -466,7 +471,6 @@ popup:index.html#page/div[metric-banner-overlay]
 popup:index.html#page/div[metric-banner-overlay]~2
 popup:index.html#page/div[metric-banner-overlay]~3
 popup:index.html#page/div[sheets-setup bk-card bk-sheet]
-popup:index.html#page/div[tc-folder-drawer]
 popup:src/agent/desk.js#buildParts/dialog
 popup:src/agent/desk.js#buildParts/div[ag-drawer ag-root]
 popup:src/app/phone/shell.js#mount/div[sheet]
@@ -477,6 +481,7 @@ popup:src/features/canadapost-labels-window.js#showCanadaPostLabelModal/div[cp-l
 popup:src/features/fair-setup.js#printHtml/button[fs-sheet]
 popup:src/features/gmail-receipts.js#renderDirectGmailEmailsList/div[email-preview-drawer]
 popup:src/features/gmail-receipts.js#renderGmailEmailsList/div[email-preview-drawer]
+popup:src/features/money-parts.js#sheetHtml/span[mp-sheet]
 popup:src/lib/bank-enterprise-view.js#renderAuditDrawer/section[bank-section bank-audit-drawer]
 popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/aside[bank-drawer]
 popup:src/lib/bank-enterprise-view.js#renderInspectorDrawer/dialog[bank-drawer-backdrop]
@@ -514,8 +519,6 @@ tab:index.html#page/button[btn-pos-subtab-register]
 tab:index.html#page/button[btn-recptab-bank]
 tab:index.html#page/button[btn-recptab-email-import]
 tab:index.html#page/button[btn-recptab-vault]
-tab:index.html#page/button[btn-stripetab-fees]
-tab:index.html#page/button[btn-stripetab-payments]
 tab:index.html#page/button[btn-subtab-ai]
 tab:index.html#page/button[btn-subtab-catalog]
 tab:index.html#page/button[btn-subtab-cloudcosts]

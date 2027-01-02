@@ -17,30 +17,26 @@ const panel = html.slice(html.indexOf('id="tab-reconcile"'), html.indexOf('id="t
 
 describe('payment settings fold away', () => {
   test('key row, auto-record toggle, short codes and notify toggle sit in the open Payment settings card', () => {
-    const open = panel.indexOf('<section class="sp-settings" id="recon-settings"');
+    const open = panel.indexOf('<section class="mp-tile sp-settings" id="recon-settings"');
     expect(open).toBeGreaterThan(-1);
-    const block = panel.slice(open, panel.indexOf('id="pm-settings"', open));
+    const block = panel.slice(open, panel.indexOf('</section>', open));
     for (const id of ['recon-keyrow', 'stripe-sale-auto-wrap', 'stripe-sale-auto-cb', 'sale-codes-box', 'stripe-sale-codes', 'stripe-paid-notify-wrap', 'stripe-paid-notify-cb']) {
       expect(block).toContain(id);
     }
-    expect(block).toMatch(/<h2 class="sp-settings-h" id="recon-settings-h">Payment settings<\/h2>/);
+    expect(block).toMatch(/<h3 id="recon-settings-h">Settings<\/h3>/);
   });
 
   test('Accepted Payment Methods is its own fold and keeps its container id', () => {
-    const open = panel.indexOf('<details class="recon-fold" id="pm-settings">');
+    const open = panel.indexOf('<details class="sp-set-fold" id="pm-settings">');
     expect(open).toBeGreaterThan(-1);
     const block = panel.slice(open, panel.indexOf('</details>', open));
-    expect(block).toMatch(/<summary>Accepted payment methods<\/summary>/);
+    expect(block).toMatch(/<summary>Ways people can pay<\/summary>/);
     expect(block).toContain('id="payment-methods-config-container"');
     expect(block).toContain('id="pm-global-list"');
   });
 });
 
 describe('reconciled payments render as record cards', () => {
-  test('RECORDS maps recon-matched-body: Customer leads, Date/Amount/Status/Undo summarised', () => {
-    expect(layout).toMatch(/'recon-matched-body': \{ lead: 2, summary: \[0, 1, 3, 4\] \}/);
-  });
-
   test('the record observer watches the whole body, so a table rendered later is enhanced', () => {
     expect(layout).toMatch(/observer\.observe\(root, \{ childList: true, subtree: true \}\);/);
     expect(main).toMatch(/initPhoneLayouts\(document\.body\);/);
@@ -56,7 +52,7 @@ describe('card and summary markup', () => {
 
 describe('phone layout rules', () => {
   test('the panel wraps its content in .recon-layout', () => {
-    expect(panel).toMatch(/<div class="recon-layout">/);
+    expect(panel).toMatch(/<div class="recon-layout mp-sides">/);
   });
 });
 

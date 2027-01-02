@@ -14,11 +14,13 @@ import { getBookCurrencyCode, normalizeCurrencyCode } from '../lib/money.js';
 import { readJson, readStoredList, storageRead, storageSet, writeJson } from '../data/device.js';
 import { booksInDescription, saleCodes, splitSalePlan } from '../lib/sale-codes.js';
 import { describeCardSales, stripeSalePlan } from '../lib/stripe-sale-autorecord.js';
+import { STRIPE_BOOK_PICKS_KEY, sureBook } from '../lib/stripe-book-picks.js';
 import { stripeOrderNumber } from '../lib/stripe-sale-defaults.js';
 import { splitFee, withSaleFee } from '../lib/stripe-sale-fee.js';
 import { SYNC_TONES } from '../lib/sync-status.js';
 import { switchTab } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
+import { TAX_CENTER } from '../core/tax-book.js';
 import { showToast } from '../lib/toast.js';
 import { getReconMemory, getReconStripeKey, saveReconMemory } from '../core/stripe-memory.js';
 import { screens } from '../core/screens.js';
@@ -75,6 +77,11 @@ function stripeSaleAutoEnabled() {
   return storageRead(STRIPE_SALE_AUTO_KEY) !== '0';
 }
 
+/** Payments with the same words as one placed by hand before go on the same book. 'new' until the owner says yes or no. */
+const STRIPE_SALE_PICKED_KEY = 'lm-stripe-sale-picked';
+const placedBeforeState = () => ({ 1: 'on', 0: 'off' })[storageRead(STRIPE_SALE_PICKED_KEY)] || 'new';
+const setPlacedBefore = (choice) => storageSet(STRIPE_SALE_PICKED_KEY, choice === 'on' ? '1' : '0');
+
 /**
  * When automatic recording began on this device. Set the first time it is
  * asked, so a payment from before then — one the publisher may long since have
@@ -100,6 +107,15 @@ function stripeSaleRulesSince() {
   return storageSet(STRIPE_SALE_RULES_SINCE_KEY, String(now)) ? now : Number.POSITIVE_INFINITY;
 }
 
+/** Which of these would record themselves by what was picked before, for the offer. Only what needs no exchange rate is counted. @param {any[]} payments */
+export function placedBeforeReady(payments) {
+  const autoSince = Math.max(stripeSaleAutoSince(), stripeSaleRulesSince()), reopened = getReconMemory().reopened || {};
+  return payments.filter((p) => {
+    const c = classifyStripePayment(p), book = !c.bookId && c.kind === 'direct' && !reopened[p.id] ? BOOKS[sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], p)] : null;
+    return !!book && stripeSalePlan(p, { classification: { ...c, bookId: book.id }, book, bookCurrency: normalizeCurrencyCode(getBookCurrencyCode(book), 'CAD'), likelyLogged: _reconLikelyAlreadyLogged(p, { near: true, bookIds: [book.id] }), autoSince }).action === 'record';
+  });
+}
+
 function readRaisedStripeSales() {
   return readStoredList(STRIPE_SALE_RAISED_KEY);
 }
@@ -117,7 +133,10 @@ function noteRaisedStripeSale(chargeId) {
  * @returns {Promise<Record<string, any> | null>}
  */
 async function autoRecordStripeSale(payment, rawClassification, { raise = true } = {}) {
-  if (!stripeSaleAutoEnabled()) return null;
+  // Two switches: sales through a book's own link, and ones placed by hand before. Each does only its own.
+  const byLink = stripeSaleAutoEnabled(), byPick = placedBeforeState() === 'on';
+  const allowed = () => (rawClassification.bookId || lines.length ? stripeSaleAutoEnabled() : placedBeforeState() === 'on');
+  if (!byLink && !byPick) return null;
   // She undid this sale from the Payments list: it waits for her to pick the
   // right book, and is never recorded again by itself.
   if (getReconMemory().reopened?.[payment.id]) return null;
@@ -126,12 +145,14 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
   // as good as the tag a QR-code payment carries.
   const lines = !rawClassification.bookId && payment.cardPresent
     ? booksInDescription(payment.description, BOOKS) : [];
+  if (!byLink && (rawClassification.bookId || lines.length)) return null;
   // Several books, or a count written in: the description has to add up to
   // the money, and each book becomes its own ledger row.
   if (lines.length > 1 || (lines.length === 1 && lines[0].stated)) {
     return recordReaderSplitSale(payment, lines);
   }
-  const describedId = lines.length === 1 ? lines[0].bookId : '';
+  const describedId = lines.length === 1 ? lines[0].bookId
+    : !rawClassification.bookId && rawClassification.kind === 'direct' && byPick ? sureBook(TAX_CENTER?.[STRIPE_BOOK_PICKS_KEY], payment) : '';
   const classification = describedId ? { ...rawClassification, bookId: describedId } : rawClassification;
   const book = classification.bookId ? BOOKS[classification.bookId] : null;
   const options = {
@@ -149,7 +170,7 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
   if (plan.action === 'review' && plan.reason === 'currency') {
     conversion = await resolveStripeRate(payment, options.bookCurrency);
     // A publisher may have recorded this payment while the rate was loading.
-    if (!stripeSaleAutoEnabled() || _reconRecordedChargeIds().has(payment.id)) return null;
+    if (!allowed() || _reconRecordedChargeIds().has(payment.id)) return null;
     if (classifyStripePayment(payment).kind !== 'direct') return null;
     const currentBook = BOOKS[classification.bookId];
     if (!currentBook || normalizeCurrencyCode(getBookCurrencyCode(currentBook), 'CAD') !== options.bookCurrency) return null;
@@ -199,7 +220,7 @@ async function autoRecordStripeSale(payment, rawClassification, { raise = true }
 const RECON_AUTO_BUDGET_MS = 15000;
 
 async function recordReadyStripeSales(payments, { budgetMs = RECON_AUTO_BUDGET_MS } = {}) {
-  if (!window.IS_PUBLISHER || isAuthor() || !stripeSaleAutoEnabled()) return [];
+  if (!window.IS_PUBLISHER || isAuthor() || !(stripeSaleAutoEnabled() || placedBeforeState() === 'on')) return [];
   const stopAt = Date.now() + budgetMs;
   const recorded = [];
   for (const payment of payments || []) {
@@ -356,6 +377,12 @@ function renderStripeSaleAutoToggle() {
   }
 }
 
+/** Recording by itself, on or off. @param {boolean} isOn */
+function setStripeSaleAuto(isOn) {
+  storageSet(STRIPE_SALE_AUTO_KEY, isOn ? '1' : '0');
+  renderStripeSaleAutoToggle();
+}
+
 function toggleStripeSaleAuto() {
   const cb = document.getElementById('stripe-sale-auto-cb');
   if (!cb) return;
@@ -371,11 +398,14 @@ export {
   noteRaisedStripeSale,
   noteReaderPaymentForDay,
   openStripeWorklistFromAlert,
+  placedBeforeState,
   readRaisedStripeSales,
   readReaderPaymentsByDay,
   readUnmatchedReaderPayments,
   recordReadyStripeSales,
   renderStripePaidNotifyToggle,
+  setPlacedBefore,
+  setStripeSaleAuto,
   showCardSaleAlert,
   stripeSaleAutoEnabled,
   toggleStripePaidNotify,

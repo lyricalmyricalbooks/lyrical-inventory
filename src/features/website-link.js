@@ -46,7 +46,8 @@ export { runWebsiteImport } from './website-link-import.js';
 export { scheduleWebsiteFeedPublish, publishWebsiteLinkNow } from './website-link-publish.js';
 export { noteBookAddedFromWebsite } from './website-link-shop.js';
 export { runStorageCheck } from './website-link-storage.js';
-export { coverPhoto } from './website-link-photos.js';
+import { refreshCovers } from './website-link-photos.js';
+export { coverPhotoHtml } from './website-link-photos.js';
 
 // ── Start, watch ───────────────────────────────────────────────────────────
 
@@ -119,6 +120,7 @@ function onLinkStatus(status, meta = {}) {
   const changed = !site.linkKnown || importView(next) !== importView(site.link);
   site.link = next;
   site.linkKnown = true;
+  refreshCovers(); // the pages were drawn before this list came in
   if (!(meta && meta.fromCache)) {
     site.linkFromServer = true;
     resendLinkRequests();

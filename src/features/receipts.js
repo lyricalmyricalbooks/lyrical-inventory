@@ -20,7 +20,7 @@ import { renderTaxCenter, taxCentre } from './taxcentre-door.js';
 import { _setExpenseAmount, addSubscriptionFromBank, postSubscriptionChargeEarly, refreshRecurringCharges } from './tax-records.js';
 import { receiptRefsOf, writeReceiptRefs } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
-import { addFoundReceipt, dropFoundReceipt, foundReceiptsFor, startReceiptFinder } from './receipt-finder.js';
+import { addFoundReceipt, dropFoundReceipt, foundReceiptEmail, foundReceiptsFor, startReceiptFinder } from './receipt-finder.js';
 import { bookCostsForBank } from '../lib/bank-ledger.js';
 import { datedCadRate } from '../lib/sale-fx.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
@@ -106,6 +106,9 @@ export {
   fileReviewedReceipts, getWaitingReceiptDrafts, hydrateReviewedReceiptEmail, openBankDesk, openBankHand, returnReviewedReceipt,
   reviewableReceiptDrafts, settleSubscriptionDouble, syncShippoForReview, updateEmailInboxBadge,
 } from './receipt-review.js';
+export { fileOnTheirOwn, receiptsThatFile, undoFiledReceipt } from './receipt-jobs.js';
+export { putReceiptOnCost } from './receipt-onto-cost.js';
+export { fileWithUndo, takeReceiptBack, whyReceiptStays } from './receipt-undo.js';
 export { _runReceiptScan, clearReceiptScanReview } from './receipt-scan.js';
 export {
   applyBatchExpenseBulk, applyBatchScanFix, batchExpenseAddBlankRow, batchExpenseDestinations, batchExpenseDragLeave,
@@ -408,7 +411,7 @@ function receiptFinderDependencies() {
     // Receipts the finder has already read that look like the ones missing. The
     // bank check offers them; nothing is added until the owner says yes.
     restoreFoundReceipts: () => startReceiptFinder(receiptFinderDependencies()),
-    foundReceiptsFor, addFoundReceipt, dropFoundReceipt,
+    foundReceiptsFor, foundReceiptEmail, addFoundReceipt, dropFoundReceipt,
     keepEmailReceipt: (where, refs, email) => {
       const held = bankCostRow(where);
       if (!held) return false;

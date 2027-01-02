@@ -115,6 +115,7 @@ export function syncRoleUI() {
   // When switching TO author view — redirect away from publisher-only tabs
   const publisherOnlyActive = $('tab-website')?.classList.contains('active')
     || $('tab-taxcenter')?.classList.contains('active')
+    || $('tab-money')?.classList.contains('active')
     || $('tab-receipts')?.classList.contains('active')
     || $('tab-sheets')?.classList.contains('active')
     || $('tab-backups')?.classList.contains('active')

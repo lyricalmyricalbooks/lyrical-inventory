@@ -163,7 +163,7 @@ const cents = toCents;
 // off the invoice total, which is precisely the kind of drift that makes a
 // payout look wrong. Largest-remainder: floor every share, then hand the
 // leftover cents to the shares that lost the most in the rounding.
-function allocate(amount, weights) {
+export function allocate(amount, weights) {
   // ⚡ Bolt Optimization: Replace map and reduce with imperative loops for allocation logic to avoid intermediate array allocations
   const totalCents = cents(amount);
   const len = weights.length;

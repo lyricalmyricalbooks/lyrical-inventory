@@ -1,5 +1,5 @@
 // Drawing the page on screen again after something changed: only the page being looked at, and once for a burst of changes.
-import { bookNetScreen } from '../core/lazy-screens.js';
+import { bookNetScreen, moneyScreen } from '../core/lazy-screens.js';
 import { visibleTabName } from '../core/navigation.js';
 import { isAuthor } from '../core/session.js';
 import { activeBook, onBookEvent } from '../core/store.js';
@@ -84,6 +84,7 @@ export function scheduleTodoBadgeRefresh() {
 export function renderCurrent() {
   if (activeBook === 'all') { guardScreen('all-overview', updateAllOverview); guardScreen('header', updateHeader); }
   else renderAll();
+  if (visibleTabName() === 'money') guardScreen('tab:money', () => moneyScreen.module()?.renderMoney());
   if (visibleTabName() === 'booknet') guardScreen('tab:booknet', () => bookNetScreen.module()?.refreshBookNet());
   // A sale the website shipped (or a new one) changes the switcher's count.
   try { refreshAppSwitch(); } catch (_) { /* next render picks it up */ }

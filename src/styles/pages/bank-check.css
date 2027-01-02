@@ -246,10 +246,10 @@
 .bank-row:has(> .bank-note + .bank-actions-quiet > :only-child) > .bank-note { grid-column: 1; align-self: center }
 :where(.bank-check) .bm-ring { flex: none; display: grid; justify-items: center; position: relative }
 :where(.bank-check) .bank-head-actions { position: relative; align-items: center }
-:where(.bank-check) .bm-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--os-gap) }
-:where(.bank-check) .bm-step { display: grid; align-content: start; gap: 6px; min-height: 0; padding: 18px 20px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); text-align: left; font: 400 13px/1.4 var(--os-font); cursor: pointer; --on: var(--os-inset) }
+:where(.bank-check) .bm-steps { display: grid; flex: 1 0 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+:where(.bank-check) .bm-step { display: grid; align-content: start; gap: 4px; min-height: 0; padding: 14px 18px; border: 0; border-radius: var(--os-r-small); background: var(--os-rail-lit); color: inherit; text-align: left; font: 400 13px/1.35 var(--os-font); cursor: pointer }
 :where(.bank-check) .bm-step-name { font: 600 14px/1.3 var(--os-font) }
-:where(.bank-check) .bm-step-note { color: var(--os-second); overflow-wrap: anywhere }
+:where(.bank-check) .bm-step-note { color: var(--os-rail-text); overflow-wrap: anywhere }
 :where(.bank-check) .bm-card { min-width: 0; padding: 22px 0 10px; border-radius: var(--os-r-tile); background: var(--os-tile); container-type: inline-size; --on: var(--os-inset) }
 :where(.bank-check) .bm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px 10px }
 :where(.bank-check) .bm-stripe { padding-bottom: 12px }
@@ -268,9 +268,10 @@
   :where(.bank-check) .bm-found { grid-column: 1 / -1; padding: 14px }
   :where(.bank-check) .bm-found-acts { width: 100% }
 }
-:where(.bank-check) .bm-ring > b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px/1 var(--os-font); letter-spacing: -.02em; white-space: nowrap }
+:where(.bank-check) .bm-ring > b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 13px/1 var(--os-font); white-space: nowrap }
 :where(.bank-check) .bm-step strong { display: flex; align-items: center; height: 32px; font: 700 30px/1 var(--os-font); letter-spacing: -.035em; font-variant-numeric: tabular-nums }
-:where(.bank-check) .bm-step-ok svg { width: 26px; height: 26px }
+:where(.bank-check) .bm-step-ok svg { width: 26px; height: 26px; color: var(--os-mint) }
+:where(.bank-check) .bm-step[aria-pressed="true"] .bm-step-ok svg { color: inherit }
 :where(.bank-check) .bm-head > div { flex: 1 1 190px; min-width: 0 }
 :where(.bank-check) .bm-rows > li { display: grid; align-items: center; gap: 4px 14px; padding: 12px 24px; border-top: 1px solid var(--os-hair) }
 :where(.bank-check) .bm-yes > li { grid-template-columns: 20px 38px minmax(0, 1.1fr) minmax(0, 1.4fr) 100px auto }
@@ -286,15 +287,16 @@
   :where(.bank-check) .bm-yes > li { grid-template-columns: 20px 38px minmax(0, 1fr) auto }
 }
 @media (max-width: 768px) {
-  :where(.bank-check) .bm-ring > b { font-size: 13px }
+  :where(.bank-check) .bm-ring > b { font-size: 12.5px }
   :where(.bank-check) .bm-rows > li { padding-inline: 16px }
   :where(.bank-check) .bm-yes > li { gap: 4px 12px; grid-template-columns: 22px 38px minmax(0, 1fr) auto }
 }
 @media (min-width: 769px) {
   :where(.bank-check) .bank-group > :is(.bank-note, .bank-cat, .bank-repeat, .bank-group-list) { margin-inline-start: 86px }
 }
-:where(.bank-check) .bm-step:hover { background: var(--os-hover) }
-:where(.bank-check) .bm-step[aria-pressed="true"] { background: var(--os-ink); color: var(--os-on-ink) }
+:where(.bank-check) .bm-step:hover { background: color-mix(in srgb, var(--os-rail-ink) 18%, var(--os-rail)) }
+:where(.bank-check) .bm-step[aria-pressed="true"] { background: var(--os-apricot); color: var(--os-on-colour) }
+:where(.bank-check) .bm-step.is-done[aria-pressed="true"] { background: var(--os-mint) }
 :where(.bank-check) .bm-sum.is-in { color: var(--os-text-good) }
 :where(.bank-check) :is(.bm-acts, .cl-menu) .bank-file-btn { position: relative }
 :where(.bank-check) .bm-found .bm-name { flex: 1 1 200px }
@@ -338,14 +340,21 @@
   :where(.bank-check) .bm-short.is-wide > li { grid-template-columns: 38px minmax(0, 1fr) auto }
 }
 :where(.bank-check) .bank-line.has-letter > .bank-meta { grid-column: -2 / -1 }
-:where(.bank-check) .bank-head.bm-top .bn-ring { width: 104px; height: 104px }
+:where(.bank-check) .bank-head.bm-top { flex-wrap: wrap; gap: 20px 22px; padding: 24px; background: var(--os-rail); color: var(--os-rail-ink); --on: var(--os-rail-lit) }
+:where(.bank-check) .bank-head.bm-top .bn-ring { width: 84px; height: 84px }
+:where(.bank-check) .bank-head.bm-top .bn-ring-fg { stroke: var(--os-mint) }
+:where(.bank-check) .bank-head.bm-top .bank-tally-sub { color: var(--os-rail-text) }
+:where(.bank-check) .bm-top .bank-head-actions > .btn.quiet { background: var(--os-rail-lit); color: var(--os-rail-ink) }
+:where(.bank-check) .bm-top .bank-head-actions > .btn.quiet:hover { background: color-mix(in srgb, var(--os-rail-ink) 18%, var(--os-rail)) }
+:where(.bank-check) .bm-top .bank-head-actions > .btn.gold { background: var(--os-rail-ink); color: var(--os-rail) }
 :where(.bank-check) .bm-step[aria-pressed="true"] .bm-step-note { color: inherit; opacity: .8 }
 :where(.bank-check) .bm-short.is-wide .bm-acts { grid-column: 4; justify-content: flex-end }
 @container (max-width: 720px) {
   :where(.bank-check) .bm-short.is-wide .bm-acts { grid-column: 2 / -1; justify-content: flex-start }
 }
 @media (max-width: 768px) {
-  :where(.bank-check) .bank-head.bm-top .bn-ring { width: 84px; height: 84px }
+  :where(.bank-check) .bank-head.bm-top { padding: 18px; gap: 16px }
+  :where(.bank-check) .bank-head.bm-top .bn-ring { width: 68px; height: 68px }
   :where(.bank-check) .bm-head > .btn.gold { width: 100% }
   :where(.bank-check) .bm-short.is-wide .bm-acts { grid-column: 1 / -1 }
 }

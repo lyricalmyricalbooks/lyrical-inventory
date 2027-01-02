@@ -12,7 +12,7 @@ const { page } = rig;
 const squeeze = await readFile(new URL('../../.claude/skills/run-lyrical-inventory/squeeze.js', import.meta.url), 'utf8');
 const ONLY = process.env.ONLY?.split(',');
 const PAGES = ['today', 'all-overview', 'dashboard', 'history', 'consignment', 'todo', 'pos', 'manual', 'myqr', 'website', 'shipping', 'reconcile',
-  'expenses', 'receipts', 'taxcenter', 'customers', 'webanalytics', 'intel', 'booknet', 'sheets', 'backups', 'help', 'opencall', 'choose-a-book'].filter((p) => !ONLY || ONLY.includes(p));
+  'money', 'money:in', 'money:out', 'money:bank', 'expenses', 'receipts', 'taxcenter', 'customers', 'webanalytics', 'intel', 'booknet', 'sheets', 'backups', 'help', 'opencall', 'choose-a-book'].filter((p) => !ONLY || ONLY.includes(p));
 const WIDTHS = [390, 1024, 1280, 1720, 2200];
 
 /** Buttons under a finger's height, and a page wider than its window. */
@@ -64,7 +64,7 @@ await rig.run(async () => {
     rig.step(id);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
-      await page.evaluate((tab) => { if (tab === 'choose-a-book') window.switchBook('all'); window.switchTab(tab === 'choose-a-book' ? 'history' : tab); }, id);
+      await page.evaluate((tab) => { if (tab.startsWith('money:')) { window.openMoney(tab.slice(6)); return; } if (tab === 'choose-a-book') window.switchBook('all'); window.switchTab(tab === 'choose-a-book' ? 'history' : tab); }, id);
       await page.waitForTimeout(350);
       const { small, wide } = await page.evaluate(measure, width < 700);
       const found = (await page.evaluate(squeeze)).filter((l) => !FINE.test(l));

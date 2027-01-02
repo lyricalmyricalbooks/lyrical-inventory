@@ -45,7 +45,7 @@ describe('Email Receipt Import — inline Tax Centre sub-page', () => {
     // The Gmail Finder panel is drawn by src/features/receipt-finder.js; the
     // static copy of an older finder that used to sit here was never shown.
     expect(html).not.toContain('id="email-gmail-search-query"');
-    expect(html).toContain('class="email-tab-sub"');
+    for (const name of ['Find in Gmail', 'Paste or upload', 'Save an email as it is']) expect(html).toContain(name);
     expect(html).toContain('id="email-receipt-files-list" class="email-file-chips"');
     expect(html).toMatch(/id="email-receipt-dropzone" role="button" tabindex="0"/);
     expect(receiptsJs).toContain('data-remove-file');

@@ -417,13 +417,6 @@ a.notif-action:hover { text-decoration: underline }
 .ql-done .ql-done-head { display: flex; align-items: center; gap: 14px; letter-spacing: -.03em; font: 700 24px/1.2 var(--os-font); color: var(--os-ink) }
 .ql-done .ql-done-list { border-radius: var(--os-r-small); background: var(--os-hover); padding: 4px 18px; list-style: none; font: 500 15px/1.4 var(--os-font); --on: var(--os-tile) }
 .ql-done .ql-done-hint { font: 400 14px/1.45 var(--os-font); color: var(--os-second) }
-.email-import-tabs .modal-tab-btn .tab-icon { position: absolute; left: 14px; top: 50%; place-items: center; display: grid; width: 42px; height: 42px; margin: -21px 0 0; border-radius: var(--os-r-field); background: var(--os-mint); color: var(--os-ink) }
-@media (max-width: 768px) {
-  .email-import-tabs .modal-tab-btn .tab-icon { left: 10px; width: 36px; height: 36px; margin-top: -18px }
-}
-.email-import-tabs .modal-tab-btn:nth-child(2) .tab-icon { background: var(--os-sky) }
-.email-import-tabs .modal-tab-btn:nth-child(3) .tab-icon { background: var(--os-apricot) }
-.email-import-tabs .modal-tab-btn:nth-child(4) .tab-icon { background: var(--os-lilac) }
 #toast { text-wrap: pretty; border: 0; font: 500 14px/1.35 var(--os-font); box-shadow: var(--os-menu-shadow); background: var(--os-ink); color: var(--os-tile); max-width: min(520px, calc(100vw - 32px)); padding: 14px 22px; border-radius: var(--os-r-tile) }
 #m-invoice-view .modal { padding: 0 !important }
 #m-invoice-view .modal { flex-direction: column; --pop: var(--os-apricot); display: flex }

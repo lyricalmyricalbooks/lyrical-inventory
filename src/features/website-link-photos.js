@@ -1,4 +1,7 @@
-// The photos of the books that the website sends with its list, for the phone app's covers.
+// The photos of the books that the website sends with its list. Every cover in the app takes its photo from here: the phone
+// app's (app/phone/kit.js) and the ones on a computer (bento.js).
+import { BOOKS } from '../core/store.js';
+import { escapeHtml } from '../lib/html.js';
 import { site } from './website-link-state.js';
 
 /** The list the website last sent, which `coverPhoto` has read. @type {any} */
@@ -21,4 +24,20 @@ export function coverPhoto(book) {
   }
   const isbn = bareIsbn(book.isbn);
   return photos.get(`id:${book.id}`) || (isbn && photos.get(`isbn:${isbn}`)) || '';
+}
+
+/** The photo that lies over a printed cover, or '' when the website has sent none. A photo that can't load leaves the printed one in view. @param {any} book */
+export function coverPhotoHtml(book) {
+  const url = coverPhoto(book);
+  return url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
+}
+
+/** Pages are drawn before the website's list is in, and the list can change later: bring the covers already on the page up to date. */
+export function refreshCovers() {
+  for (const cover of document.querySelectorAll('.bn-cover[data-cover-of]')) {
+    const book = BOOKS[/** @type {HTMLElement} */ (cover).dataset.coverOf || ''], img = cover.querySelector('img');
+    if ((img?.getAttribute('src') || '') === coverPhoto(book)) continue;
+    img?.remove();
+    cover.insertAdjacentHTML('beforeend', coverPhotoHtml(book));
+  }
 }
