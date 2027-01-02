@@ -505,13 +505,18 @@ async function foldDouble(id, { asked = false } = {}) {
     { title: 'Keep one copy', okLabel: 'Keep one' },
   );
   if (!ok) return;
-  const before = (TAX_CENTER.businessExpenses || []).slice();
+  const list = TAX_CENTER.businessExpenses || [], at = list.indexOf(drop);
   const keepBefore = { ...keep };
   Object.assign(keep, foldFields(keep, drop));
-  TAX_CENTER.businessExpenses = before.filter(e => e !== drop);
+  TAX_CENTER.businessExpenses = list.filter(e => e !== drop);
   return commit({
     message: `Kept one copy of ${keep.desc || 'that cost'}.`,
-    undo: () => { restore(keep, keepBefore); TAX_CENTER.businessExpenses = before; },
+    // Only these two go back: a cost filed since stays in the books.
+    undo: () => {
+      restore(businessRow(keepBefore.id) || keep, keepBefore);
+      const now = TAX_CENTER.businessExpenses || (TAX_CENTER.businessExpenses = []);
+      if (!businessRow(drop.id)) now.splice(Math.min(at, now.length), 0, drop);
+    },
   });
 }
 
@@ -777,6 +782,8 @@ const checkSteps = {
   quiet: () => Object.entries(quietList()).map(([key, q]) => ({ key, ...q, what: KIND_WORDS[q.kind] || 'this' })),
   words: (kind) => KIND_WORDS[kind] || 'this',
   lastUndo: () => _undo?.message || '',
+  /** Which change Undo would take back now: two with the same words are still two. */
+  undoMark: () => _undo,
   later: (id) => saveNote(id, { status: 'snoozed', until: snoozeUntil(DEFAULT_SNOOZE_DAYS), at: new Date().toISOString() }, `Put off for ${DEFAULT_SNOOZE_DAYS} days`),
   leave: (id) => saveNote(id, { status: 'dismissed', at: new Date().toISOString() }, 'Left alone from now on'),
   showAll: () => saveNote('', undefined, 'Showing everything again'),

@@ -35,6 +35,7 @@
 .mp-link:hover { text-decoration-thickness: 2px }
 .mp-tile.is-ink .mp-head .mp-link { min-height: 24px; font-weight: 500; font-size: 13px; color: var(--soft) }
 .mp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.mp-tile > p + .mp-acts { margin-top: 18px }
 .mp-acts > .btn { min-height: 48px; padding: 0 22px; font-size: 15px }
 .mp-acts > .mp-plain { margin-left: auto; padding: 0 8px; background: none }
 .mp-acts > .mp-plain:hover { text-decoration: underline; text-underline-offset: 3px }
@@ -42,6 +43,8 @@
 .btn.mp-white:hover { background: var(--os-hover) }
 .mp-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; text-align: center }
 /* A list row: a picture, who and why, and a sum. */
+.mp-tile.is-slim { align-self: start }
+.mp-tile.is-slim > .mp-empty { display: flex; align-items: center; padding: 14px 0 0; text-align: left }
 .mp-list { list-style: none; margin-top: 8px }
 .mp-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding-block: 2px; border-top: 1px solid var(--os-hair) }
 .mp-list > :first-child { border-top: 0 }

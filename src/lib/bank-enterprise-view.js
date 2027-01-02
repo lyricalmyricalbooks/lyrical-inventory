@@ -298,7 +298,7 @@ export function renderDepositsView({
     const matchNote = row.bestMatch
       ? `<div class="bank-note bank-guess"><span class="chip-status emerald sm">Match</span><span class="bank-guess-as">${esc(row.bestMatch.label)}</span><span class="bank-why">${esc(row.bestMatch.sublabel || '')}${toCents(row.bestMatch.amount) === toCents(row.amount) ? '' : `${row.bestMatch.sublabel ? ' · ' : ''}${esc(money(row.bestMatch.amount, l.currency || currency))}`}</span></div>`
       : (mode === 'open' && row.hint
-        ? `<div class="bank-note bank-guess"><span class="chip-status sm">Looks like</span><span class="bank-guess-as">${esc(row.hint.label)}</span><span class="bank-why">${esc(row.hint.why)}</span></div>`
+        ? `<div class="bank-note bank-guess"><span>Looks like</span><span class="bank-guess-as">${esc(row.hint.label)}</span><span class="bank-why">${esc(row.hint.why)}</span></div>`
         : '');
     const procChip = row.proc && !saysSo(row.payee, row.proc) ? `<span class="chip-status gray sm">${esc(row.proc.label)}</span>` : '';
     const reconChip = lockedRecon ? '<span class="chip-status emerald sm bank-recon-badge" title="Locked in reconciliation">R</span>' : '';

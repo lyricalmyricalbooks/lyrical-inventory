@@ -16,7 +16,7 @@ export const M = {
   allSure: false,
   /** Its change is open, and what is picked in it. */
   open: '',
-  /** @type {{ cat?: string, book?: string, qty?: number }} */
+  /** @type {{ cat?: string, book?: string, qty?: number, split?: string[], typed?: Record<string, string> }} */
   pick: {},
   /** Everything in To sort. */
   waiting: 0,
@@ -24,7 +24,7 @@ export const M = {
   busy: false,
   /** What was just done, and how to take it back. @type {{ text: string, undo: null | (() => any) } | null} */
   said: null,
-  /** The month the sums are about. */
+  /** The month the sums are about, once one is picked. Until then each tile shows the newest month with something in it. */
   month: '',
   /** One book in the list of costs. */
   book: '',

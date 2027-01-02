@@ -2,8 +2,9 @@
 // that no job acts before a yes.
 import { describe, expect, it } from 'vitest';
 import { costsWithoutReceipt, payNext, saleTracks, spentIn, sumsOf, whoOwes } from '../src/lib/money-figures.js';
-import { jobKey, jobOn, jobsDone, jobState, jobToOffer, mayBeInBooks, mayFileItself } from '../src/lib/money-jobs.js';
-import { questionFor, receiptsForCharges, sameShop, toSort } from '../src/lib/money-sort.js';
+import { findLikelyDoubles } from '../src/lib/ledger-checks-doubles.js';
+import { didInMonth, jobKey, jobOn, jobsDone, jobState, jobToOffer, mayBeInBooks, mayFileItself } from '../src/lib/money-jobs.js';
+import { questionFor, receiptsForCharges, sameShop, shareOut, toSort } from '../src/lib/money-sort.js';
 
 const line = (id, over = {}) => ({ id, out: true, place: 'waiting', as: '', guess: '', guessCat: '', bill: null, maybe: null, locked: false, date: '2026-12-10', name: 'CLOUD ATTIC 4412', amount: 12, currency: 'CAD', ...over });
 const receipt = (key, over = {}, item = {}) => ({ key, kind: 'receipt', state: 'ready', title: 'Cloud Attic', draft: { vendor: 'Cloud Attic', amount: 12, currency: 'CAD', date: '2026-12-09', category: 'Software & Subscriptions', ...over }, ...item });
@@ -90,7 +91,39 @@ it('only says a sale is in the bank when the bank says so', () => {
   expect(saleTracks([sale, { ...sale, paid: true }, { ...sale, paid: true, inBank: true }]).map((s) => s.step)).toEqual([1, 2, 3]);
 });
 
+describe('a charge shared between books', () => {
+  const sums = (s) => s.parts.map((p) => p.amount);
+  it('goes out evenly to the cent, and around what was typed', () => {
+    expect(shareOut(10, ['a', 'b', 'c'])).toEqual({ parts: [{ bookId: 'a', amount: 3.34 }, { bookId: 'b', amount: 3.33 }, { bookId: 'c', amount: 3.33 }], left: 0, ok: true });
+    expect(sums(shareOut(10, ['a', '', 'c'], { a: '4.99' }))).toEqual([4.99, 2.51, 2.5]);
+  });
+  it('can only be filed when it adds up and every book has something', () => {
+    expect(shareOut(10, ['a'])).toMatchObject({ ok: false, left: 0 });
+    expect(shareOut(10, ['a', 'b'], { a: '4', b: '5' })).toMatchObject({ ok: false, left: 1 });
+    expect(shareOut(10, ['a', 'b'], { a: '12' })).toMatchObject({ ok: false, left: -2 });
+    expect(shareOut(10, ['a', 'b'], { a: '10' })).toMatchObject({ ok: false, left: 0 });
+    expect(shareOut(10, ['a', 'b'], { a: '-3', b: '10' }).ok).toBe(false);
+    expect(shareOut(10, ['a', 'b'], { a: 'x' }).ok).toBe(false);
+    expect(shareOut(0.1, ['a', 'b'], { a: '0.07', b: '0.03' }).ok).toBe(true);
+  });
+  it('is never taken for the same cost twice', () => {
+    const part = (id, over) => ({ id, _scope: 'business', _cur: 'CAD', _cat: 'Printing', desc: 'Ink House', date: '2026-12-10', amount: 20, currency: 'CAD', bankLine: 'L1', ...over });
+    expect(findLikelyDoubles([part(1, { bankSplitId: 's0' }), part(2, { bankSplitId: 's1' })])).toEqual([]);
+    expect(findLikelyDoubles([part(1), part(2)])).toHaveLength(1);
+  });
+});
+
+it('asks about one purchase that is in the books twice', () => {
+  const [x] = toSort({ twice: [{ id: 'd', shop: { name: 'Ink House' }, amount: 20, currency: 'CAD', drop: { date: '2026-12-10' }, keep: {} }] });
+  expect(x).toMatchObject({ id: 'twice:d', kind: 'twice', name: 'Ink House', amount: 20 });
+  expect(questionFor(x)).toMatchObject({ how: 'twice', yes: 'Yes, keep one' });
+});
+
 describe('the jobs', () => {
+  it('say how many they did this month, old ones included, never one that was taken back', () => {
+    const log = { [jobKey('aside', 'a')]: { job: 'aside', at: 5 }, [jobKey('aside', 'b')]: { job: 'aside', past: true, did: 6, at: 50 }, [jobKey('aside', 'c')]: { job: 'aside', past: true, at: 6 }, [jobKey('file', 'd')]: { job: 'file', undone: true, at: 6 }, [jobKey('receipts', 'e')]: { job: 'receipts', at: 99 }, x: { done: true, at: 5 } };
+    expect(didInMonth(log, (at) => at < 10)).toEqual({ aside: 2 });
+  });
   it('are off until somebody says yes, and a no is not asked again', () => {
     for (const id of /** @type {const} */ (['receipts', 'file', 'aside', 'sales'])) { expect(jobState({}, id)).toBe('new'); expect(jobOn({}, id)).toBe(false); }
     expect(jobToOffer({}, {})).toBeNull();
