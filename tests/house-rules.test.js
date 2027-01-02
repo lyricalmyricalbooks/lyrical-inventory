@@ -17,7 +17,14 @@ const SAVES_A_BOOK = [
 /** Places that still write `innerHTML` themselves. Only ever lower this: new drawing goes through `draw` (lib/draw.js). */
 const WRITES_MARKUP = 231;
 
-const found = { boxes: [], saves: [], markup: [] };
+const found = { boxes: [], saves: [], markup: [], vague: [] };
+/** A question's button says what it does. "Yes, it arrived" answers the question; a bare "Yes" or "Continue" doesn't. */
+const namesItsJob = (call) => {
+  const options = call.arguments.flatMap((a) => (a.type === 'ObjectExpression' ? a.properties : []));
+  const label = options.find((p) => /^(okLabel|confirmText)$/.test(p.key?.name));
+  const passedOn = call.arguments.length > 1 && call.arguments[1].type === 'Identifier';
+  return label ? !/^(ok|yes|confirm|continue|proceed)[.!]?$/i.test(label.value.value ?? '') : passedOn;
+};
 const nameOf = (node) => node.property?.name || node.property?.value;
 for (const file of files) {
   const text = fs.readFileSync(path.join(src, file), 'utf8');
@@ -28,6 +35,7 @@ for (const file of files) {
       const own = to.type === 'Identifier' ? to.name : to.type === 'MemberExpression' && /^(window|globalThis|self)$/.test(to.object.name) ? nameOf(to) : '';
       if (/^(alert|confirm|prompt)$/.test(own) && file !== 'lib/modal.js') found.boxes.push(at(node));
       if (own === 'saveState') found.saves.push(file);
+      if (own === 'confirmDialog' && file !== 'lib/modal.js' && !namesItsJob(node)) found.vague.push(at(node));
     }
     if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && nameOf(node.left) === 'innerHTML' && file !== 'lib/draw.js') found.markup.push(at(node));
     for (const value of Object.values(node)) for (const child of Array.isArray(value) ? value : [value]) if (typeof child?.type === 'string') visit(child);
@@ -38,6 +46,10 @@ for (const file of files) {
 describe('new code keeps to the house rules', () => {
   it('asks with the app\'s own pop-ups, never the browser\'s boxes', () => {
     expect(found.boxes, 'use confirmDialog or promptDialog (lib/modal.js)').toEqual([]);
+  });
+
+  it('names a question\'s button for what it does', () => {
+    expect(found.vague, 'give confirmDialog an okLabel such as "Remove sale"').toEqual([]);
   });
 
   it('changes a book only through changeBook', () => {

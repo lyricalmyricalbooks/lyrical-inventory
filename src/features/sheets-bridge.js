@@ -137,8 +137,8 @@ async function backfillAndResync() {
     '1. Stamps a stable ID on every record missing one\n' +
     '2. Clears the sheet, then re-adds a clean copy of every live record\n\n' +
     'Result: duplicate rows disappear, CAD equivalents refill, and voided\n' +
-    'entries drop off. Your app data is untouched. Continue?',
-    { title: 'Repair legacy rows', okLabel: 'Continue' }
+    'entries drop off. Your app data is untouched.',
+    { title: 'Repair legacy rows', okLabel: 'Repair the Sheet' }
   ))) return;
   const counts = await backfillSheetsIds();
   showToast(`Stamped IDs on ${counts.hist + counts.ledger + counts.transfers} record(s) across ${counts.books} book(s)`);
@@ -601,9 +601,9 @@ async function pushAllToSheets(opts = {}) {
   if (!hasBackend('sheets', sheetsUrl)) { showToast('Connect Google Sheets first', 'warn'); return; }
   if (!skipConfirm) {
     const msg = rebuild
-      ? 'Rebuild the Google Sheet from the app: this clears the current rows, then re-adds every live record so duplicates disappear, CAD equivalents refill, and voided entries drop off. Continue?'
-      : 'This sends every live record for all books — sales, consignment, expenses and artist payments — and removes rows for anything no longer in the app. Continue?';
-    if (!(await confirmDialog(msg, { okLabel: 'Continue' }))) return;
+      ? 'Rebuild the Google Sheet from the app: this clears the current rows, then re-adds every live record so duplicates disappear, CAD equivalents refill, and voided entries drop off.'
+      : 'This sends every live record for all books — sales, consignment, expenses and artist payments — and removes rows for anything no longer in the app.';
+    if (!(await confirmDialog(msg, { okLabel: rebuild ? 'Rebuild the Sheet' : 'Send to the Sheet' }))) return;
   }
 
   const btn = $('push-all-btn');

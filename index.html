@@ -1157,8 +1157,8 @@
     </div>
     <div id="danger-zone-block" style="display:none;background:var(--os-tile);border-radius:var(--os-r-tile);border:1px solid var(--os-hair);padding:1.25rem;box-shadow:none;display:flex;flex-direction:column;gap:1.25rem;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
-        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Reset all sales data for this book</div><div style="font-size:13px;color:var(--os-muted);">Clears orders, history and consignment for this book only. Your Google Sheet is untouched.</div></div>
-        <button class="btn danger-btn" data-action='["resetBookData"]'>⚠ Reset book data</button>
+        <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Erase this book's records</div><div style="font-size:13px;color:var(--os-muted);">Every order, invoice, bookshop record and cost of this book only. Your Google Sheet is untouched.</div></div>
+        <button class="btn danger-btn" data-action='["resetBookData"]'>⚠ Erase records</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding-top:1.25rem;border-top:1px solid var(--os-hair);">
         <div style="flex:1;min-width:200px;"><div style="font-weight:700;font-size:14px;margin-bottom:3px;">Add missing gratuity expenses</div><div style="font-size:13px;color:var(--os-muted);">Copies you gave away before the app counted their cost get an expense now, at what the book costs to make today.</div></div>
@@ -6408,7 +6408,7 @@
 <!-- Styled confirm dialog (replaces browser confirm/alert) -->
 <div class="overlay" id="m-confirm" style="display:none;z-index:1200;">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:440px;">
-    <div class="modal-title"><div class="modal-title-left"><span class="modal-title-badge" aria-hidden="true"><svg class="ic is-ask" focusable="false"><use href="#ic-help"/></svg><svg class="ic is-warn" focusable="false"><use href="#ic-alert"/></svg></span><span id="m-confirm-title">Are you sure?</span></div><button type="button" class="btn tx modal-close-btn" data-action='["$press","m-confirm-cancel"]' aria-label="Close dialog" title="Close (Esc)">✕</button></div>
+    <div class="modal-title"><div class="modal-title-left"><span class="modal-title-badge" aria-hidden="true"><svg class="ic is-ask" focusable="false"><use href="#ic-help"/></svg><svg class="ic is-warn" focusable="false"><use href="#ic-alert"/></svg><svg class="ic is-done" focusable="false"><use href="#ic-check"/></svg></span><span id="m-confirm-title">Are you sure?</span></div><button type="button" class="btn tx modal-close-btn" data-action='["$press","m-confirm-cancel"]' aria-label="Close dialog" title="Close (Esc)">✕</button></div>
     <div id="m-confirm-body" style="font-size:14px;color:var(--os-second);line-height:1.55;white-space:pre-wrap;"></div>
     <div class="modal-footer">
       <button type="button" class="btn" id="m-confirm-cancel">Cancel</button>

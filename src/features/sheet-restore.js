@@ -38,9 +38,9 @@ export async function emptyBookRecords(bookId) {
 
 export async function resetBookData() {
   const book = getBook();
-  if (!(await confirmDialog(`Reset ALL data for "${book.title}"? Orders, history and consignment will be cleared. Your Google Sheet backup is untouched.`, { okLabel: 'Continue', danger: true }))) return;
-  if (!(await confirmDialog('Last chance — this cannot be undone. Reset now?', { okLabel: 'Reset everything', danger: true }))) return;
-  emptyBookRecords(activeBook); showToast('✓ Book data reset. Sheet backup untouched.', 'warn', 4000);
+  if (!(await confirmDialog(`Every order, invoice, bookshop record and cost of "${book.title}" is erased from the app. Your Google Sheet backup stays.`, { title: 'Erase its records?', okLabel: 'Erase the records', danger: true }))) return;
+  if (!(await confirmDialog('You can\'t undo this in the app.', { title: 'Erase them for good?', okLabel: 'Erase for good', danger: true }))) return;
+  emptyBookRecords(activeBook); showToast('✓ Records erased. Your Google Sheet backup is untouched.', 'warn', 4000);
 }
 
 let _sheetsRestoreData = null;
@@ -107,7 +107,7 @@ export async function restoreBookDataFromSheets() {
         '2. Expand Legacy Apps Script setup & code and copy the latest script.\n' +
         '3. Create a NEW deployment in Google Sheets.\n' +
         '4. Paste the new Web App URL there and try again.',
-        { title: 'Legacy script update required', okLabel: 'OK' }
+        { title: 'Legacy script update required', okLabel: 'Got it', notice: true }
       );
       return;
     }

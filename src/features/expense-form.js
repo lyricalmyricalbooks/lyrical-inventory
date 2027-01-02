@@ -211,8 +211,8 @@ async function _submitExpenseNow() {
   const reviewed = new Set(matches().map(e => e.id ?? e));
   if (reviewed.size) {
     const proceed = await confirmDialog(
-      `An expense dated ${fmtD(date)} for "${desc}" (${fmt(rawAmount, cur)}) already exists. Log it again anyway?`,
-      { title: 'Possible duplicate expense' }
+      `An expense dated ${fmtD(date)} for "${desc}" (${fmt(rawAmount, cur)}) is already in the books.`,
+      { title: 'Possible duplicate expense', okLabel: 'Log it again' }
     );
     if (!proceed || !stillCurrent()) return;
   }
