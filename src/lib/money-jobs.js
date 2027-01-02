@@ -34,6 +34,20 @@ export const jobDealtWith = (log, /** @type {Job} */ id, /** @type {string} */ t
 export const jobsDone = (log) => Object.entries(log || {}).filter(([k, v]) => k.startsWith(PREFIX) && v?.job && !v.undone && !v.past)
   .map(([key, v]) => ({ ...v, key, id: key })).sort((a, b) => (b.at || 0) - (a.at || 0));
 
+/**
+ * How many things each job did in a month and nobody took back. One that lost what its Undo needed still counts.
+ * @param {Record<string, any>} log @param {(at: number) => boolean} inMonth @returns {Partial<Record<Job, number>>}
+ */
+export function didInMonth(log, inMonth) {
+  /** @type {Partial<Record<Job, number>>} */
+  const out = {};
+  for (const [key, v] of Object.entries(log || {})) {
+    const at = v?.past ? v.did : v?.at;
+    if (key.startsWith(PREFIX) && v?.job && !v.undone && at && inMonth(at)) out[/** @type {Job} */ (v.job)] = (out[/** @type {Job} */ (v.job)] || 0) + 1;
+  }
+  return out;
+}
+
 /** The first job to offer: one nobody has said yes or no to, with something it could do now. @param {any} prefs @param {Partial<Record<Job, number>>} could */
 export const jobToOffer = (prefs, could) => JOBS.find((j) => jobState(prefs, j.id) === 'new' && (could[j.id] || 0) > 0) || null;
 

@@ -95,8 +95,12 @@ function periodWords(p) {
   return new Date(Date.UTC(+m[1], +m[2] - 1, 1)).toLocaleDateString('en-CA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
+/** One bank charge shared out on purpose: each part is its own cost, whatever they have in common. */
+const partsOfOne = (a, b) => !!str(a.bankLine) && str(a.bankLine) === str(b.bankLine) && !!str(a.bankSplitId) && !!str(b.bankSplitId) && str(a.bankSplitId) !== str(b.bankSplitId);
+
 /** Two rows that each came from a DIFFERENT record of one kind are two costs (two bank charges, two labels). */
 function separateOrigins(a, b) {
+  if (partsOfOne(a, b)) return true;
   if (str(a.bankLine) && str(b.bankLine) && str(a.bankLine) !== str(b.bankLine)) return true;
   if (str(a.shipmentId) && str(b.shipmentId) && str(a.shipmentId) !== str(b.shipmentId)) return true;
   if (str(a.ref) && str(b.ref) && str(a.ref) !== str(b.ref) && sourceOf(a) === sourceOf(b) && sourceOf(a) !== 'email') return true;
@@ -165,7 +169,7 @@ export function findLikelyDoubles(expenses, { exclude = new Set() } = {}) {
       const a = A.e, b = B.e;
       if (a === b || (a._scope === b._scope && a._bookId === b._bookId && String(a.id) === String(b.id))) continue;
       const subPair = isSubscriptionLine(a) && isSubscriptionLine(b);
-      const origin = subPair ? samePeriodPost(a, b) : sameOrigin(a, b, uses);
+      const origin = subPair ? samePeriodPost(a, b) : partsOfOne(a, b) ? '' : sameOrigin(a, b, uses);
       if (subPair && !origin) continue;
       if (!origin && separateOrigins(a, b)) continue;
 

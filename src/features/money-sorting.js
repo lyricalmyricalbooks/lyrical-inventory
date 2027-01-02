@@ -4,9 +4,13 @@ import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { now, on } from '../lib/actions.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
+import { prettyShop } from '../lib/bank-names.js';
 import { questionFor, sameShop, toSort } from '../lib/money-sort.js';
 import { EXPENSE_CATEGORIES } from './book-expenses.js';
 import { autoDoneLine, offerHtml } from './money-auto.js';
+import { pressKey } from './money-keys.js';
+import { shareWords, sharesHtml, sharesOf, splitLink } from './money-split.js';
+import { keepBothCopies, keepOneCopy, readTwice, twicePictures, twiceWhy } from './money-twice.js';
 import { M, bankReady, clearPicks, say } from './money-state.js';
 import { act, bookCoverHtml, booksFirst, btn, cardHtml, esc, longDate, many, money, monthName, paperHtml, row, shortDate, square, titleOf } from './money-parts.js';
 import { _reconRecordPicks } from './payments-list.js';
@@ -31,7 +35,9 @@ function readSorting() {
   const { items, rows } = reviewQueueSnapshot();
   const payments = paymentPiles(window._reconPayments || []).needs.map(({ p, c }) => ({ id: p.id, date: p.date, customer: p.customer, description: p.description, amount: p.amount, currency: p.currency, p, c }));
   const ids = new Set(sure.flatMap((m) => m.items.map((y) => y.id)));
-  list = toSort({ lines, reviews: items.map((/** @type {any} */ i) => ({ ...i, draft: rows.get(i.key)?.draft })), payments, sure: ids, skip: M.skip });
+  list = toSort({ lines, reviews: items.map((/** @type {any} */ i) => ({ ...i, draft: rows.get(i.key)?.draft })), payments, twice: readTwice(), sure: ids, skip: M.skip });
+  // The bank writes its shops in capitals with the town behind them.
+  for (const x of list) if (x.line) x.shop = prettyShop(x.name) || x.name;
   const at = list.findIndex((x) => x.id === M.front);
   if (at > 0) list.unshift(...list.splice(at, 1));
   M.waiting = list.length + ids.size;
@@ -62,6 +68,7 @@ const noPaper = '<span class="mp-paper is-none" aria-hidden="true"></span>';
 /** What the thing looks like: the charge, its receipt and its book, side by side. */
 function pictures(/** @type {any} */ x, /** @type {string} */ bookId, /** @type {string} */ how) {
   const sum = money(x.amount, x.currency), parts = [];
+  if (x.kind === 'twice') return twicePictures(x.find);
   if (x.kind === 'charge' || x.kind === 'deposit') {
     parts.push(pic(cardHtml(x.line.account || 'Your bank', `${x.kind === 'deposit' ? '+' : ''}${sum}`, 'bank'), caption('Bank', shortDate(x.date))));
     if (x.review) parts.push(pic(paperHtml(x.review.draft?.vendor || x.name, sum), caption('Email', 'receipt found')));
@@ -71,12 +78,12 @@ function pictures(/** @type {any} */ x, /** @type {string} */ bookId, /** @type 
   else if (x.filed) parts.push(pic(cardHtml(x.filed.account || 'Your bank', sum, 'bank'), caption('Bank', `filed, ${shortDate(x.filed.date)}`)), pic(paperHtml(x.name, sum), caption('Email', 'receipt found')));
   else parts.push(pic(paperHtml(x.name, x.amount ? sum : 'No total'), caption(x.kind === 'label' ? 'Label' : 'Email', x.kind === 'label' ? shortDate(x.date) : 'no bank charge yet')));
   if (bookId) parts.push(pic(bookCoverHtml(bookId, 'large'), caption('Book', M.pick.book ? 'your pick' : 'a guess')));
-  return `<div class="mp-pics is-${parts.length}">${parts.join('')}</div>`;
+  return `<div class="mp-pics is-${parts.length}${M.open === x.id ? ' is-small' : ''}">${parts.join('')}</div>`;
 }
 
-/** Covers to press, four to a row. @param {string[]} ids @param {string} picked @param {boolean} [press] with The press itself first */
+/** Covers to press, four to a row. @param {string[]} ids @param {string | string[]} picked several when it is shared @param {boolean} [press] with The press itself first */
 function covers(ids, picked, press = false) {
-  const one = (/** @type {string} */ id, /** @type {string} */ html, /** @type {string} */ name) => `<button type="button" aria-pressed="${id === picked}" aria-label="${esc(name)}" ${act('book', id)}>${html}</button>`;
+  const one = (/** @type {string} */ id, /** @type {string} */ html, /** @type {string} */ name) => `<button type="button" aria-pressed="${Array.isArray(picked) ? picked.includes(id) : id === picked}" aria-label="${esc(name)}" ${act(Array.isArray(picked) ? 'share1' : 'book', id)}>${html}</button>`;
   return `<div class="mp-covers">${press ? one('', '<span class="mp-press">The press</span>', 'The press, no book') : ''}${ids.map((id) => one(id, bookCoverHtml(id, press ? 'mid' : 'large'), titleOf(id))).join('')}</div>`;
 }
 
@@ -95,8 +102,8 @@ const FROM = [['owner_contrib', 'My own money put in'], ['transfer_in', 'From an
 function changeBody(/** @type {any} */ x, /** @type {string} */ file, /** @type {string} */ bookId) {
   const cat = M.pick.cat ?? file;
   const only = x.kind === 'receipt';
-  return `<div class="mp-change"><label class="mp-cat"><span>What was it for?</span><select ${on.change('moneyPress', 'cat', now('value'))}><option value="">Pick one</option>${EXPENSE_CATEGORIES.map((c) => `<option${c === cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-    ${only ? '' : `<p class="mp-small">Which book was it for?</p>${covers(booksFirst(bookId ? [bookId] : []), bookId, true)}`}</div>`;
+  return `<div class="mp-change"><label class="mp-cat"><span>Kind of cost</span><select ${on.change('moneyPress', 'cat', now('value'))}><option value="">Pick one</option>${EXPENSE_CATEGORIES.map((c) => `<option${c === cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    ${only ? '' : `<div class="mp-head"><p class="mp-small">${M.pick.split ? 'Which books share it?' : 'Which book was it for?'}</p>${splitLink(bookId)}</div>${covers(booksFirst([bookId, ...(M.pick.split || [])].filter(Boolean)), M.pick.split || bookId, true)}${sharesHtml(x)}`}</div>`;
 }
 
 function askBody(/** @type {any} */ x) {
@@ -104,39 +111,40 @@ function askBody(/** @type {any} */ x) {
   if (x.kind === 'payment') return paymentBody(x, bookId);
   const files = ['pair', 'cat', 'file', ''].includes(q.how) && (x.kind === 'charge' || x.kind === 'receipt');
   const open = M.open === x.id || (!q.how && x.kind === 'charge'), cat = M.pick.cat ?? q.file;
-  const skip = btn('Skip', act('skip', x.id), 'mp-plain'), menu = `mp-more-${esc(x.id.replace(/\W/g, '-'))}`;
+  const skip = btn('Skip', act('skip', x.id), 'mp-plain', pressKey('S')), menu = `mp-more-${esc(x.id.replace(/\W/g, '-'))}`, yesKey = pressKey('Y');
   const more = (/** @type {string[]} */ items) => `<button type="button" class="btn" popovertarget="${menu}">More</button><div id="${menu}" class="cl-menu" popover>${items.join('')}</div>`;
   const item = (/** @type {string} */ text, /** @type {string} */ does) => `<button type="button" class="cl-menu-item" popovertarget="${menu}" popovertargetaction="hide" ${does}>${text}</button>`;
   const ask = `<h3 class="mp-ask">${esc(open && x.kind === 'charge' ? 'What was this for?' : q.ask)}</h3>`;
   /** @type {string[]} */
   let acts = [];
   if (x.kind === 'deposit') {
-    acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold') : btn('Match it to a sale', act('bank', x.line.id), 'gold'),
+    acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('Match it to a sale', act('bank', x.line.id), 'gold'),
       more([...(q.how ? [item('Match it to something else', act('bank', x.line.id))] : []), ...FROM.map(([as, text]) => item(text, act('from', x.id, as)))])];
-  } else if (x.kind === 'double') acts = [btn(q.yes, act('yes', x.id), 'gold'), btn('Keep both', act('apart', x.id))];
+  } else if (x.kind === 'double' || x.kind === 'twice') acts = [btn(q.yes, act('yes', x.id), 'gold', yesKey), btn('Keep both', act('apart', x.id))];
   else if (x.kind === 'label') acts = [btn('Pick the order', act('review', x.review.key), 'gold')];
   else if (open) {
-    acts = [btn('File it', act('file', x.id), 'gold', cat ? '' : 'disabled'), ...(q.how ? [btn('Back', act('change', ''))] : [])];
-    if (x.kind === 'charge') acts.push(...(q.how ? [] : [btn('It’s personal', act('as', x.id, 'personal'))]), more([...(q.how ? [item('It’s personal', act('as', x.id, 'personal'))] : []), item('Between my own accounts', act('as', x.id, 'transfer')), item('Cash for the business', act('as', x.id, 'cash')), item('Split it, or match it by hand', act('bank', x.line.id))]));
+    acts = [btn('File it', act('file', x.id), 'gold', cat && (sharesOf(x)?.ok ?? true) ? yesKey : 'disabled'), ...(q.how ? [btn('Back', act('change', ''), '', pressKey('C'))] : [])];
+    if (x.kind === 'charge') acts.push(...(q.how ? [] : [btn('It’s personal', act('as', x.id, 'personal'), '', pressKey('P'))]), more([...(q.how ? [item('It’s personal', act('as', x.id, 'personal'))] : []), item('Between my own accounts', act('as', x.id, 'transfer')), item('Cash for the business', act('as', x.id, 'cash')), item('Part of it is personal, or match it by hand', act('bank', x.line.id))]));
   } else {
-    acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold') : btn('Look at it', act('review', x.review?.key || ''), 'gold')];
+    acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('Look at it', act('review', x.review?.key || ''), 'gold')];
     if (q.how === 'maybe') acts.push(btn('Not that one', act('not', x.id)));
-    else if (files || WHAT_ELSE.has(q.how)) acts.push(btn('Change', act('change', x.id)));
-    if (x.kind === 'charge' && q.how !== 'personal') acts.push(btn('It’s personal', act('as', x.id, 'personal')));
+    else if (files || WHAT_ELSE.has(q.how)) acts.push(btn('Change', act('change', x.id), '', pressKey('C')));
+    if (x.kind === 'charge' && q.how !== 'personal') acts.push(btn('It’s personal', act('as', x.id, 'personal'), '', pressKey('P')));
     if (x.kind === 'receipt' && q.how) acts.push(btn('See it', act('review', x.review.key)));
   }
-  return `${pictures(x, x.kind === 'deposit' || x.kind === 'receipt' ? '' : bookId, open ? '' : q.how)}${ask}${open ? changeBody(x, q.file, bookId) : ''}<div class="mp-acts">${acts.join('')}${skip}</div>`;
+  return `${pictures(x, x.kind === 'deposit' || x.kind === 'receipt' || M.pick.split ? '' : bookId, open ? '' : q.how)}${ask}${x.kind === 'twice' ? `<p class="mp-why">${esc(twiceWhy(x.find))}</p>` : ''}${open ? changeBody(x, q.file, bookId) : ''}<div class="mp-acts">${acts.join('')}${skip}</div>`;
 }
 const WHAT_ELSE = new Set(['bill', 'personal', 'transfer', 'cash']);
 
-const KIND = { charge: ['bank', 'sky'], deposit: ['bank', 'sky'], payment: ['payments', 'mint'], receipt: ['mail', 'lilac'], label: ['truck', 'lilac'], double: ['copy', 'apricot'] };
+const KIND = { charge: ['bank', 'sky'], deposit: ['bank', 'sky'], payment: ['payments', 'mint'], receipt: ['mail', 'lilac'], label: ['truck', 'lilac'], double: ['copy', 'apricot'], twice: ['copy', 'apricot'] };
 /** Its one question in a few words, for the list. */
 function shortAsk(/** @type {any} */ x) {
   if (x.kind === 'charge') return x.line.maybe ? 'A cost you already have?' : x.line.bill ? `Your ${x.line.bill.name} bill?` : x.review ? 'Its receipt came by email' : x.line.guess === 'business' && x.line.guessCat ? `${x.line.guessCat}?` : 'What was it for?';
   if (x.kind === 'deposit') return x.line.maybe ? `${x.line.maybe.label}?` : 'Where did it come from?';
-  return { payment: x.pay?.p.disputed ? 'Disputed. Which book?' : x.pay?.p.refunded ? 'Part refunded. Which book?' : 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?' }[/** @type {'payment'} */ (x.kind)];
+  return { payment: x.pay?.p.disputed ? 'Disputed. Which book?' : x.pay?.p.refunded ? 'Part refunded. Which book?' : 'Which book?', receipt: 'Receipt, no bank charge yet', label: 'Which order?', double: 'In your books twice?', twice: 'In your books twice?' }[/** @type {'payment'} */ (x.kind)];
 }
-const listRow = (/** @type {any} */ x) => row({ pic: square(...(/** @type {[string, string]} */ (KIND[/** @type {'charge'} */ (x.kind)]))), name: x.name || 'No name on it', line: shortAsk(x), end: x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${money(x.amount, x.currency)}` : '', does: act('front', x.id) });
+const nameOf = (/** @type {any} */ x) => x.shop || x.name || 'No name on it';
+const listRow = (/** @type {any} */ x) => row({ pic: square(...(/** @type {[string, string]} */ (KIND[/** @type {'charge'} */ (x.kind)]))), name: nameOf(x), line: shortAsk(x), end: x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${money(x.amount, x.currency)}` : '', does: act('front', x.id) });
 
 function monthTile() {
   const m = M.hand?.month();
@@ -168,12 +176,12 @@ function firstTile() {
 /** The thing in front, with its one question. @param {any[]} all */
 function leadTile(all) {
   const x = all[0];
-  return x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b>${esc(x.name || 'No name on it')}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="sp-flags">${x.kind === 'payment' ? flags(x.pay.p) : ''}<span class="mp-small">1 of ${all.length}</span></span></div>${askBody(x)}</section>` : firstTile();
+  return x ? `<section class="mp-tile is-apricot is-lead"><div class="mp-head"><div><p class="mp-big">${x.amount ? `${x.kind === 'deposit' || x.kind === 'payment' ? '+' : ''}${esc(money(x.amount, x.currency))}` : 'No total yet'}</p><p class="mp-who"><b${x.shop ? ` title="${esc(x.name)}"` : ''}>${esc(nameOf(x))}</b>${x.date ? `, ${longDate(x.date)}` : ''}</p></div><span class="sp-flags">${x.kind === 'payment' ? flags(x.pay.p) : ''}<span class="mp-small">1 of ${all.length}</span></span></div>${askBody(x)}</section>` : firstTile();
 }
 /** The first question for the phone's Money tab, and the next few. */
 export function frontOfSorting() {
   const all = readSorting(), m = M.hand?.month();
-  return { lead: leadTile(all), next: all.slice(1, 4).map((x) => ({ id: x.id, name: x.name || 'No name on it', ask: shortAsk(x), sum: x.amount ? money(x.amount, x.currency) : '' })), sure: sureTile(), month: m?.total ? { name: monthName(m.month), total: m.total, done: m.answered } : null };
+  return { lead: leadTile(all), next: all.slice(1, 4).map((x) => ({ id: x.id, name: nameOf(x), ask: shortAsk(x), sum: x.amount ? money(x.amount, x.currency) : '' })), sure: sureTile(), month: m?.total ? { name: monthName(m.month), total: m.total, done: m.answered } : null };
 }
 
 export function sortHtml() {
@@ -182,7 +190,7 @@ export function sortHtml() {
   const lead = leadTile(all);
   const next = rest.length ? `<section class="mp-tile mp-next"><div class="mp-head"><h3>Next</h3></div><ul class="mp-list">${some.map(listRow).join('')}</ul>${rest.length > some.length ? `<button type="button" class="mp-link" ${act('all')}>See all ${rest.length}</button>` : ''}</section>` : '';
   const side = `${monthTile()}${next}`;
-  return `<div class="mp-grid is-lead${side ? '' : ' is-alone'}">${lead}${side ? `<div class="mp-col">${side}</div>` : ''}</div>${offerHtml(all)}${sureTile()}`;
+  return `<div class="mp-grid is-lead${side ? '' : ' is-alone'}${M.all ? ' is-long' : ''}">${lead}${side ? `<div class="mp-col">${side}</div>` : ''}</div>${offerHtml(all)}${sureTile()}`;
 }
 
 // ── The answers ──────────────────────────────────────────────────────────────
@@ -197,17 +205,17 @@ async function inBank(press) {
 }
 
 /** File a charge as a business cost, on a book or the press, and put its emailed receipt on it. */
-async function fileCharge(/** @type {any} */ x, /** @type {string} */ cat, /** @type {string} */ bookId) {
+async function fileCharge(/** @type {any} */ x, /** @type {string} */ cat, /** @type {string} */ bookId, parts = /** @type {{ bookId: string, amount: number }[] | null} */ (null)) {
   const h = M.hand, id = x.line.id;
-  const text = bookId ? await h.fileOnBook(id, cat, bookId) : await h.press({ bankFileCat: id, cat });
-  const held = bookId ? !text : !isOpen(h.lines().find((/** @type {any} */ l) => l.id === id) || { place: '' });
+  const text = parts ? await h.fileSplit(id, cat, parts) : bookId ? await h.fileOnBook(id, cat, bookId) : await h.press({ bankFileCat: id, cat });
+  const held = bookId || parts ? !text : !isOpen(h.lines().find((/** @type {any} */ l) => l.id === id) || { place: '' });
   if (!held) return say(text || 'That didn’t hold. Open it in Bank check.');
   const undoFile = h.undoMark();
-  const where = bookId ? `${cat}, for ${titleOf(bookId)}` : cat, found = x.review ? await h.addReceipt(String(x.date).slice(0, 7), id) : false;
+  const where = parts ? `${cat}, shared between ${shareWords(parts)}` : bookId ? `${cat}, for ${titleOf(bookId)}` : cat, found = x.review && !parts ? await h.addReceipt(String(x.date).slice(0, 7), id) : false;
   const foundMark = found ? h.undoMark() : null;
   // The finder keeps its own receipts; one that came by the email sweep is put on the cost from the list it waits in.
-  const takeOff = x.review && !found ? await receipts.call('putReceiptOnCost', x.review.draft, { bookId, bankLine: id }).catch(() => null) : null;
-  say(`Filed as ${where}${found || takeOff ? ', with its receipt' : x.review ? '. Its receipt couldn’t be added yet, so it still waits here' : ''}.`, async () => {
+  const takeOff = x.review && !found ? await receipts.call('putReceiptOnCost', x.review.draft, parts ? parts.map((p) => ({ bookId: p.bookId, bankLine: id })) : { bookId, bankLine: id }).catch(() => null) : null;
+  say(`Filed as ${where}${found || takeOff ? ', with its receipt' : x.review ? '. Its receipt still waits here' : ''}.`, async () => {
     if (found) await h.undo(foundMark);
     const why = takeOff ? await takeOff() : '';
     if (why) return why;
@@ -217,7 +225,8 @@ async function fileCharge(/** @type {any} */ x, /** @type {string} */ cat, /** @
 
 /** A receipt for a charge that was filed before goes on that cost. */
 async function keepOnFiled(/** @type {any} */ x) {
-  const takeOff = await receipts.call('putReceiptOnCost', x.review.draft, { bankLine: x.filed.id }).catch(() => null);
+  const id = x.filed.id, parts = M.hand.sharedWith?.(id) || [];
+  const takeOff = await receipts.call('putReceiptOnCost', x.review.draft, parts.length ? parts.map((/** @type {string} */ bookId) => ({ bookId, bankLine: id })) : { bankLine: id }).catch(() => null);
   say(takeOff ? 'The receipt is on that cost.' : 'The receipt couldn’t be kept. Check your connection or your receipts folder, and try again.', takeOff);
 }
 
@@ -238,6 +247,7 @@ async function yes(/** @type {string} */ id) {
   if (q.how === 'pair' || q.how === 'cat') return fileCharge(x, q.file, bookId);
   if (q.how === 'record' || x.kind === 'payment') return record(x);
   if (q.how === 'onto') return keepOnFiled(x);
+  if (q.how === 'twice') return keepOneCopy(x.find);
   if (q.how === 'file' || q.how === 'merge') return pressReview(q.how, x.review.key);
   if (WHAT_ELSE.has(q.how)) return inBank(() => h.press({ line: x.line.id, bankAnswer: q.how }));
 }
@@ -248,14 +258,16 @@ export const SORT_SAVES = {
   async file(id) {
     const x = find(id), cat = x && (M.pick.cat ?? questionFor(x, '').file);
     if (!cat) return;
-    if (x.kind === 'charge') return fileCharge(x, cat, bookFor(x));
+    const shares = sharesOf(x);
+    if (shares && !shares.ok) return;
+    if (x.kind === 'charge') return fileCharge(x, cat, bookFor(x), shares?.parts);
     await receipts.call('editReviewedReceipt', x.review.draft, 'category', cat);
     await pressReview('file', x.review.key);
   },
   as: (id, as) => { const x = find(id); return x && inBank(() => M.hand.press({ line: x.line.id, bankAnswer: as })); },
   from: (id, as) => { const x = find(id); return x && inBank(() => M.hand.press({ line: x.line.id, bankDepAnswer: as })); },
   not: (id) => { const x = find(id); return x && inBank(() => M.hand.press({ bankReject: x.line.id })); },
-  apart: (id) => { const x = find(id); return x && pressReview('keepApart', x.review.key); },
+  apart: (id) => { const x = find(id); return x && (x.find ? keepBothCopies(x.find) : pressReview('keepApart', x.review.key)); },
   async yesAll() {
     const n = sure.reduce((k, m) => k + m.items.length, 0), h = M.hand, marks = [];
     for (const { month } of sure) { const before = h.undoMark(); await h.yesToAll(month); if (h.undoMark() !== before) marks.push(h.undoMark()); }

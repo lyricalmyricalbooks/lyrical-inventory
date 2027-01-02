@@ -2,13 +2,15 @@
 // it is opened. Each part draws itself in its own file; this one puts it on the screen and sends every press to its answer.
 import '../styles/pages/money.css';
 import { $ } from '../lib/dom.js';
-import { localDay } from '../lib/calendar-day.js';
 import { draw } from '../lib/draw.js';
 import { on } from '../lib/actions.js';
 import { AUTO_SAVES, autoHtml } from './money-auto.js';
 import { IN_LOOKS, IN_SAVES, inHtml, readOwing } from './money-in.js';
 import { moneyPart, renderMoneyStrip, setMoneyWaiting } from './money-nav.js';
 import { OUT_LOOKS, outHtml } from './money-out.js';
+import { SPLIT_LOOKS } from './money-split.js';
+import { forgetTwice } from './money-twice.js';
+import { listenForKeys, pressKey } from './money-keys.js';
 import { SORT_LOOKS, SORT_SAVES, frontOfSorting, sortHtml } from './money-sorting.js';
 import { M, clearPicks, say } from './money-state.js';
 import { costsWithoutReceipt, sumsOf } from '../lib/money-figures.js';
@@ -21,22 +23,24 @@ const PAGE = { month(/** @type {string} */ v) { M.month = v; }, quiet() { say(''
 /** @type {Record<string, (...args: any[]) => any>} */
 const SAVES = { ...SORT_SAVES, ...AUTO_SAVES, ...IN_SAVES };
 /** @type {Record<string, (...args: any[]) => any>} */
-const LOOKS = { ...SORT_LOOKS, ...IN_LOOKS, ...OUT_LOOKS, ...PAGE };
+const LOOKS = { ...SORT_LOOKS, ...SPLIT_LOOKS, ...IN_LOOKS, ...OUT_LOOKS, ...PAGE };
 let last = '';
 
 const shown = () => !!$('tab-money')?.classList.contains('active');
+/** Nothing of the phone's lies over it. */
+const pageInView = () => shown() && !$('tab-money').closest('[inert]');
 
 /** Draw the part that is open. Safe to call whenever something changed. */
 export function renderMoney() {
-  M.month ||= localDay().slice(0, 7);
   if (!shown()) return;
   const part = /** @type {'sort'} */ (moneyPart());
-  if (part !== last) { last = part; M.all = false; M.allSure = false; M.most = 12; clearPicks(); }
+  if (part !== last) { last = part; M.all = false; M.allSure = false; M.most = 12; clearPicks(); forgetTwice(); }
+  listenForKeys();
   const body = $('money-body');
   draw(body, DRAW[part]?.() || '');
   body.dataset.part = part;
   const said = $('money-said');
-  draw(said, M.said ? `<span>${esc(M.said.text)}</span>${M.said.undo ? `<button type="button" ${on.click('moneyPress', 'undo')}>Undo</button>` : ''}<button type="button" class="mp-x" aria-label="Close" ${on.click('moneyPress', 'quiet')}>×</button>` : '');
+  draw(said, M.said ? `<span>${esc(M.said.text)}</span>${M.said.undo ? `<button type="button" ${on.click('moneyPress', 'undo')} ${pressKey('U')}>Undo</button>` : ''}<button type="button" class="mp-x" aria-label="Close" ${on.click('moneyPress', 'quiet')}>×</button>` : '');
   said.hidden = !M.said;
   if (part === 'sort') { setMoneyWaiting(M.waiting); updateMoneyBadges(); }
   renderMoneyStrip();
@@ -47,8 +51,8 @@ M.redraw = redraw;
 
 /** What the phone's Money tab shows of this page. It asks again each time `changed` is called. @param {(said: typeof M.said) => void} changed */
 export function moneyFront(changed) {
-  M.month ||= localDay().slice(0, 7);
-  M.watch = () => { const said = M.said; if (said) say(''); changed(said); };
+  // What was just done is the phone's to say only while its own screen covers the page; the page keeps its Undo when it is in view.
+  M.watch = () => { const said = pageInView() ? null : M.said; if (said) say(''); changed(said); };
   const front = frontOfSorting();
   setMoneyWaiting(M.waiting);
   void loadPaymentsQuietly().then((/** @type {any} */ came) => { if (came) redraw(); });
@@ -66,6 +70,7 @@ export async function moneyPress(what, ...args) {
   try {
     const text = await save(...args);
     if (what === 'undo') say(typeof text === 'string' && text && !text.startsWith('Undid') ? text : 'Taken back.');
+    forgetTwice();
     M.front = what === 'wrong' ? M.front : '';
     clearPicks();
   } catch (error) {

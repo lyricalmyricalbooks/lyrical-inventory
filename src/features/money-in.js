@@ -9,7 +9,7 @@ import { cameInEachDay, saleTracks, sumsOf, whoOwes } from '../lib/money-figures
 import { getBookCurrencyCode, salePayment } from '../lib/money.js';
 import { saleCadAmounts } from '../lib/sale-fx.js';
 import { M, bankReady } from './money-state.js';
-import { act, bookCoverHtml, btn, esc, longDate, many, money, moneys, monthPicker, row, shortDate, square, tallBars, titleOf } from './money-parts.js';
+import { act, bookCoverHtml, btn, esc, longDate, many, money, moneys, monthBefore, monthPicker, monthShown, row, shortDate, square, tallBars, titleOf } from './money-parts.js';
 import { artists, codeOf, codeOn, invoices, shops, titles } from './money-sums.js';
 import { remindInvoiceFromList } from './payment-reminders.js';
 
@@ -27,9 +27,10 @@ function owedTile() {
 }
 
 function cameInTile() {
-  const m = cameInEachDay({ books: BOOKS, states, rates: _fxRateCache, currencyOf: getBookCurrencyCode }, M.month), most = Math.max(1, ...m.days.map((d) => d.amount));
+  const inMonth = (/** @type {string} */ v) => cameInEachDay({ books: BOOKS, states, rates: _fxRateCache, currencyOf: getBookCurrencyCode }, v);
+  const month = monthShown((v) => inMonth(v).sales > 0), m = inMonth(month), than = monthBefore(month, m.total, (v) => inMonth(v).total), most = Math.max(1, ...m.days.map((d) => d.amount));
   const last = m.days[m.days.length - 1];
-  return `<section class="mp-tile"><div class="mp-head"><h3>Came in</h3>${monthPicker()}</div><p class="mp-big">${esc(money(m.total))}</p><p class="mp-small">${m.sales ? many(m.sales, 'sale') : 'No sales in this month yet'}</p>
+  return `<section class="mp-tile"><div class="mp-head"><h3>Came in</h3>${monthPicker(month)}</div><p class="mp-big">${esc(money(m.total))}</p><p class="mp-small">${esc([m.sales ? many(m.sales, 'sale') : 'No sales in this month', than].filter(Boolean).join(', '))}</p>
     ${tallBars(m.days.map((d) => ({ part: d.amount / most * 100, tip: `${longDate(d.date)}: ${d.sales ? `${money(d.amount)}, ${many(d.sales, 'sale')}` : 'nothing'}` })), `Sales for each day, ${money(m.total)} in all`)}
     <p class="mp-ends"><span>${shortDate(m.days[0].date)}</span><span>${shortDate(last.date)}</span></p></section>`;
 }
@@ -70,7 +71,7 @@ const dots = (/** @type {number} */ step) => `<span class="mp-dots is-${step}" a
 function tracksTile() {
   bankReady();
   const list = tracks();
-  return `<section class="mp-tile"><div class="mp-head"><h3>From sale to bank</h3><span class="mp-small">Sold, paid, in the bank</span></div>
+  return `<section class="mp-tile${list.length ? '' : ' is-slim'}"><div class="mp-head"><h3>From sale to bank</h3><span class="mp-small">Sold, paid, in the bank</span></div>
     ${list.length ? `<ul class="mp-list">${list.map((s) => row({ pic: s.book ? `<span class="mp-pic">${bookCoverHtml(s.book, 'small')}</span>` : square('bank', 'mint'), name: s.name, line: s.step === 3 ? `Arrived ${shortDate(s.date)}` : `Sold ${shortDate(s.date)}, on its way`, end: money(s.amount, s.currency), more: dots(s.step) })).join('')}</ul>`
       : `<div class="mp-empty">${square('bank', 'sky')}<p>${M.asking ? 'Looking at your bank lines' : 'Card sales and bank deposits of the last weeks show here'}</p></div>`}</section>`;
 }

@@ -41,8 +41,8 @@ export const couldDo = () => (bank.data.lines.length && booksReady() ? { receipt
 /** Write a job's work down in the log every device shares. */
 export function noteJob(job, thing, entry) {
   bank.data.auto[jobKey(job, thing)] = { job, ...entry, at: Date.now() };
-  // An old one keeps only that it was done, so the log stays small and it is never done twice.
-  for (const key of jobsToForget(bank.data.auto)) bank.data.auto[key] = { job: bank.data.auto[key].job, past: true, at: Date.now() };
+  // An old one keeps only that it was done and when, so the log stays small and it is never done twice.
+  for (const key of jobsToForget(bank.data.auto)) { const { job: was, at: did } = bank.data.auto[key]; bank.data.auto[key] = { job: was, past: true, did, at: Date.now() }; }
 }
 
 async function putReceiptsOn() {
