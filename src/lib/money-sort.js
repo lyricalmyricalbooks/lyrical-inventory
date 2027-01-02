@@ -113,9 +113,9 @@ export function questionFor(x, bookTitle = '') {
   if (x.kind === 'twice') return { ask: 'Is this one purchase, in your books twice?', yes: 'Yes, keep one', how: 'twice', file: '' };
   if (x.kind === 'lost') {
     const { missing, of, like } = x.gone;
-    if (missing < of) return { ask: `${missing === 1 ? 'One part' : `${missing} parts`} of this shared charge ${missing === 1 ? 'is' : 'are'} gone from your books. Was that on purpose?`, yes: '', how: '', file: '' };
-    if (like) return { ask: `This was filed, but its cost is gone. Is it ${like.vendor || like.desc || 'the one below'} instead?`, yes: 'Yes, that one', how: 'lostIs', file: '' };
-    return { ask: 'This was filed, but its cost is gone from your books. Put it back?', yes: 'Yes, put it back', how: 'lost', file: '' };
+    if (missing < of) return { ask: 'Part of this cost is gone from your books. Check it?', yes: '', how: '', file: '' };
+    if (like) return { ask: 'Is this the cost it paid for?', yes: 'Yes, that one', how: 'lostIs', file: '' };
+    return { ask: 'This cost is gone from your books. Put it back?', yes: 'Yes, put it back', how: 'lost', file: '' };
   }
   if (x.kind === 'double') return { ask: 'Is this the same cost counted twice?', yes: 'Yes, merge them', how: 'merge', file: '' };
   if (x.kind === 'label') return { ask: 'Which order was this label for?', yes: '', how: '', file: '' };

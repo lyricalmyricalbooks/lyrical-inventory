@@ -4,6 +4,7 @@ import { startupPreviewActive } from '../core/startup-state.js';
 import { BOOKS, states } from '../core/store.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { now, on } from '../lib/actions.js';
+import { fromCents, toCents } from '../lib/cents.js';
 import { allCanonicalExpenses } from '../lib/expense-categories.js';
 import { prettyShop } from '../lib/bank-names.js';
 import { questionFor, sameShop, toSort } from '../lib/money-sort.js';
@@ -37,6 +38,8 @@ function readSorting() {
   const payments = paymentPiles(window._reconPayments || []).needs.map(({ p, c }) => ({ id: p.id, date: p.date, customer: p.customer, description: p.description, amount: p.amount, currency: p.currency, p, c }));
   const ids = new Set(sure.flatMap((m) => m.items.map((y) => y.id)));
   list = toSort({ lines, reviews: items.map((/** @type {any} */ i) => ({ ...i, draft: rows.get(i.key)?.draft })), payments, twice: readTwice(), lost: startupPreviewActive() ? [] : hand?.lostCosts?.() || [], sure: ids, skip: M.skip });
+  // "Not that one" leads to the plain question: put it back, or was it deleted?
+  for (const x of list) if (x.kind === 'lost' && x.id === M.pick.notLike) x.gone.like = null;
   // The bank writes its shops in capitals with the town behind them.
   for (const x of list) if (x.line) x.shop = prettyShop(x.name) || x.name;
   const at = list.findIndex((x) => x.id === M.front);
@@ -64,13 +67,23 @@ function bookFor(x) {
 
 const caption = (/** @type {string} */ of, /** @type {string} */ text) => `<span class="mp-cap"><b>${of}</b> ${esc(text)}</span>`;
 const pic = (/** @type {string} */ html, /** @type {string} */ cap) => `<div>${html}${cap}</div>`;
+/** A cost that should be there and isn't, drawn where it would be. */
+const gonePaper = (/** @type {string} */ name, /** @type {string} */ sum) => paperHtml(name, sum, 'is-none');
 const noPaper = '<span class="mp-paper is-none" aria-hidden="true"></span>';
 
 /** What the thing looks like: the charge, its receipt and its book, side by side. */
 function pictures(/** @type {any} */ x, /** @type {string} */ bookId, /** @type {string} */ how) {
   const sum = money(x.amount, x.currency), parts = [];
   if (x.kind === 'twice') return twicePictures(x.find);
-  if (x.kind === 'lost') parts.push(pic(cardHtml(x.line.account || 'Your bank', sum, 'bank'), caption('Bank', shortDate(x.date))), x.gone.like ? pic(paperHtml(x.gone.like.vendor || x.gone.like.desc || 'A cost', sum), caption('Your books', shortDate(x.gone.like.date))) : pic(noPaper, caption('Your books', 'no cost')));
+  if (x.kind === 'lost') {
+    const { like, kept, category, missing, of } = x.gone;
+    parts.push(pic(cardHtml(x.line.account || 'Your bank', sum, 'bank'), caption('Bank', shortDate(x.date))));
+    if (like) parts.push(pic(paperHtml(like.vendor || like.desc || 'A cost', sum), caption('Your books', shortDate(like.date))));
+    else if (kept) {
+      const left = fromCents(toCents(x.amount) - toCents(kept.amount));
+      parts.push(pic(paperHtml(kept.name, money(kept.amount, x.currency)), caption('Filed', many(of - missing, 'part', 'parts'))), pic(gonePaper('Missing', left > 0 ? money(left, x.currency) : ''), caption('Gone', many(missing, 'part', 'parts'))));
+    } else parts.push(pic(gonePaper(category || nameOf(x), sum), caption('Your books', 'gone')));
+  }
   else if (x.kind === 'charge' || x.kind === 'deposit') {
     parts.push(pic(cardHtml(x.line.account || 'Your bank', `${x.kind === 'deposit' ? '+' : ''}${sum}`, 'bank'), caption('Bank', shortDate(x.date))));
     if (x.review) parts.push(pic(paperHtml(x.review.draft?.vendor || x.name, sum), caption('Email', 'receipt found')));
@@ -123,7 +136,7 @@ function askBody(/** @type {any} */ x) {
     acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('Match it to a sale', act('bank', x.line.id), 'gold'),
       more([...(q.how ? [item('Match it to something else', act('bank', x.line.id))] : []), ...FROM.map(([as, text]) => item(text, act('from', x.id, as)))])];
   } else if (x.kind === 'double' || x.kind === 'twice') acts = [btn(q.yes, act('yes', x.id), 'gold', yesKey), btn('Keep both', act('apart', x.id))];
-  else if (x.kind === 'lost') acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('See the charge', act('bank', x.line.id), 'gold'), ...(q.how === 'lostIs' ? [btn('No, put it back', act('putBack', x.id))] : []), btn(q.how ? 'I deleted it' : 'Yes, leave it', act('leaveOut', x.id))];
+  else if (x.kind === 'lost') acts = [q.how ? btn(q.yes, act('yes', x.id), 'gold', yesKey) : btn('See the charge', act('bank', x.line.id), 'gold', yesKey), q.how === 'lostIs' ? btn('Not that one', act('notLike', x.id), '', pressKey('N')) : btn('I deleted it', act('leaveOut', x.id), '', pressKey('D'))];
   else if (x.kind === 'label') acts = [btn('Pick the order', act('review', x.review.key), 'gold')];
   else if (open) {
     acts = [btn('File it', act('file', x.id), 'gold', cat && (sharesOf(x)?.ok ?? true) ? yesKey : 'disabled'), ...(q.how ? [btn('Back', act('change', ''), '', pressKey('C'))] : [])];
@@ -139,10 +152,10 @@ function askBody(/** @type {any} */ x) {
 }
 /** What goes back, or what may be standing in for it already. @param {any} g */
 function lostWhy(g) {
-  if (g.like) return 'It is the same amount, and no bank charge has paid for it yet.';
-  if (g.missing < g.of) return 'The other parts are still there.';
+  if (g.like) return 'The cost you filed is gone. This one is the same amount.';
+  if (g.missing < g.of) return 'If you didn’t delete it, press Move back there and file it again.';
   const on = g.books.filter(Boolean).map(titleOf).filter(Boolean);
-  return `It goes back ${g.of > 1 ? 'in the same parts' : `as ${g.category || 'Other'}`}${on.length ? `, for ${on.join(' and ')}` : ''}. Until then it isn’t in your costs or your taxes.`;
+  return `It goes back ${g.of > 1 ? 'in the same parts' : `as ${g.category || 'Other'}`}${on.length ? `, for ${on.join(' and ')}` : ''}.`;
 }
 const WHAT_ELSE = new Set(['bill', 'personal', 'transfer', 'cash']);
 
@@ -288,7 +301,6 @@ export const SORT_SAVES = {
   from: (id, as) => { const x = find(id); return x && inBank(() => M.hand.press({ line: x.line.id, bankDepAnswer: as })); },
   not: (id) => { const x = find(id); return x && inBank(() => M.hand.press({ bankReject: x.line.id })); },
   apart: (id) => { const x = find(id); return x && (x.find ? keepBothCopies(x.find) : pressReview('keepApart', x.review.key)); },
-  putBack: (id) => { const x = find(id); return x && putBack(x); },
   async leaveOut(id) { const x = find(id); if (x) say('Left out. It won’t ask about this one again.', await M.hand.leaveCostOut(x.line.id)); },
   async yesAll() {
     const n = sure.reduce((k, m) => k + m.items.length, 0), h = M.hand, marks = [];
@@ -309,6 +321,7 @@ export const SORT_LOOKS = {
   all() { M.all = true; },
   allSure() { M.allSure = true; },
   change(id) { const at = id; clearPicks(); M.open = at; },
+  notLike(id) { M.pick.notLike = id; },
   cat(value) { M.pick.cat = value; },
   book(id) { M.pick.book = id; delete M.pick.qty; },
   qty(n) { M.pick.qty = Math.max(1, Number(n) || 1); },

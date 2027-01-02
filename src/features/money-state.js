@@ -16,7 +16,7 @@ export const M = {
   allSure: false,
   /** Its change is open, and what is picked in it. */
   open: '',
-  /** @type {{ cat?: string, book?: string, qty?: number, split?: string[], typed?: Record<string, string> }} */
+  /** @type {{ cat?: string, book?: string, qty?: number, split?: string[], notLike?: string, typed?: Record<string, string> }} */
   pick: {},
   /** Everything in To sort. */
   waiting: 0,

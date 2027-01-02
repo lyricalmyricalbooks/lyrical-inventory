@@ -221,9 +221,19 @@ describe('a charge that says filed with no cost behind it', () => {
   it('says when only part of a shared charge is gone, and leaves those to be looked at', async () => {
     costs = [row('1', { amount: 7, bankLine: 'odd', bankSplitId: 's0' })];
     await open({ answers: { ...personal, odd: { as: 'business', multiSplit: true, at: 1 } }, links: { odd: '1,2' }, splits: { odd: { rows: [{ cat: 'Other', amount: 7 }, { cat: 'Other', amount: 5 }], at: 1 } } });
-    expect(hand.lostCosts()).toMatchObject([{ missing: 1, of: 2 }]);
+    expect(hand.lostCosts()).toMatchObject([{ missing: 1, of: 2, kept: { name: expect.any(String), amount: 7 } }]);
     expect((await hand.putCostBack('odd')).why).toContain('changed');
     expect(costs).toHaveLength(1);
+  });
+  it('has a partly gone charge filed again without counting the part that stayed twice', async () => {
+    costs = [row('1', { amount: 7, bankLine: 'odd', bankSplitId: 's0' })];
+    deps.removeBankSplitExpenses = async (line) => { costs = costs.filter((c) => c.bankLine !== line); return true; };
+    const rows = [{ cat: 'Other', amount: 7 }, { cat: 'Other', amount: 5 }];
+    await open({ answers: { ...personal, odd: { as: 'business', multiSplit: true, at: 1 } }, links: { odd: '1,2' }, splits: { odd: { rows, at: 1 } } });
+    await hand.press({ bankBack: 'odd' });
+    await hand.press({ bankFileCat: 'odd', cat: 'Other' });
+    expect(costs.map((c) => c.amount)).toEqual([12]);
+    expect(hand.lostCosts()).toEqual([]);
   });
   it('is refused in a finished month', async () => {
     await open({ answers: filed, links: { odd: 'gone' } });

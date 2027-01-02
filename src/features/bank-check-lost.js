@@ -1,7 +1,7 @@
 // Charges that say they are filed while the cost they point at is no longer in the books. The bank check leaves such a charge alone
 // on purpose, because a cost may have been deleted on purpose, so nothing else ever shows it. Here it is only found; what happens
 // to it is the owner's answer, asked on the Money page.
-import { toCents } from '../lib/cents.js';
+import { fromCents, toCents } from '../lib/cents.js';
 import { daysBetween } from '../lib/fair-plan.js';
 import { bankDesk } from './bank-check-helper.js';
 import { checkPeriodLock } from './bank-check-answers.js';
@@ -15,8 +15,8 @@ const everyRow = (/** @type {Record<string, any>} */ states) => [...(bank.deps.e
 const numberOf = (/** @type {string} */ link) => String(link).replace(/^book:[^:]*:/, '');
 
 /**
- * @returns {{ id: string, date: string, amount: number, category: string, books: string[], missing: number, of: number, like: any }[]}
- *   `missing` of `of` costs are gone; `like` is a cost of the same amount that no charge has paid for, which may be this one
+ * @returns {{ id: string, date: string, amount: number, category: string, books: string[], missing: number, of: number, kept: { name: string, amount: number } | null, like: any }[]}
+ *   `missing` of `of` costs are gone; `kept` is what is still there of a shared one; `like` is a cost of the same amount that no charge has paid for, which may be this one
  */
 export function lostCosts() {
   const { books, states } = enterpriseContext();
@@ -30,9 +30,11 @@ export function lostCosts() {
     const costs = String(link).split(','), gone = costs.filter((id) => !ids.has(numberOf(id)));
     if (!gone.length || (costs.length === 1 && onLine.has(x.line.id))) continue;
     const amount = x.split ? x.amount : Number(x.line.amount);
+    const stay = costs.filter((id) => !gone.includes(id)).map((id) => rows.find((r) => String(r.id) === numberOf(id)));
     out.push({
       id: String(x.line.id), date: x.line.date, amount, category: x.multiSplit ? '' : x.category || '', missing: gone.length, of: costs.length,
       books: x.multiSplit ? x.splitRows.map((/** @type {any} */ r) => r.bookId || '') : [bank.data.answers[x.line.id]?.bookId || x.rule?.bookId || ''],
+      kept: stay.length ? { name: stay.length === 1 ? stay[0].vendor || stay[0].desc || 'A cost' : `${stay.length} costs`, amount: fromCents(stay.reduce((sum, r) => sum + toCents(r.amount), 0)) } : null,
       like: null,
     });
   }
