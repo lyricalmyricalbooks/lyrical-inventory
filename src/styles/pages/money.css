@@ -24,7 +24,8 @@
 .mp-card > span { display: flex; justify-content: space-between; gap: 8px; font-size: 14px }
 .mp-card > span > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mp-card > strong { font: 600 24px/1 var(--os-font); letter-spacing: -.02em }
-.mp-paper.is-none { background: var(--os-apricot); clip-path: none; border: 2px dashed color-mix(in srgb, var(--os-ink) 38%, transparent); border-radius: var(--os-r-badge) }
+.mp-paper.is-none { background: var(--os-apricot); clip-path: none; border: 2px dashed color-mix(in srgb, var(--os-ink) 38%, transparent); border-radius: var(--os-r-badge); color: color-mix(in srgb, var(--os-ink) 72%, transparent) }
+.mp-paper.is-none > strong { border-top: 2px dashed color-mix(in srgb, var(--os-ink) 24%, transparent) }
 .mp-pics > div > .mp-paper { width: min(206px, 100%) }
 .mp-pics .bn-cover.is-large { width: min(176px, 100%); transform: rotate(-2deg) }
 .mp-pics .bn-cover.is-large b { font-size: 19px }
@@ -164,6 +165,8 @@
   .mp-card { padding: 12px }
   .mp-card > strong { font-size: 15px }
   .mp-card .ic { display: none }
+  .mp-pics.is-3 .mp-card { padding: 11px 8px }
+  .mp-pics.is-3 .mp-card > span { font-size: 12.5px; letter-spacing: -.03em }
   .mp-pics .bn-cover.is-large b { font-size: 14px }
   .mp-pics.is-3 .mp-paper > i:nth-of-type(n+3) { display: none }
   .mp-did { padding: 5px 9px; font-size: 12.5px }

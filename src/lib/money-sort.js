@@ -61,10 +61,10 @@ export function shareOut(amount, books, typed = {}) {
 /**
  * Everything to answer, each thing once: what one press can answer comes first, then the newest. `skip` holds the ids put off for now, which go to the end; `sure` the
  * bank lines one press already covers, which are left out.
- * @param {{ lines?: any[], reviews?: any[], payments?: any[], twice?: any[], sure?: Set<string>, skip?: string[] }} from
- * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'twice' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, filed?: any, pay?: any, find?: any }[]}
+ * @param {{ lines?: any[], reviews?: any[], payments?: any[], twice?: any[], lost?: any[], sure?: Set<string>, skip?: string[] }} from
+ * @returns {{ id: string, kind: 'charge' | 'deposit' | 'receipt' | 'label' | 'double' | 'twice' | 'lost' | 'payment', date: string, name: string, amount: number, currency: string, line?: any, review?: any, filed?: any, pay?: any, find?: any, gone?: any }[]}
  */
-export function toSort({ lines = [], reviews = [], payments = [], twice = [], sure = new Set(), skip = [] }) {
+export function toSort({ lines = [], reviews = [], payments = [], twice = [], lost = [], sure = new Set(), skip = [] }) {
   const open = lines.filter((l) => isOpen(l) && !sure.has(l.id));
   const waiting = reviews.filter((r) => r.kind === 'receipt' && !r.duplicate);
   const pairs = receiptsForCharges(open.filter((l) => l.out && !l.maybe && !l.bill), waiting);
@@ -77,6 +77,7 @@ export function toSort({ lines = [], reviews = [], payments = [], twice = [], su
     ...reviews.filter((r) => !paired.has(r.key)).map((r) => ({ id: `review:${r.key}`, kind: r.kind, date: r.draft?.date || r.date || '', name: r.draft?.vendor || r.title, amount: r.draft?.amountUnknown ? 0 : Number(r.draft?.amount) || 0, currency: String(r.draft?.currency || 'CAD').toUpperCase(), review: r, filed: filed.get(r.key) || null })),
     ...payments.map((p) => ({ id: `pay:${p.id}`, kind: 'payment', date: p.date, name: p.customer || p.description || 'A card payment', amount: Number(p.amount) || 0, currency: p.currency, pay: p })),
     ...twice.map((f) => ({ id: `twice:${f.id}`, kind: 'twice', date: f.drop.date, name: f.shop?.name || f.drop.desc || f.keep.desc || 'A cost', amount: Number(f.amount) || 0, currency: f.currency, find: f })),
+    ...lost.flatMap((f) => { const l = lines.find((line) => line.id === f.id); return l ? [{ id: `lost:${f.id}`, kind: 'lost', date: l.date, name: l.name, amount: f.amount, currency: l.currency, line: l, gone: f }] : []; }),
   ];
   const at = (/** @type {any} */ x) => skip.indexOf(x.id);
   const easy = (/** @type {any} */ x) => (x.kind === 'payment' || questionFor(x).yes ? 0 : 1);
@@ -110,6 +111,12 @@ export function questionFor(x, bookTitle = '') {
     return { ask: `Is this ${r.draft?.category || 'a business cost'}${onBook}?`, yes: 'Yes, file it', how: 'file', file: r.draft?.category || '' };
   }
   if (x.kind === 'twice') return { ask: 'Is this one purchase, in your books twice?', yes: 'Yes, keep one', how: 'twice', file: '' };
+  if (x.kind === 'lost') {
+    const { missing, of, like } = x.gone;
+    if (missing < of) return { ask: 'Part of this cost is gone from your books. Check it?', yes: '', how: '', file: '' };
+    if (like) return { ask: 'Is this the cost it paid for?', yes: 'Yes, that one', how: 'lostIs', file: '' };
+    return { ask: 'This cost is gone from your books. Put it back?', yes: 'Yes, put it back', how: 'lost', file: '' };
+  }
   if (x.kind === 'double') return { ask: 'Is this the same cost counted twice?', yes: 'Yes, merge them', how: 'merge', file: '' };
   if (x.kind === 'label') return { ask: 'Which order was this label for?', yes: '', how: '', file: '' };
   return { ask: bookTitle ? `Was this a copy of ${bookTitle}?` : 'Which book was it?', yes: bookTitle ? 'Yes, record it' : '', how: bookTitle ? 'record' : '', file: '' };

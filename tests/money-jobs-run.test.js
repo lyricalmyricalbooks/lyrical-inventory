@@ -165,3 +165,102 @@ it('knows every cost a charge paid for, also by a match nobody wrote down, a sha
   bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['odd'] } };
   expect(hand.lockedOn(['r'])).toContain('Locked');
 });
+
+describe('a charge that says filed with no cost behind it', () => {
+  const filed = { odd: { as: 'business', cat: 'Other', at: 1 }, ...personal };
+  const row = (id, more) => ({ id, date: localDayPlus(-9), desc: 'Odd Place Ltd', cat: 'Other', amount: 12, currency: 'CAD', ...more });
+  it('is only found, never changed, until it is answered; put back is one cost, and Undo leaves it as it was', async () => {
+    await open({ answers: filed, links: { odd: 'gone' } });
+    expect(hand.lostCosts()).toMatchObject([{ id: 'odd', amount: 12, category: 'Other', missing: 1, of: 1, like: null }]);
+    await hand.commit();
+    expect(costs).toEqual([]);
+    const { why, undo } = await hand.putCostBack('odd');
+    expect(why).toBe('');
+    expect(costs).toMatchObject([{ bankLine: 'odd', amount: 12, cat: 'Other' }]);
+    expect(hand.lostCosts()).toEqual([]);
+    expect(await hand.putCostBack('odd')).toMatchObject({ why: expect.stringContaining('changed') });
+    expect(await undo()).toBe('');
+    expect(costs).toEqual([]);
+    expect(hand.lostCosts()).toHaveLength(1);
+    expect(lineOf('odd')).toMatchObject({ place: 'done', as: 'business' });
+  });
+  it('stays out when it was deleted on purpose, and can be asked again', async () => {
+    await open({ answers: filed, links: { odd: 'gone' } });
+    const undo = await hand.leaveCostOut('odd');
+    expect(hand.lostCosts()).toEqual([]);
+    expect(kept().answers.odd).toMatchObject({ as: 'business', cat: 'Other', noCost: true });
+    expect(costs).toEqual([]);
+    await undo();
+    expect(hand.lostCosts()).toHaveLength(1);
+  });
+  it('may be another cost in the books: then it is matched to that one, not counted again', async () => {
+    costs = [row('r')];
+    await open({ answers: filed, links: { odd: 'gone' } });
+    expect(hand.lostCosts()[0].like.id).toBe('r');
+    const { why, undo } = await hand.lostIsThisCost('odd', 'r');
+    expect(why).toBe('');
+    expect(costs).toHaveLength(1);
+    expect(hand.lostCosts()).toEqual([]);
+    await undo();
+    expect(hand.lostCosts()).toHaveLength(1);
+    expect(costs).toHaveLength(1);
+  });
+  it('never offers a cost that was deleted or voided, or that another charge was matched to by itself', async () => {
+    for (const off of [{ deleted: true }, { voided: true }]) {
+      costs = [row('r', off)];
+      await open({ answers: filed, links: { odd: 'gone' } });
+      expect(hand.lostCosts()).toMatchObject([{ id: 'odd', like: null }]);
+    }
+    costs = [row('r')];
+    await open({ lines: [...LINES, L('odd2', localDayPlus(-9), 'ODD PLACE', 12)], answers: filed, links: { odd: 'gone' } });
+    expect(kept().links.odd2).toBeUndefined();
+    expect(hand.paidFor().get('r')).toBeDefined();
+    expect(hand.lostCosts()).toMatchObject([{ id: 'odd', like: null }]);
+  });
+  it('doesn’t undo a match once its month is finished', async () => {
+    costs = [row('r')];
+    await open({ answers: filed, links: { odd: 'gone' } });
+    const { undo } = await hand.lostIsThisCost('odd', 'r');
+    const { bank } = await import('../src/features/bank-check-state.js');
+    bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['odd'] } };
+    expect(await undo()).toContain('Locked');
+    expect(bank.data.links.odd).toBe('r');
+  });
+  it('is not claimed while books are still arriving, for a voided cost, or for one that is there', async () => {
+    await open({ answers: filed, links: { odd: 'gone' } });
+    const all = deps.bankEnterpriseData;
+    deps.bankEnterpriseData = () => ({ ...all(), books: { a: {} } });
+    expect(hand.lostCosts()).toEqual([]);
+    deps.bankEnterpriseData = () => ({ ...all(), books: { a: {} }, states: { a: { expenses: [] } } });
+    expect(hand.lostCosts()).toHaveLength(1);
+    deps.bankEnterpriseData = () => ({ ...all(), books: { a: {} }, states: { a: { expenses: [row('gone', { voided: true })] } } });
+    expect(hand.lostCosts()).toEqual([]);
+    deps.bankEnterpriseData = all;
+    deps.ledgerReady = () => false;
+    expect(hand.lostCosts()).toEqual([]);
+  });
+  it('says when only part of a shared charge is gone, and leaves those to be looked at', async () => {
+    costs = [row('1', { amount: 7, bankLine: 'odd', bankSplitId: 's0' })];
+    await open({ answers: { ...personal, odd: { as: 'business', multiSplit: true, at: 1 } }, links: { odd: '1,2' }, splits: { odd: { rows: [{ cat: 'Other', amount: 7 }, { cat: 'Other', amount: 5 }], at: 1 } } });
+    expect(hand.lostCosts()).toMatchObject([{ missing: 1, of: 2, kept: { name: expect.any(String), amount: 7 } }]);
+    expect((await hand.putCostBack('odd')).why).toContain('changed');
+    expect(costs).toHaveLength(1);
+  });
+  it('has a partly gone charge filed again without counting the part that stayed twice', async () => {
+    costs = [row('1', { amount: 7, bankLine: 'odd', bankSplitId: 's0' })];
+    deps.removeBankSplitExpenses = async (line) => { costs = costs.filter((c) => c.bankLine !== line); return true; };
+    const rows = [{ cat: 'Other', amount: 7 }, { cat: 'Other', amount: 5 }];
+    await open({ answers: { ...personal, odd: { as: 'business', multiSplit: true, at: 1 } }, links: { odd: '1,2' }, splits: { odd: { rows, at: 1 } } });
+    await hand.press({ bankBack: 'odd' });
+    await hand.press({ bankFileCat: 'odd', cat: 'Other' });
+    expect(costs.map((c) => c.amount)).toEqual([12]);
+    expect(hand.lostCosts()).toEqual([]);
+  });
+  it('is refused in a finished month', async () => {
+    await open({ answers: filed, links: { odd: 'gone' } });
+    const { bank } = await import('../src/features/bank-check-state.js');
+    bank.data.reconciliations = { r: { account: 'TD Chequing ••1', statementDate: localDayPlus(-1), status: 'locked', clearedIds: ['odd'] } };
+    expect((await hand.putCostBack('odd')).why).toContain('Locked');
+    expect(costs).toEqual([]);
+  });
+});
