@@ -366,7 +366,8 @@ a.notif-action:hover { text-decoration: underline }
   #pw-app:not(.pub-shell) > #main-app.app { padding-bottom: 0 }
 }
 .todo-tile.is-money { background: var(--os-apricot); color: var(--os-ink); --on: var(--os-tile) }
-:is(#m-tc-pending, #m-tc-preflight, #m-rec-edit, #m-batch-expense, #m-edit-expense, #m-exp-receipts, #m-consign-payment, #m-record-sale, #m-invoice-edit, #m-reminder-review, #m-tc-prod-cost-calc, #m-pos-price, #m-currency-change, #m-export-receipts, #m-confirm) .modal { --pop: var(--os-apricot) }
+:is(#m-tc-pending, #m-tc-preflight, #m-consign-payment, #m-reminder-review, #m-confirm) .modal { --pop: var(--os-apricot) }
+:is(#m-rec-edit, #m-batch-expense, #m-edit-expense, #m-exp-receipts, #m-record-sale, #m-invoice-edit, #m-tc-prod-cost-calc, #m-pos-price, #m-currency-change, #m-export-receipts) .modal { --pop: var(--os-mint) }
 :is(#m-tc-new-trip, #m-tc-edit-trip, #m-tc-trip-detail, #m-batch-ship, #m-shipping-label, #m-save-book-preset, #m-recover-website-order, #m-import, #m-cloud-receipts, #m-sync-conflicts, #m-app-search, #m-stock-transfer, #m-send-books, #m-bulk-send) .modal { --pop: var(--os-sky) }
 :is(#m-add-store, #m-edit-store, #m-return, #m-invoice-settings, #m-payment-qr, #m-pos-qr, #m-whats-new, #m-notifications, #m-quick-log, #m-review-inbox, #m-restore-book, #m-prompt) .modal { --pop: var(--os-lilac) }
 .ql-done-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px }
@@ -423,7 +424,7 @@ a.notif-action:hover { text-decoration: underline }
 #m-add-book .modal, #m-tc-prod-cost-calc .modal { max-width: 768px !important }
 #m-prompt .modal, #m-confirm .modal { overflow: visible }
 #m-fair-summary .modal { --pop: var(--os-lilac) }
-#m-fair-charge .modal { --pop: var(--os-apricot) }
+#m-fair-charge .modal { --pop: var(--os-mint) }
 #m-batch-expense .modal { max-width: min(1120px, 96vw) }
 #m-stock-transfer .modal { max-width: 560px !important }
 #m-app-search mark { background: none; color: inherit }

@@ -84,8 +84,13 @@ function nameBookInPopup(popup, id) {
   const head = popup.querySelector('.modal-title-left');
   if (!head) return;
   head.querySelectorAll(':scope > :is(.bn-cover, .modal-title-book)').forEach(n => n.remove());
-  const cover = bookCoverHtml(id, 'small');
+  const cover = bookCoverHtml(id, 'mid');
   head.classList.toggle('has-book', !!cover);
+  // The top of the pop-up takes the cover's colour.
+  const tone = /\bis-(mint|sky|lilac|apricot)\b/.exec(cover)?.[1];
+  const box = /** @type {HTMLElement | null} */ (head.closest('.modal'));
+  if (tone) box?.style.setProperty('--pop-book', `var(--os-${tone})`);
+  else box?.style.removeProperty('--pop-book');
   if (cover) head.insertAdjacentHTML('beforeend', `${cover}<span class="modal-title-book">${escapeHtml(BOOKS[id]?.title || '')}</span>`);
 }
 

@@ -32,7 +32,7 @@ let editingBookId = null;
 const BOOK_MODAL_TABS = ['general', 'sales', 'costs'];
 
 const BOOK_MODAL_SUBTITLES = {
-  general: 'Step 1 of 3: who made it',
+  general: 'Step 1 of 3: the book and who made it',
   sales: 'Step 2 of 3: what it sells for and how it ships',
   costs: 'Step 3 of 3: what it cost and who has copies'
 };
@@ -154,6 +154,9 @@ function switchBookModalTab(tabName) {
       if (prevBtn) prevBtn.style.display = '';
       if (nextBtn) nextBtn.style.display = 'none';
     }
+
+    // A new book goes on to the next step; an old one is opened to change something and save.
+    nextBtn?.parentElement?.classList.toggle('is-stepping', !editingBookId && tabName !== 'costs');
 
     updateBookModalFinancials();
   };
