@@ -10,11 +10,10 @@ const expensesJs = readFileSync(path.join(__dirname, '../src/features/book-expen
 
 describe('App-Wide 5 UX Enhancements Suite (Round Two — /ux-designer)', () => {
   describe('3. Receipts & Book Expenses: Zero Blank State Architecture in renderExpenses', () => {
-    it('renders semantic .empty-state.exp-empty-state with icon and batch log CTA', () => {
-      expect(expensesJs).toContain('exp-empty-state');
-      expect(expensesJs).toContain('No expenses yet');
-      expect(expensesJs).toContain("on.click('openBatchExpenseModal', 'book')");
-      expect(expensesJs).toContain('Log several at once');
+    it('draws the shared first page with the way to add several', () => {
+      expect(expensesJs).toContain('No costs on this book yet');
+      expect(expensesJs).toContain("press: ['openBatchExpenseModal', 'book']");
+      expect(expensesJs).toContain('Add several at once');
     });
   });
 

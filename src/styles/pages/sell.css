@@ -284,8 +284,8 @@
   #tab-pos .pos-layout[data-mobile-view="books"] #pos-mobile-checkout, #tab-pos .pos-layout[data-mobile-view="checkout"] #pos-mobile-books { display: none }
   #tab-pos .pos-layout[data-mobile-view="books"] :is(#pos-grid, .pos-review-bar) { display: none !important }
 }
-:where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, h2) { font: 600 24px/1.25 var(--os-font) !important }
-:where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, h2) { letter-spacing: -.02em; color: var(--os-ink) }
+:where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, :where(h2:not(.pt-first h2))) { font: 600 24px/1.25 var(--os-font) !important }
+:where(.tab-panel) :is(.section-hed, .sec-head-title, .sec-title, .page-title, .pos-title, :where(h2:not(.pt-first h2))) { letter-spacing: -.02em; color: var(--os-ink) }
 :is(.rec-alert, .add-store-warning, .tc-folder-alert, .tc-receipt-problems, .pos-oversell-note) { background: var(--os-apricot); color: var(--os-ink) }
 .pos-card-title { margin-bottom: 5px; font: 700 19px/1.2 var(--os-font); letter-spacing: -.025em }
 .pos-card-sub { font: 500 14px/1.4 var(--os-font) }

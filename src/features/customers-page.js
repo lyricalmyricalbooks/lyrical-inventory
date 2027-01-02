@@ -15,6 +15,7 @@ import {
 import { _mailingAutoSync, mailingListHas, renderMailingList } from './customers-mailing.js';
 import { renderCampaigns } from './customers-newsletters.js';
 import { _isCustomerSuppressed } from './customers-unsubscribed.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 let activeCustomersSubTab = 'audience';
 
@@ -132,6 +133,9 @@ export function renderCustomersAudience() {
   // The look sheets lay a table with buyers in it out as rows. A class, not
   // `:has(.cust-actions-cell)`: that made the browser restyle every screen.
   body.closest('table')?.classList.toggle('cust-tbl', list.length > 0);
+  // With no buyer yet there is nobody to find or write to, and the big empty page has the Stripe button.
+  for (const id of ['cust-stripe-btn', 'cust-bar']) { const el = $(id); if (el) el.hidden = !all.length; }
+  if (summary) summary.hidden = !all.length && !all._noEmail;
   const rows = list.length
     ? list.map(r => {
       const sup = _isCustomerSuppressed(r.email);
@@ -175,24 +179,9 @@ export function renderCustomersAudience() {
 export function _custEmptyHtml(total, activeFilters) {
   const active = Array.isArray(activeFilters) ? activeFilters : [];
   if (active.length) {
-    const clause = escapeHtml(joinFilterLabels(active));
+    const clause = joinFilterLabels(active);
     const n = Number(total) || 0;
-    return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🔍</div>
-      <strong>No buyers match these filters</strong>
-      <span>You have <strong class="mono-num">${n}</strong> buyer${n === 1 ? '' : 's'} on record, but none of them match ${clause}. Copy, export and email would reach nobody until you widen this.</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('clearCustomerFilters')}>✕ Show all buyers</button>
-      </div>
-    </div>`;
+    return noneHtml({ title: 'No buyers match these filters', line: `You have ${n} buyer${n === 1 ? '' : 's'}, but none match ${clause}. Copy, export and email would reach nobody until you widen this.`, press: { label: 'Show all buyers', press: ['clearCustomerFilters'] } });
   }
-  return `<div class="empty-state sys-empty">
-    <div class="e-icon" aria-hidden="true">👥</div>
-    <strong>No buyers with an email yet</strong>
-    <span>Everyone who buys from you lands here the moment an email address is attached — apply a website order, take a checkout with an email on it, or pull your past buyers across from Stripe.</span>
-    <div class="sys-empty-actions">
-      <button class="btn gold lg" ${on.click('customerPullStripe')}>↻ Update from Stripe</button>
-      <button class="btn lg" ${on.click('switchTab', 'pos')}>💳 Open checkout</button>
-    </div>
-  </div>`;
+  return firstHtml({ tint: 'lilac', art: 'people', title: 'Your first buyers', line: 'Everyone who buys with an email address is listed here: website orders, checkout sales, and past buyers from Stripe.', main: { label: 'Update from Stripe', press: ['customerPullStripe'] }, others: [{ label: 'Open checkout', press: ['switchTab', 'pos'] }] });
 }

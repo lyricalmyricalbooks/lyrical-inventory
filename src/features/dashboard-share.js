@@ -15,6 +15,7 @@ import { getPayoutFormHtml } from './dashboard-payout-form.js';
 import { getPayoutHistoryHtml, getPayoutRequestHtml, pendingPayoutRequest } from './dashboard-payout-list.js';
 import { artistSettlementPreviews, getSettleUpHtml } from './dashboard-settle.js';
 import { calculateArtistEarnings } from './profit-settings.js';
+import { noneHtml } from '../lib/parts.js';
 
 export function getProfitTiersHtml(book, stats, cur) {
   const hasCap = (t) => Number.isFinite(t.revenueUpTo) && t.revenueUpTo > 0;
@@ -252,7 +253,7 @@ export function renderProfitSharingBreakdown(bookId) {
   block.style.display = '';
   const stats = calculateArtistEarnings(bookId);
   if (!stats) {
-    draw(content, '<div class="empty-state">No earnings data yet.</div>');
+    draw(content, noneHtml({ title: 'No earnings yet', line: 'They show here after the first sale.' }));
     return;
   }
 

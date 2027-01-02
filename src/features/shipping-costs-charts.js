@@ -9,6 +9,7 @@ import {
   passesShipAnalysisFilters, shipAnalysisCarrierFilter, shipAnalysisMarginFilter, shipAnalysisRegionFilter,
   shipAnalysisSearchQuery, shipAnalysisWeightBand, shipAnalysisWeightFilter,
 } from './shipping-filters.js';
+import { noneHtml } from '../lib/parts.js';
 
 export function buildShippingPnLHtml(allOrders, relevantExpenses, shippoExpenses, bookFilterOptions, marginFilterOptions, isPub) {
 
@@ -383,7 +384,7 @@ export function buildShippingCarrierScorecardHtml(allOrders, relevantExpenses) {
         </tbody>
       </table>
     `
-    : `<div class="empty-state" style="padding:1rem;">No carrier data logged.</div>`;
+    : noneHtml({ title: 'No parcels to compare yet' });
 
   return carrierTableHtml;
 }

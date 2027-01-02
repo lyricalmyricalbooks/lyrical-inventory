@@ -30,6 +30,7 @@ import { showToast } from '../lib/toast.js';
 import { isTestBookId } from '../core/test-books.js';
 import { shippingPurchaseRowPayload } from '../lib/shipping-row.js';
 import { screens } from '../core/screens.js';
+import { noneHtml } from '../lib/parts.js';
 
 // Write one row and say what actually happened to it.
 //
@@ -787,17 +788,7 @@ function renderSheetsLog() {
     b.innerHTML = `
       <tr>
         <td colspan="5" style="padding:0;border:none;">
-          <div class="empty-state sheets-empty-state" style="padding:32px 16px;text-align:center;">
-            <div class="e-icon" aria-hidden="true">📊</div>
-            <strong style="font-size:14px;font-weight:700;color:var(--os-ink);display:block;margin-bottom:4px;">Nothing sent yet</strong>
-            <p style="font-size:12.5px;color:var(--os-second);max-width:400px;margin:0 auto 12px;line-height:1.45;">Each sale and expense sent to your Google Sheet shows here.</p>
-            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn sm gold" ${on.click('testSheets')} style="min-height:44px;display:inline-flex;align-items:center;gap:6px;" title="Test connection to Google Sheets">
-                <span aria-hidden="true">🔄</span>
-                <span>Test the link</span>
-              </button>
-            </div>
-          </div>
+          ${noneHtml({ title: 'Nothing sent yet', line: 'Each sale and cost sent to your Google Sheet shows here.', press: { label: 'Test the link', press: ['testSheets'] } })}
         </td>
       </tr>
     `;

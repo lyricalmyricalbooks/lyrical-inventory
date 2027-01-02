@@ -28,6 +28,7 @@ import { isTestBookId } from '../core/test-books.js';
 import { getInvoiceSettings, invoiceHome, invoiceOwnerBook } from '../core/invoice-records.js';
 import { sendSingleEmailViaBackend } from './send-email.js';
 import { screens } from '../core/screens.js';
+import { firstHtml } from '../lib/parts.js';
 
 // ── CHASING A LATE INVOICE ──────────────────────────────────────────────────
 //
@@ -296,7 +297,7 @@ function renderReminderReview() {
 
   if (!batch.length) {
     if (count) count.textContent = 'Nothing waiting';
-    draw(host, `<div class="empty-state"><div class="e-icon">✅</div><strong>Nobody to chase</strong><p>Invoices appear here the day before the app would send a reminder.</p></div>`);
+    draw(host, firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Nobody to chase', line: 'Invoices appear here the day before the app would send a reminder.' }));
     return;
   }
 

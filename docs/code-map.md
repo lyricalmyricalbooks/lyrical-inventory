@@ -710,6 +710,7 @@ Helpers that know nothing about the app.
 - `notification-log.js` Every notification the app has raised, kept so it can be read again
 - `old-copy-cache.js` A device-local copy of each book's old-storage (Realtime Database) record, so the Website orders card's Storage check doesn't download every book's whole history from the old storage on every start
 - `old-storage.js` What is left in the old storage (the Realtime Database) besides the books' own records: shared settings, older backups and entries authors sent in
+- `one-art.js` The small drawings in a tile's quiet corner: flat rounded blocks in the tile colours
 - `onix.js` The BookNet file: ONIX 3.0, the book trade's format for telling shops and libraries what is for sale (BookNet Canada's BiblioShare reads it)
 - `opencall-handlers.js` Every function src/features/opencall.js exports
 - `opencall.js` Open-call pipeline — pure helpers (no DOM, no Firebase) so they can be unit-tested in isolation
@@ -717,6 +718,7 @@ Helpers that know nothing about the app.
 - `order-followups.js` Two things worth hearing about a website order after it is recorded
 - `order-history-search.js` Find one order in a book's whole history
 - `order-parcel-prefill.js` Turning an online order into a ready-to-quote parcel
+- `parts.js` The finished parts every screen is built from: page top, tiles, list, form, pop-up, question, menu, first page, notice
 - `pay-link-letter.js` "Please add the link I should pay you back through": plain steps, and a link that drops the author straight on the box
 - `payment-reminders.js` An invoice goes out and then goes quiet
 - `pdf-links.js` The invoice PDF is a picture

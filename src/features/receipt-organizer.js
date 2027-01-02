@@ -16,6 +16,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { cloudReceiptOwners } from './receipt-files.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── RECEIPT ORGANIZER
 // A one-time tidy-up for a folder that already exists: fifty-odd PDFs named by
@@ -66,7 +67,7 @@ async function openReceiptOrganizer() {
   _organizerSource = null;
   _organizerDest = null;
   const body = $('organizer-body');
-  if (body) draw(body, '<div class="organizer-empty">Choose the folder your receipts are in to begin. Nothing is changed until you say so.</div>');
+  if (body) draw(body, noneHtml({ title: 'Choose the folder your receipts are in', line: 'Nothing is changed until you say so.' }));
   const status = $('organizer-status');
   if (status) status.textContent = '';
   const runBtn = $('organizer-run-btn');
@@ -170,7 +171,7 @@ function renderOrganizerTable() {
   const body = $('organizer-body');
   if (!body) return;
   if (!_organizerPlans.length) {
-    draw(body, '<div class="organizer-empty">Nothing to show yet.</div>');
+    draw(body, noneHtml({ title: 'Nothing to show yet' }));
     return;
   }
 

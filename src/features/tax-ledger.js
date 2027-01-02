@@ -32,6 +32,7 @@ import { calculateFinancials } from '../core/financials.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
 import { readJson, writeJson } from '../data/device.js';
+import { noneHtml } from '../lib/parts.js';
 
 function downloadTaxReport() {
   const year = $('fin-year-selector').value;
@@ -545,7 +546,7 @@ function _tcRenderLedgerTable(pageLedger, baseCurrency) {
               ${item.itemId ? `<button class="edit-btn" aria-label="Delete entry" ${on.click('removeLedgerEntry', String(item.sourceType), String(item.sourceId || ''), String(item.itemId))} title="Delete entry" style="opacity:1;color:var(--os-text-bad);">✕</button>` : ''}
             </td>
         </tr>`;
-    }).join('') || `<tr><td colspan="8"><div class="empty-state" style="padding:1rem;">${(_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'No data for selected period'}</div></td></tr>`);
+    }).join('') || `<tr><td colspan="8">${noneHtml({ title: (_tcLedgerSearch.trim() || _tcLedgerType !== 'all') ? 'No entries match your filter' : 'Nothing in this period' })}</td></tr>`);
   }
 }
 

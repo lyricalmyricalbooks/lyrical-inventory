@@ -21,7 +21,7 @@ describe('renderStockPlanPanel', () => {
   it('renders empty state when projection is missing or unavailable', () => {
     for (const input of [undefined, { projection: null }, { projection: { unavailable: true } }]) {
       const frag = parse(renderStockPlanPanel(input));
-      expect(frag.querySelector('.ag-empty')).toBeTruthy();
+      expect(frag.querySelector('.pt-none')).toBeTruthy();
       expect(frag.textContent).toContain('Stock plan unavailable');
     }
   });
@@ -240,7 +240,7 @@ describe('renderStockPlanPanel', () => {
 describe('renderMonthEndPanel & loadAndRenderMonthEndPanel', () => {
   it('renders empty state when review is missing', () => {
     const frag = parse(renderMonthEndPanel(null));
-    expect(frag.querySelector('.ag-empty')).toBeTruthy();
+    expect(frag.querySelector('.pt-none')).toBeTruthy();
     expect(frag.textContent).toContain('Month-end review unavailable');
   });
 

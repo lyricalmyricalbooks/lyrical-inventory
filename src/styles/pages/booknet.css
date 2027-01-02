@@ -3,7 +3,6 @@
 .bk-lead-text { margin: 4px 0 12px; font: 400 14px/1.45 var(--os-font); color: var(--os-second) }
 .bk-list { display: grid; gap: 4px; padding: 8px; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .bk-none { margin: 0; padding: 14px; color: var(--os-second) }
-.bk-state { display: grid; justify-items: center; gap: 12px; padding: 36px 20px; text-align: center }
 .bk-item { display: flex; align-items: center; gap: 16px; width: 100%; min-width: 0; padding: 12px 14px; border: 0; border-radius: var(--os-r-small); background: transparent; color: var(--os-ink); text-align: left; font: 400 14px/1.45 var(--os-font); --on: inherit }
 .bk-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0 }
 .bk-facts { color: var(--os-second); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
@@ -35,7 +34,6 @@
   .bk-grid { grid-template-columns: minmax(0, 1fr) }
 }
 .bk-section h3 { margin: 0; font: 600 19px/1.3 var(--os-font); letter-spacing: -.015em; color: var(--os-ink) }
-.bk-state p { margin: 0 }
 .bk-main strong { font: 600 15px/1.35 var(--os-font); overflow-wrap: anywhere }
 .bk-steps summary { margin: 0; font: 600 19px/1.3 var(--os-font); letter-spacing: -.015em; color: var(--os-ink); display: flex; align-items: center; justify-content: space-between; min-height: 56px; cursor: pointer; list-style: none }
 .bk-steps ol { display: grid; gap: 8px; margin: 0; padding: 0 0 20px 20px; font: 400 14px/1.5 var(--os-font); color: var(--os-second) }

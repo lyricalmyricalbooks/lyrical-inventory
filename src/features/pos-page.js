@@ -15,6 +15,7 @@ import {
   posCurrencyChosenOnDevice, posFormat,
 } from './pos-money.js';
 import { fairHere, isPosOnlyBook, posBooksMap, till } from './pos-state.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── POS cart presentation ─────────────────────────────────────────────
 // Both checkout actions already refuse an empty cart (posCheckout and
@@ -69,11 +70,7 @@ function posCartRowHtml(row, txnCurrency) {
 // An empty till is the normal state between customers, not an error — so this
 // says what to do next rather than just reporting that nothing is there.
 function posCartEmptyHtml() {
-  return `<div class="empty-state pos-cart-empty">
-      <div class="e-icon" aria-hidden="true">🛒</div>
-      Nothing in the cart yet.
-      <span>Tap <strong>+</strong> on a book to start a sale, or press <kbd>/</kbd> to search.</span>
-    </div>`;
+  return noneHtml({ title: 'Nothing in the cart yet', line: 'Tap a book to start a sale, or press / to search.' });
 }
 
 // One book tile in the POS grid. Pulled out of renderPOS() so that function

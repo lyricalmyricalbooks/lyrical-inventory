@@ -327,7 +327,7 @@ describe('review screen markup', () => {
   it('shows an all-clear empty state', () => {
     const html = renderConflictListHtml([]);
     expect(html).toContain('Nothing to review');
-    expect(html).toContain('empty-state');
+    expect(html).toContain('pt-first');
   });
 
   it('renders both versions side by side with the differing detail flagged', () => {

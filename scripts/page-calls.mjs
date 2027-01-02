@@ -3,8 +3,8 @@
 
 const ATTRIBUTE = /data-(?:action|on-[a-z]+)=(["'])(\[[\s\S]*?)\1/g;
 const HELPER = /(?<![\w.$])(?:on\.[a-z]+|calls)\(/g;
-// What an alert's button does: `action: ['openBankCheck']`, or a list of those (callList in src/lib/actions.js).
-const ALERT = /\baction: (?:[^\n'"`]*\n?\s*\?\s*)?(?=\[)/g;
+// What an alert's or a part's button does (src/lib/parts.js): `action: ['openBankCheck']`, `press: ['openM', 'add-store']`, or a list of those (callList in src/lib/actions.js).
+const ALERT = /\b(?:action|press): (?:[^\n'"`]*\n?\s*\?\s*)?(?=\[)/g;
 const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** The text between a bracket at `start` and the one that closes it, leaving out what is in quotes when counting. */

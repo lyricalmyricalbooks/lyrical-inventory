@@ -8,6 +8,7 @@ import { escapeHtml as esc } from './html.js';
 import { letterHtml } from './letter-tile.js';
 import { moreIconHtml } from './more-icons.js';
 import { accountOf } from './bank-combine.js';
+import { noneHtml } from './parts.js';
 
 const PREVIEW = 3;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -192,7 +193,7 @@ export function renderStripeAsk() {
 }
 
 export function calm(title, text) {
-  return `<div class="bank-empty bank-empty-pile"><p class="bank-hello-title">${esc(title)}</p><p class="finder-note">${esc(text)}</p></div>`;
+  return noneHtml({ title, line: text });
 }
 
 /** Month arrows, new charges, and everything used less often in one menu. */

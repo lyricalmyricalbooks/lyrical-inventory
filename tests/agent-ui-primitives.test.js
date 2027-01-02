@@ -247,7 +247,7 @@ describe('agent ui-primitives', () => {
         'Checks & drafts will appear here.',
         '<button type="button" class="btn">Run check</button>',
       );
-      expect(html).toContain('class="ag-empty"');
+      expect(html).toContain('class="pt-none"');
       expect(html).toContain('No &lt;proposals&gt; yet');
       expect(html).toContain('Checks &amp; drafts will appear here.');
       expect(html).toContain('<button type="button" class="btn">Run check</button>');
@@ -257,8 +257,8 @@ describe('agent ui-primitives', () => {
     it('omits empty body and action markup cleanly', () => {
       const html = emptyStateHtml('All caught up', '');
       expect(html).toContain('All caught up');
-      expect(html).not.toContain('ag-empty-body');
-      expect(html).not.toContain('ag-empty-actions');
+      expect(html).not.toContain('<span>');
+      expect(html).not.toContain('<button');
     });
   });
 

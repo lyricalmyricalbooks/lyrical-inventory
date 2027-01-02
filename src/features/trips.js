@@ -18,6 +18,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // Read at load: a throw here (site data blocked) would stop the app starting.
 let _tcTripsViewMode = storageGet('tc_trips_view_mode', 'cards');
@@ -470,7 +471,7 @@ function _tcRenderTripsPanel(selectedYear, baseCurrency) {
           <td class="r tnum">${t.count}</td>
           <td class="r tnum" style="font-weight:bold;color:var(--os-text-bad);">${t.count === 0 ? '<span style="color:var(--os-muted);font-weight:600;">Planned</span>' : `- ${fmt(t.total, baseCurrency)}`}</td>
         </tr>
-    `).join('') || `<tr><td colspan="3"><div class="empty-state" style="padding:16px;"><span aria-hidden="true" style="font-size:20px;display:block;margin-bottom:4px;">✈</span><strong>No trips logged yet</strong><div style="font-size:12.5px;color:var(--os-muted);margin-top:2px;">Press <b>✈ New trip</b> above to create one.</div></div></td></tr>`);
+    `).join('') || `<tr><td colspan="3">${noneHtml({ title: 'No trips yet', line: 'Press New trip above to add one.' })}</td></tr>`);
   }
 
   // Sync current view mode toggle button states
@@ -514,17 +515,7 @@ function drawTripStats(baseCurrency, statsBar, tripList) {
 function drawTripCards(baseCurrency, cardsGrid, tripList) {
   if (cardsGrid) {
     if (tripList.length === 0) {
-      draw(cardsGrid, `
-        <div class="empty-state tc-trip-empty-state" style="grid-column:1/-1;">
-          <div class="e-icon" aria-hidden="true">✈</div>
-          <strong style="font-size:14px;font-weight:700;color:var(--os-ink);margin-bottom:4px;display:block;">No trips yet</strong>
-          <p style="font-size:12.5px;color:var(--os-second);max-width:380px;margin:0 auto 12px;line-height:1.45;">Create a trip (e.g. "Toronto Book Fair") and every travel, lodging and booth expense you assign to it totals here, ready for your tax return.</p>
-          <button class="btn gold sm" type="button" ${on.click('openNewTrip')} style="min-height:44px;display:inline-flex;align-items:center;gap:6px;">
-            <span aria-hidden="true">✈</span>
-            <span>Create your first trip</span>
-          </button>
-        </div>
-      `);
+      draw(cardsGrid, firstHtml({ small: true, tint: 'sky', art: 'calendar', title: 'No trips yet', line: 'Create one, such as “Toronto Book Fair”. The travel, hotel and booth costs you give it add up here for your tax return.', main: { label: 'Add your first trip', press: ['openNewTrip'] } }));
     } else {
       draw(cardsGrid, tripList.map(t => {
         const catEntries = Object.entries(t.categories);

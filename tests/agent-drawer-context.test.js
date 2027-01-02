@@ -443,7 +443,7 @@ describe('approvals view', () => {
     const primaries = frag.querySelectorAll('.btn.gold');
     expect(primaries).toHaveLength(1);
     expect(primaries[0].textContent).toContain('Run shop review');
-    expect(frag.querySelector('.ag-empty')).not.toBeNull();
+    expect(frag.querySelector('.pt-none')).not.toBeNull();
   });
 
   it('hides proposal bundle controls when blockedReasons marks a selected item blocked', () => {
@@ -598,7 +598,7 @@ describe('activity view and filters', () => {
       esc,
     });
     const frag = parse(html);
-    expect(frag.querySelector('.ag-empty')).not.toBeNull();
+    expect(frag.querySelector('.pt-none')).not.toBeNull();
   });
 
   it('displays Conflict label on conflicted verified records and Unknown time on invalid timestamps', () => {

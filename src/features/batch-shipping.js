@@ -29,6 +29,7 @@ import { showToast } from '../lib/toast.js';
 import { savedShippingOrigin } from './ship-form-values.js';
 import { allOrderHistory, findOrderAcrossBooks } from '../core/order-lookup.js';
 import { screens } from '../core/screens.js';
+import { firstHtml } from '../lib/parts.js';
 
 // ── BATCH SHIPPING ───────────────────────────────────────────────────────
 // Several orders, one pass: check each address with Shippo, size each box from
@@ -115,7 +116,7 @@ function renderBatchShipping() {
   const { rows, phase } = _batch;
 
   if (!rows.length) {
-    body.innerHTML = `<div class="empty-state"><div class="e-icon">📦</div>No orders are waiting to ship. Orders from the last ${BATCH_LOOKBACK_DAYS} days that aren't marked shipped will show up here.</div>`;
+    body.innerHTML = firstHtml({ small: true, tint: 'mint', art: 'parcel', title: 'Nothing waiting to ship', line: `Orders from the last ${BATCH_LOOKBACK_DAYS} days that aren’t marked shipped show here.` });
     footer.innerHTML = `<button class="btn" type="button" ${on.click('attemptCloseModal', 'batch-ship')}>Close</button>`;
     return;
   }

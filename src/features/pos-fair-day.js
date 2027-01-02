@@ -17,6 +17,7 @@ import { fairTodaySales, fairTotalsText, renderFairToday } from './pos-fair.js';
 import { renderPOS } from './pos-page.js';
 import { fairHere, isPosOnlyBook, posResolveBook, till } from './pos-state.js';
 import { registerSyncView } from './sync-status.js';
+import { noneHtml } from '../lib/parts.js';
 
 export function fairOpenToday() {
   openM('fair-today');
@@ -100,7 +101,7 @@ export function fairOpenSummary() {
     <ul class="fm-sum-list">${methodRows}</ul>
     <h3 class="fm-sum-h">By book</h3>
     <ul class="fm-sum-list">${titleRows}</ul>`
-    : '<p class="fm-empty">No register sales yet today.</p>');
+    : noneHtml({ title: 'No sales at the table yet today' }));
   openM('fair-summary');
 }
 

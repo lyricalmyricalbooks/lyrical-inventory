@@ -27,8 +27,8 @@ describe('Pending / to-confirm expenses — wiring', () => {
     expect(css).toContain('.tc-pending-row');
     expect(css).toContain('.tc-due-badge');
     expect(css).toContain('.tc-due-overdue');
-    // The empty list uses the shared empty-state look (styles/system.css).
-    expect(fs.readFileSync(path.join(process.cwd(), 'src/features/pending-expenses.js'), 'utf8')).toContain('empty-state sys-empty tc-pending-empty');
+    // The empty list uses the shared empty-state look (lib/parts.js).
+    expect(fs.readFileSync(path.join(process.cwd(), 'src/features/pending-expenses.js'), 'utf8')).toContain("noneHtml({ title: 'Nothing pending'");
   });
 
   it('declares the full pending lifecycle', () => {

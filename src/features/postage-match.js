@@ -23,6 +23,7 @@ import { changeOrders } from '../actions/change-orders.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { renderTaxCenter } from './taxcentre-door.js';
+import { firstHtml } from '../lib/parts.js';
 
 // ── MATCHING COUNTER-BOUGHT POSTAGE TO ITS ORDER ────────────────────────
 //
@@ -118,11 +119,7 @@ function renderPostageMatchWorklist() {
   }
 
   if (!expenses.length) {
-    host.innerHTML = `<div class="empty-state sys-empty postage-match-empty">
-      <div class="e-icon" aria-hidden="true">📮</div>
-      <strong>Every postage receipt is linked to an order</strong>
-      <span>Log a counter receipt in the Tax Centre under Shipping &amp; Postage and it will appear here to match.</span>
-    </div>`;
+    host.innerHTML = firstHtml({ small: true, tint: 'mint', art: 'parcel', title: 'Every postage receipt is linked to an order', line: 'Add a counter receipt in the Tax Centre under Shipping & Postage and it shows here to match.' });
     return;
   }
 

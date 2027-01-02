@@ -11,6 +11,7 @@ import { letterHtml } from '../lib/letter-tile.js';
 import { askAbove, ledgerCosts, totalOf } from './bank-check-sorting.js';
 import { ANSWER_WORD, bank, cannotKeep, categories, memoTextOf, money, pendingCat, shortDay } from './bank-check-state.js';
 import { trailHtml } from './money-links.js';
+import { noneHtml } from '../lib/parts.js';
 
 const APP_NAMES = { shippo: 'Shippo label', chitchats: 'Chit Chats label', canadapost: 'Canada Post label' };
 const LEVEL_WORD = { sure: 'Sure', likely: 'Likely', guess: 'A guess' };
@@ -92,7 +93,7 @@ export function sectionWithAction(title, hint, rows, actionHtml = '', count = ro
 }
 
 export function emptyPile(title, text) {
-  return `<div class="bank-empty bank-empty-pile"><p class="bank-hello-title">${esc(title)}</p><p class="finder-note">${esc(text)}</p></div>`;
+  return noneHtml({ title, line: text });
 }
 
 export function renderList(title, hint, rows, empty, open, count = rows.length) {

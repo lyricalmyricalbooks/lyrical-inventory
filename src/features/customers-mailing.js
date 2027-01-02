@@ -19,6 +19,7 @@ import { showToast } from '../lib/toast.js';
 import { personHtml } from './bento.js';
 import { buildCustomerList } from './customers-buyers.js';
 import { _cloudRead, _custEmailKey, _isCustomerSuppressed, _readCloudList } from './customers-unsubscribed.js';
+import { firstHtml } from '../lib/parts.js';
 
 const MAILING_LIST_KEY = 'lm-mailing-list';
 export let MAILING_LIST = { subs: {}, autoAdd: false, removed: {} };
@@ -126,14 +127,7 @@ export function renderMailingList() {
         </tr>`;
     }).join('')
     : `<tr class="sys-empty-row"><td colspan="5">
-        <div class="empty-state sys-empty" style="padding: 2.5rem 1.5rem;">
-          <div class="e-icon" aria-hidden="true">✉️</div>
-          <strong>Your newsletter list is empty</strong>
-          <span>Add readers above, or bring in everyone who has bought.</span>
-          <div class="sys-empty-actions" style="margin-top: 1rem; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button class="btn gold lg" ${on.click('addAllBuyersToMailingList')}>Add all buyers</button>
-          </div>
-        </div>
+        ${firstHtml({ small: true, tint: 'lilac', art: 'letter', title: 'Your newsletter list is empty', line: 'Add readers above, or bring in everyone who has bought.', main: { label: 'Add all buyers', press: ['addAllBuyersToMailingList'] } })}
       </td></tr>`;
   draw(body, rows);
 }

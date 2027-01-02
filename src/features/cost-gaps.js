@@ -14,6 +14,7 @@ import { saveTaxCenter, TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // Rank-based dot colors for the category breakdown — the same colour-vision-
 // safe Okabe-Ito set as the sales-channel chart (lib/channel-colors.js)
@@ -89,7 +90,7 @@ function _tcRenderCategoryPanel(allLedger, baseCurrency) {
             <td class="r" style="font-weight:bold;color:var(--os-text-bad);">- ${fmt(c.total, baseCurrency)}<span class="tc-cat-chevron" aria-hidden="true">›</span>${c.rate < 1 ? `<span class="tc-cat-limit">${Math.round(c.rate * 100)}% of ${fmt(c.spent, baseCurrency)} spent (CRA limit)</span>` : ''}</td>
           </tr>
       `;
-    }).join('') || `<tr><td colspan="4"><div class="empty-state" style="padding:1rem;">No deductible expenses recorded</div></td></tr>`);
+    }).join('') || `<tr><td colspan="4">${noneHtml({ title: 'No deductible costs yet' })}</td></tr>`);
 
     if (catFoot) {
       draw(catFoot, catList.length ? `
@@ -184,12 +185,7 @@ function renderDeductionGaps() {
     : '';
 
   if (!out.gaps.length) {
-    draw(host, `<div class="empty-state sys-empty">
-        <div class="e-icon" aria-hidden="true">🔎</div>
-        <strong>Nothing obviously missing</strong>
-        <span>Every fair with takings has costs against it, and the regular ones are all present.
-          This checks again whenever you open it, so it will catch the next gap as it appears.</span>
-      </div>${hiddenNote}`);
+    draw(host, `${firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Nothing obviously missing', line: 'Every fair with takings has its costs, and the regular ones are all there. This checks again each time you open it.' })}${hiddenNote}`);
     return;
   }
 
@@ -257,12 +253,7 @@ function renderCategoryMismatches() {
     : '';
 
   if (!findings.length) {
-    draw(host, `<div class="empty-state sys-empty">
-        <div class="e-icon" aria-hidden="true">🏷️</div>
-        <strong>Nothing looks out of place</strong>
-        <span>Every expense's wording matches how you've filed similar wording before.
-          This needs a real history to check against, so it says more once you have a few months of entries.</span>
-      </div>${hiddenNote}`);
+    draw(host, `${firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Nothing looks out of place', line: 'Every cost is filed the way you filed ones like it before. This says more once you have a few months of entries.' })}${hiddenNote}`);
     return;
   }
 

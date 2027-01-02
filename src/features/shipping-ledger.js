@@ -28,6 +28,7 @@ import {
   SHIP_ANALYSIS_PAGE_SIZE, passesShipAnalysisFilters, shipAnalysisCarrierFilter, shipAnalysisCurrentPage, shipAnalysisMarginFilter,
   shipAnalysisRecentlySavedOrderId, shipAnalysisRegionFilter, shipAnalysisSearchQuery, shipAnalysisWeightFilter,
 } from './shipping-filters.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ─── Address verification from the shipping ledger ────────────────────────
 //
@@ -392,7 +393,7 @@ function buildShippingLedgerHtml(allOrders, shippoExpenses) {
       </div>
       ${paginationHtml}
     `
-    : `<div class="shipping-pnl-empty">No direct website orders are available for shipping analysis yet.</div>`;
+    : noneHtml({ title: 'No website orders to work out yet' });
 
   const hasActiveFilters = (shipAnalysisCarrierFilter !== 'all' || shipAnalysisRegionFilter !== 'all' || shipAnalysisWeightFilter !== 'all');
   const activeFiltersBannerHtml = activeFiltersBanner(hasActiveFilters);

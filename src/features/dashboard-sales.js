@@ -1,8 +1,8 @@
 // The sales of a book for its overview: by channel, and what counts as earned.
-import { on } from '../lib/actions.js';
 import { chanLabel, channelColor } from '../lib/channel-colors.js';
 import { escapeHtml } from '../lib/html.js';
 import { fmt, transferAmount } from '../lib/money.js';
+import { firstHtml } from '../lib/parts.js';
 
 // ── DASHBOARD (per book)
 // Gross of direct-to-artist sales the artist has collected but not yet forwarded.
@@ -94,13 +94,5 @@ export function channelMixFootHtml(totals, cur) {
 
 /** No sales on record yet — an onboarding moment, not a dead table. */
 export function channelMixEmptyHtml() {
-  return `<div class="empty-state sys-empty">
-    <div class="e-icon" aria-hidden="true">📊</div>
-    <strong>No sales on this book yet</strong>
-    <span>Once orders start landing, this is where you will see which channel is actually carrying the book — the shop, the fairs, or the stores that stock it.</span>
-    <div class="sys-empty-actions">
-      <button class="btn gold lg" ${on.click('switchTab', 'manual')}>+ Record a sale</button>
-      <button class="btn lg" ${on.click('switchTab', 'consignment')}>Send stock to a store</button>
-    </div>
-  </div>`;
+  return firstHtml({ small: true, tint: 'mint', art: 'coins', title: 'No sales on this book yet', line: 'Once it sells, this shows where: online, at fairs or in shops.', main: { label: 'Add a sale', press: ['switchTab', 'manual'] } });
 }

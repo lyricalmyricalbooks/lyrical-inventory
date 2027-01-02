@@ -34,6 +34,7 @@ import { showToast } from '../lib/toast.js';
 import { changeBook } from '../actions/change-book.js';
 import { isAuthor } from '../core/session.js';
 import { screens } from '../core/screens.js';
+import { firstHtml } from '../lib/parts.js';
 
 const RECEIPT_CACHE_DB = 'lm-receipt-cache-db';
 
@@ -378,15 +379,7 @@ function renderExpenses() {
     draw(body, `
       <tr class="sys-empty-row">
         <td colspan="${window.IS_PUBLISHER ? 9 : (showSelectCol ? 9 : 8)}">
-          <div class="empty-state exp-empty-state">
-            <div class="e-icon" aria-hidden="true">🧾</div>
-            <strong>No expenses yet</strong>
-            <p>Printing, postage, ISBNs, fair tables: log what this book costs and its real profit shows up on the dashboard.</p>
-            <button type="button" class="btn sm gold" ${on.click('openBatchExpenseModal', 'book')} title="Log several receipts and expenses at once">
-              <span aria-hidden="true">📄</span>
-              <span>Log several at once</span>
-            </button>
-          </div>
+          ${firstHtml({ small: true, tint: 'mint', art: 'receipt', title: 'No costs on this book yet', line: 'Add printing, postage, ISBNs and fair tables, and its real profit shows on the dashboard.', main: { label: 'Add several at once', press: ['openBatchExpenseModal', 'book'] } })}
         </td>
       </tr>
     `);

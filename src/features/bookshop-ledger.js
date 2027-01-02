@@ -20,6 +20,8 @@ import { $ } from '../lib/dom.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
 import { visitRead, visitSet } from '../data/device.js';
+import { coverHtml } from './bento.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // A small clickable badge linking a ledger row back to its invoice; '' when
 // unlinked. viewInvoice is global.
@@ -34,15 +36,7 @@ function invoiceBadgeHTML(invoiceId, invoiceNum) {
 // two routes into the ledger are shipping stock out and recording what sold,
 // so those are the exits offered.
 function consignmentLedgerEmptyHtml() {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">📒</div>
-      <strong>Nothing in the consignment ledger yet</strong>
-      <span>Every shipment you send a store, every copy they sell and every book that comes back is recorded here, with what each sale still owes you.</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('openM', 'add-store')}>+ Add a store</button>
-        <button class="btn lg" ${on.click('openBulkSend')}>📦 Send books out</button>
-      </div>
-    </div>`;
+  return firstHtml({ small: true, tint: 'sky', covers: [coverHtml(getBook())], title: 'Nothing sent to a shop yet', line: 'What you send a shop, what it sells and what comes back is listed here, with what each sale still owes you.' });
 }
 
 // The total the table never had. One row per currency the ledger was recorded
@@ -280,14 +274,7 @@ function renderLedgerFilterBar(entries, filter, stores, described) {
 // the hiding and offers the way back, rather than reading like a book with no
 // consignment history at all.
 function consignmentLedgerNoMatchHtml(described) {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🔍</div>
-      <strong>No entries match this filter</strong>
-      <span>${escapeHtml(described.detail)}</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('clearConLedgerFilter')}>✕ Show everything</button>
-      </div>
-    </div>`;
+  return noneHtml({ title: 'No entries match this filter', line: described.detail, press: { label: 'Show everything', press: ['clearConLedgerFilter'] } });
 }
 
 // Notes cell for a ledger row, with the shop's own currency and what was

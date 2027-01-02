@@ -15,6 +15,7 @@ import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
 import { isTestBookId } from '../core/test-books.js';
 import { readJson, storageRemove, writeJson } from '../data/device.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 /**
  * Where the receipts live, stated neutrally.
@@ -243,9 +244,9 @@ function _tcRenderReceiptGallery() {
   window._tcGalleryRenderedItems = filtered;
 
   if (pageItems.length === 0) {
-    draw(grid, `<div class="empty-state" style="grid-column:1/-1;padding:40px 20px;">
-            <div>${_tcGallerySearch || _tcGalleryCategory !== 'all' ? 'No receipts match your search filter' : 'No receipts attached yet. Drop receipts when logging expenses.'}</div>
-    </div>`);
+    draw(grid, (_tcGallerySearch || _tcGalleryCategory !== 'all'
+      ? noneHtml({ title: 'No receipts match your search' })
+      : firstHtml({ small: true, tint: 'sky', art: 'receipt', title: 'No receipts yet', line: 'Attach one when you add a cost and it is kept here.' })));
     const pg = $('tc-gallery-pagination');
     if (pg) pg.innerHTML = '';
     return;
@@ -334,7 +335,7 @@ async function _tcRenderLightboxContent() {
     viewport.style.transform = `scale(${zoom}) rotate(${rotate}deg)`;
   }
 
-  if (loadEl) loadEl.style.display = 'block';
+  if (loadEl) loadEl.style.display = '';
   if (imgEl) imgEl.style.display = 'none';
   if (canvasEl) canvasEl.style.display = 'none';
 
@@ -391,8 +392,8 @@ async function _tcRenderLightboxContent() {
         };
         imgEl.onerror = () => {
           if (loadEl) {
-            loadEl.style.display = 'block';
-            draw(loadEl, '<div class="e-icon">⚠️</div><div>Image preview could not be displayed</div>');
+            loadEl.style.display = '';
+            draw(loadEl, '<strong>This picture can’t be shown</strong><span>The receipt itself is safe. Try opening or downloading the file.</span>');
           }
         };
       }
@@ -401,8 +402,8 @@ async function _tcRenderLightboxContent() {
     }
   } catch (err) {
     if (loadEl) {
-      loadEl.style.display = 'block';
-      draw(loadEl, `<div class="e-icon">⚠️</div><div>Could not load preview (${escapeHtml(err.message || 'File offline')})</div>`);
+      loadEl.style.display = '';
+      draw(loadEl, `<strong>The receipt didn’t open</strong><span>It is safe. Check the internet, then try again. (${escapeHtml(err.message || 'File offline')})</span>`);
     }
   }
 }
