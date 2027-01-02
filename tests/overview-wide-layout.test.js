@@ -18,7 +18,7 @@ describe('the catalogue flows into as many columns as fit', () => {
   });
 
   it('spans an empty catalogue across the whole grid', () => {
-    expect(block('#all-books-list > .empty-state {')).toMatch(/grid-column:\s*1\s*\/\s*-1/);
+    expect(block('.finder-list) > :is(.pt-first, .pt-none) {')).toMatch(/grid-column:\s*1\s*\/\s*-1/);
   });
 
   it('lets a strip in a column shrink its figure rail instead of pinning it open', () => {

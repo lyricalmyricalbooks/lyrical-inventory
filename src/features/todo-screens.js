@@ -29,6 +29,7 @@ import { isAuthor, isPublisherSession } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { visibleTabName } from '../core/navigation.js';
 import { screens } from '../core/screens.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 /** How many past events the rail's activity panel shows. */
 const RAIL_ACTIVITY_LIMIT = 12;
@@ -212,12 +213,6 @@ function activityHtml(ev) {
     </div>`;
 }
 
-const railEmptyHtml = (icon, title, text) => `<div class="empty-state rail-empty">
-           <div class="e-icon" aria-hidden="true">${icon}</div>
-           <strong>${title}</strong>
-           <span>${text}</span>
-         </div>`;
-
 function renderRailNeedsYou(result) {
   const host = $('all-notifications');
   if (!host) return;
@@ -230,7 +225,7 @@ function renderRailNeedsYou(result) {
   const attentionCount = urgent.length + (review.total ? 1 : 0);
   draw(host, attentionCount
     ? (review.total ? reviewCardHtml(review) : '') + shown.map(notificationHtml).join('')
-    : railEmptyHtml('✓', 'Nothing needs you right now', 'Stock, money owed and your connections all look healthy.'));
+    : noneHtml({ title: 'Nothing needs you right now', line: 'Stock, money owed and your connections all look healthy.' }));
 
   const countEl = $('all-notif-count');
   if (countEl) {
@@ -272,8 +267,8 @@ function renderRailActivity() {
   const events = buildActivityFeed(attentionBooks(), states, { limit: autoOnly ? 0 : RAIL_ACTIVITY_LIMIT, businessExpenses: TAX_CENTER.businessExpenses });
   const feed = autoOnly ? events.filter(ev => ev.auto && ev.sortKey >= weekAgo).slice(0, 30) : events;
   if (feed.length) draw(host, feed.map(activityHtml).join(''));
-  else if (autoOnly) draw(host, railEmptyHtml('⚡', 'Nothing done automatically this week', 'Orders the app records and parcels it sees delivered will show up here.'));
-  else draw(host, railEmptyHtml('🕘', 'Nothing has happened yet', 'Sales, shipments and expenses will show up here as you record them.'));
+  else if (autoOnly) draw(host, noneHtml({ title: 'Nothing done automatically this week', line: 'Orders the app records and parcels it sees delivered will show up here.' }));
+  else draw(host, noneHtml({ title: 'Nothing has happened yet', line: 'Sales, shipments and expenses will show up here as you record them.' }));
 }
 
 /** The landing page's right-hand rail: what needs doing, and what just happened. */
@@ -314,11 +309,7 @@ export function renderTodoTab() {
     : '';
 
   if (!result.total) {
-    draw(host, `<div class="empty-state sys-empty">
-        <div class="e-icon" aria-hidden="true">✅</div>
-        <strong>You're all caught up</strong>
-        <span>Every book has its details filled in, nobody owes you money, and your connections are working. Anything new will appear here on its own.</span>
-      </div>${hiddenNote}`);
+    draw(host, `${firstHtml({ tint: 'mint', art: 'star', title: 'You’re all caught up', line: 'Every book has its details, nobody owes you money and your connections work. Anything new appears here on its own.' })}${hiddenNote}`);
     return;
   }
 

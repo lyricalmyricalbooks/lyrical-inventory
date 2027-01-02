@@ -7,6 +7,7 @@ import { draw } from '../lib/draw.js';
 import { escapeHtml } from '../lib/html.js';
 import { storageRead, storageSet } from '../data/device.js';
 import { bookCoverHtml } from './bento.js';
+import { noneHtml } from '../lib/parts.js';
 
 // Combined consignment table + summary stats on the "All Books" overview —
 // data grouped per book so the view can render either a flat active-first
@@ -186,7 +187,7 @@ export function renderConsignmentTable() {
   if (!body) return;
   const conBooks = window._allConBooks || [];
   if (!conBooks.length) {
-    draw(body, '<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🏪</div><strong>No stores yet</strong><p class="con-empty-msg">Open a book, then Consignment, to add the first shop that carries it.</p></div></td></tr>');
+    draw(body, '<tr class="sys-empty-row"><td colspan="8">' + noneHtml({ title: 'No shops yet', line: 'Open a book, then Consignment, to add the first shop that carries it.' }) + '</td></tr>');
     return;
   }
 
@@ -209,7 +210,7 @@ export function renderConsignmentTable() {
     expandToggle.style.display = window._allConGrouped ? 'inline-flex' : 'none';
   }
 
-  const noMatch = `<tr class="sys-empty-row"><td colspan="8"><div class="empty-state con-empty-state"><div class="e-icon">🔍</div><p class="con-empty-msg">No consignment accounts matching filters.</p><button type="button" class="btn sm ink" ${on.click('clearConSearchAndFilter')}>Reset filters</button></div></td></tr>`;
+  const noMatch = `<tr class="sys-empty-row"><td colspan="8">${noneHtml({ title: 'No shops match your filters', press: { label: 'Show all shops', press: ['clearConSearchAndFilter'] } })}</td></tr>`;
   if (!window._allConGrouped) {
     const flat = [];
     conBooks.forEach(b => {

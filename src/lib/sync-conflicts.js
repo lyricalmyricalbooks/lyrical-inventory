@@ -18,6 +18,7 @@ import { stableStringify, keyRows, DERIVED_METADATA_KEYS, COUNTER_METADATA_KEYS 
 import { fmt, fmtD } from './money.js';
 import { escapeHtml } from './html.js';
 import { on } from './actions.js';
+import { firstHtml } from './parts.js';
 
 export const SYNC_CONFLICTS_KEY = 'lyrical_sync_conflicts_v1';
 
@@ -585,11 +586,7 @@ export function renderConflictItemHtml(entry) {
 export function renderConflictListHtml(entries) {
   const list = Array.isArray(entries) ? entries : [];
   if (!list.length) {
-    return '<div class="empty-state sys-empty sc-empty">'
-      + '<div class="e-icon" aria-hidden="true">✓</div>'
-      + '<strong>Nothing to review</strong>'
-      + '<span>Every record your devices changed at the same time has been sorted out. If it happens again, the version that was set aside will wait here for you.</span>'
-      + '</div>';
+    return firstHtml({ small: true, tint: 'mint', art: 'star', title: 'Nothing to review', line: 'Everything your devices changed at the same time is sorted out. If it happens again, the version set aside waits here for you.' });
   }
   return `<div class="sc-list">${list.map(renderConflictItemHtml).join('')}</div>`;
 }

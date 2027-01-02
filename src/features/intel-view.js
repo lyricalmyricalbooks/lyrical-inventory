@@ -215,7 +215,7 @@ const STARTERS = [
 ];
 
 function intelEmptyHtml() {
-  return `<div class="empty-state sys-empty intel-empty">
+  return `<div class="intel-empty">
       <div class="intel-empty-mark" aria-hidden="true">✦</div>
       <strong>What would you like to understand?</strong>
       <span>Ask about sales, costs, fairs, stock, or something that looks wrong. Answers are grounded in your own records.</span>

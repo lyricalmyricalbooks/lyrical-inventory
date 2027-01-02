@@ -6,13 +6,14 @@ Read this before any change someone will see, in `src/styles/` or on a screen. T
 
 The owner asked for one Colophon bento style in place of about 30 stacked sheets. There is now one rule for each thing. **Change that rule where it is. Never add a sheet, a block or an `!important` that overrides another rule**: that is how the stack grew.
 
-`one-style.css` is the shared part. The website admin has the same file, byte for byte, so the two apps look like one. Change it only in both repositories at once.
+`one-style.css` and `one-parts.css` are shared. The website admin has the same two files, byte for byte, so the two apps look like one. Change them only in both repositories at once.
 
 ## Which sheet does what
 
 - `one-style.css`: colours, night colours, corners, sizes and type (`--os-*`). The only place they get a value.
+- `one-parts.css`: the finished parts (page top, tiles, list, form, pop-up, menu, empty, loading and failed pages), also shared byte for byte with the website admin. **A new screen is built from `src/lib/parts.js` and nothing of its own**; `tests/parts.test.js` counts the older handmade ones and the count only falls. `node scripts/parts-page.mjs out.html` shows them all.
 - `base.css`: fonts, plain elements, fields and buttons. A surface sets `--on` to the colour that a control on it should be, and buttons and fields use `var(--on)`.
-- `parts.css`: what several pages share (tiles, count pills, tables, status pills, the `.cl-menu` under a More button, empty states).
+- `parts.css`: what several pages share (tiles, count pills, tables, status pills, the `.cl-menu` under a More button).
 - `shell.css`: side menu, top bar, phone menu, search. `popups.css`: every pop-up's top, bottom and layout.
 - `pages/`: one sheet for each page, only for what no other page has. Shipping and the Tax Centre keep their layout there, but use the shared parts.
 - `paper.css`: printed and emailed invoices and receipts. Raw colours on purpose; leave them.

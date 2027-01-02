@@ -30,6 +30,7 @@ import {
   bareIsbn13, bookPrice, buildOnix, changesSince, checkTitle, onixFileName, parsePeople,
   readTitles, recordReference, resolveTitle, showDate, showIsbn, startRecords,
 } from '../lib/onix.js';
+import { failedHtml, waitHtml } from '../lib/parts.js';
 import { isTestBook } from '../lib/test-book.js';
 import { coverHtml } from './bento.js';
 import { applyBookDetailFromWebsite } from './book-catalogue.js';
@@ -108,21 +109,19 @@ function withRecord(records, entry, patch) {
 
 // ── The page ───────────────────────────────────────────────────────────────
 
-const stateHtml = (text, button = '') => `<div class="empty-state bk-state"><p>${escapeHtml(text)}</p>${button}</div>`;
-
 async function renderBookNet() {
   wire();
   const host = $('booknet-body');
   if (!host) return;
   if (feed) drawPage();
-  else draw(host, stateHtml('Loading your BookNet details…'));
+  else draw(host, waitHtml('your BookNet details'));
   try {
     feed = await readFeed();
     drawPage();
   } catch (e) {
     console.warn('[booknet] load failed', e);
     if (feed) return;
-    draw(host, stateHtml('Your BookNet details couldn’t be loaded. Check your connection.', '<button type="button" class="btn" data-action="booknet.reload">Try again</button>'));
+    draw(host, failedHtml({ title: 'BookNet didn’t load', line: 'Your details are safe. Check the internet, then try again.', main: { label: 'Try again', data: 'data-action="booknet.reload"' } }));
   }
 }
 

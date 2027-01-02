@@ -135,7 +135,6 @@
 }
 .cust-tbl .bn-titled > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 #ml-autoadd { border-radius: var(--os-r-badge) }
-#tab-customers .empty-state { min-height: 0 }
 @media (min-width: 1024px) {
 }
 @media (max-width: 768px) {
@@ -268,3 +267,4 @@
   .cust-filter-fold { flex: 1 1 0 }
   .cust-filter-grid { grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)) }
 }
+#cust-stripe-status:empty { display: none }

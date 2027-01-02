@@ -17,8 +17,6 @@
 .email-search-input { width: 100% }
 .email-search-action-btn { height: 44px; white-space: nowrap }
 .email-chips-container { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap }
-.email-zero-state-title { font-weight: 700; font-size: 14px; color: var(--os-ink); margin-bottom: 4px }
-.email-zero-state-sub { font-size: 12.5px; color: var(--os-muted); max-width: 440px; margin: 0 auto; line-height: 1.6 }
 .email-manual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px }
 .email-manual-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px }
 .email-manual-foot { min-height: 1.2em; color: var(--os-muted); font-size: 12.5px; font-feature-settings: 'tnum' 1 }
@@ -644,8 +642,8 @@ button.email-connected-pill:hover { opacity: .88 }
 .finder-scan-btn, .finder-stop-btn { white-space: nowrap; padding-inline: 24px }
 .finder-day-btn { white-space: nowrap; padding-inline: 32px }
 .rf-crumb-link { background: none; border: 0; padding: 0; font: inherit; color: var(--os-ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 24px; --on: inherit }
-:where(.tab-panel :is(.empty-state, .bx-empty, .con-empty-state, .exp-empty-state, .exp-receipts-empty, .fk-empty, .help-empty, .intel-empty, .inv-from-empty, .inv-lines-empty, .organizer-empty, .phone-sheet-empty, .pos-cart-empty, .pos-search-empty, .postage-match-empty, .ps-payout-empty, .ql-empty, .rf-pane-empty, .ri-empty, .ri-list-empty, .sc-empty, .settings-problems-empty, .sheets-empty-state, .ship-empty-state, .shipping-pnl-empty, .sp-empty, .sp-empty-short, .sys-backup-empty-state, .sys-empty, .tc-pending-empty, .tc-trip-empty-state, .tcc-empty-state, .web-empty, .bank-empty)) { border-style: dashed; border-color: var(--os-hair); border-radius: var(--os-r-field) }
-:where(.tab-panel) :is(.empty-state, .bx-empty, .con-empty-state, .exp-empty-state, .exp-receipts-empty, .fk-empty, .help-empty, .intel-empty, .inv-from-empty, .inv-lines-empty, .organizer-empty, .phone-sheet-empty, .pos-cart-empty, .pos-search-empty, .postage-match-empty, .ps-payout-empty, .ql-empty, .rf-pane-empty, .ri-empty, .ri-list-empty, .sc-empty, .settings-problems-empty, .sheets-empty-state, .ship-empty-state, .shipping-pnl-empty, .sp-empty, .sp-empty-short, .sys-backup-empty-state, .sys-empty, .tc-pending-empty, .tc-trip-empty-state, .tcc-empty-state, .web-empty, .bank-empty) { color: var(--os-muted) !important }
+:where(.tab-panel :is(.exp-receipts-empty, .help-empty, .intel-empty, .inv-from-empty, .inv-lines-empty, .organizer-empty, .phone-sheet-empty, .pos-cart-empty, .pos-search-empty, .postage-match-empty, .ps-payout-empty, .ql-empty, .rf-pane-empty, .ri-list-empty, .settings-problems-empty, .sheets-empty-state, .shipping-pnl-empty, .sp-empty, .sp-empty-short, .sys-backup-empty-state)) { border-style: dashed; border-color: var(--os-hair); border-radius: var(--os-r-field) }
+:where(.tab-panel) :is(.exp-receipts-empty, .help-empty, .intel-empty, .inv-from-empty, .inv-lines-empty, .organizer-empty, .phone-sheet-empty, .pos-cart-empty, .pos-search-empty, .postage-match-empty, .ps-payout-empty, .ql-empty, .rf-pane-empty, .ri-list-empty, .settings-problems-empty, .sheets-empty-state, .shipping-pnl-empty, .sp-empty, .sp-empty-short, .sys-backup-empty-state) { color: var(--os-muted) !important }
 .tab-panel :is(progress, .bar-track, .finder-progress-track, .cc-bar, .lc-meter, .bank-bar) { overflow: hidden; border-radius: var(--os-r-pill) }
 .sk-v.is-off { text-decoration: underline dotted var(--os-text-bad); text-underline-offset: 3px; color: var(--os-text-bad) }
 .rf .finder-piles { gap: 4px; padding: 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; display: flex; border: 0; border-bottom: 1px solid var(--os-hair); --on: inherit }
@@ -865,8 +863,6 @@ button.email-connected-pill:hover { opacity: .88 }
 #email-panel-gmail { container-type: inline-size; padding: 0; background: none; --on: inherit }
 .bx-dest-btn { flex: 1 1 200px; text-align: left; padding: 12px 16px; cursor: pointer; border: 0; border-radius: var(--os-r-small); background: var(--on) }
 .bx-dest-sub { display: block; color: var(--os-muted); margin-top: 2px; font-size: 13px }
-.email-zero-state { justify-items: center; gap: 6px; text-align: center; display: grid; padding: 40px 20px }
-.email-zero-state-icon { place-items: center; display: grid; width: 52px; height: 52px; border-radius: var(--os-r-small); background: var(--os-mint); color: var(--os-ink); font-size: 24px; margin: 0 0 8px }
 .email-ai-spark { line-height: 1.2; place-items: center; flex: none; display: grid; width: 52px; height: 52px; border-radius: var(--os-r-small); font-size: 24px; background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
 @media (max-width: 768px) {
   .email-ai-spark { flex: none }
@@ -928,8 +924,6 @@ button.email-connected-pill:hover { opacity: .88 }
   .exp-ledger .exp-desc { font: 600 15px/1.4 var(--os-font) !important }
 }
 .tcc-expense-row.selected { border-color: transparent; border-radius: var(--os-r-small); background: color-mix(in srgb, var(--os-mint) 45%, var(--os-tile)) }
-.modal .bx-empty { padding: 22px !important }
-.modal .bx-empty { min-height: 0; border: 0; border-radius: var(--os-r-small); background: var(--os-hover); font: 400 14px/1.5 var(--os-font); --on: var(--os-tile) }
 .email-direct-import-card .email-ai-copy { font: 400 14px/1.5 var(--os-font) }
 @media (max-width: 768px) {
   .email-search-row .email-search-input-wrap { flex: 1 1 100% }

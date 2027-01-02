@@ -23,6 +23,7 @@ import { switchBook, switchTab } from '../core/navigation.js';
 import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { screens } from '../core/screens.js';
+import { noneHtml } from '../lib/parts.js';
 
 /** How many to-do items the landing page shows before deferring to the To-do tab. */
 export const RAIL_NOTIFICATION_LIMIT = 5;
@@ -133,11 +134,7 @@ function renderNotificationsPanel() {
   const list = readNotificationLog();
   const review = reviewQueueSnapshot().summary;
   if (!list.length) {
-    draw(host, `<div class="empty-state rail-empty">
-        <div class="e-icon" aria-hidden="true">🔔</div>
-        <strong>No notifications yet</strong>
-        <span>When the app records an order, follows a parcel, files a receipt or needs you for something, it will be listed here.</span>
-      </div>`);
+    draw(host, noneHtml({ title: 'No notifications yet', line: 'New orders, parcels, receipts and anything that needs you are listed here.' }));
     return;
   }
   const signals = openSignalsById();

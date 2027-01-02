@@ -250,7 +250,6 @@
 .ship-get-all-btn { width: 100%; margin-bottom: 12px }
 .ship-results-panel { display: flex; flex-direction: column; gap: 16px; min-height: 300px }
 .ship-results-group--rates { display: flex; flex-direction: column; gap: 8px }
-.ship-empty-state { padding: 32px 16px }
 .ship-empty-copy { margin: 8px auto 0; max-width: 38ch; font-size: 13px; color: var(--os-muted); line-height: 1.5 }
 .ship-rate-info { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px }
 .ship-rate-title { font-size: 14px; font-weight: 700; color: var(--os-ink) }
@@ -630,7 +629,6 @@
   .shipping-grid { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 20px; align-items: start }
   .shipping-results-container { position: sticky; top: 20px; height: auto }
   .ship-results-panel { background: var(--os-tile); --on: var(--os-inset) }
-  .ship-empty-state { background: var(--on); border: 0; border-radius: var(--os-r-small) }
 }
 @media (max-width: 768px) {
   .ship-health-pills { overflow-x: auto; scrollbar-width: none; max-width: 100%; flex-wrap: nowrap }
@@ -646,7 +644,7 @@
 :where(:is(.shipping-pnl-dashboard, .shipping-pnl-insights, .shipping-pnl-ledger)) :is(header, .shipping-pnl-toolbar, .shipping-pnl-kpi, .shipping-pnl-insight-card, table, thead, tr, summary) { border-color: var(--os-hair); background: transparent; --on: inherit }
 .shipping-pnl-kpi { padding: 18px 20px; border: 0; border-radius: var(--os-r-small); background: var(--os-inset); --on: var(--os-tile)}
 @media (min-width: 1024px) {
-  .ship-results-panel :is(.sect, .ship-empty-state, .ship-empty-state *) { color: var(--os-ink) !important }
+  .ship-results-panel :is(.sect) { color: var(--os-ink) !important }
   .ship-flow .ship-carrier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 .shipping-pnl-section-header > div:first-child, .shipping-pnl-section-header > div:first-child * { text-align: left }
@@ -669,4 +667,3 @@
 }
 @media (max-width: 768px) {
  .ship-walkthrough-bar { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.ship-empty-state .e-icon { display: grid; margin-inline: auto; place-items: center; width: 56px; height: 56px; border-radius: var(--os-r-small); background: var(--os-inset); opacity: 1 }

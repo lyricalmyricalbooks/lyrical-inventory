@@ -34,16 +34,13 @@ describe('Challenger 2 Empirical Verification: Modal Shell Scroll Architecture',
 
 describe('Challenger 2 Empirical Verification: Zero Blank States & Miller’s Chunking', () => {
   it('implements Miller-chunked empty state for Mailing List in customers.js', () => {
-    expect(customersJs).toContain('class="empty-state sys-empty"');
-    expect(customersJs).toContain('✉️');
+    expect(customersJs).toContain('firstHtml(');
     expect(customersJs).toContain('Your newsletter list is empty');
     expect(customersJs).toContain('addAllBuyersToMailingList()');
   });
 
   it('implements Miller-chunked empty states for Campaign drafts and sent lists in customers.js', () => {
-    expect(customersJs).toContain('📝');
     expect(customersJs).toContain('No saved drafts');
-    expect(customersJs).toContain('📣');
     expect(customersJs).toContain('Nothing sent yet');
   });
 

@@ -14,6 +14,7 @@ import { fmt, fmtD } from '../lib/money.js';
 import { invoiceReminderState } from '../lib/payment-reminders.js';
 import { isWebsiteInvoice } from '../lib/website-invoice.js';
 import { applyConSection } from './bookshop-ledger.js';
+import { firstHtml } from '../lib/parts.js';
 
 export { openInvoiceTemplateSettings, saveInvoiceSettings, invoiceFromLines } from './invoices-settings.js';
 export {
@@ -103,7 +104,7 @@ export function renderInvoices() {
   }));
 
   if (!invs.length) {
-    draw(list, `<div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" ${on.click('openCreateInvoice')}>+ New invoice</button></div>`);
+    draw(list, firstHtml({ small: true, tint: 'mint', art: 'receipt', title: 'No invoices yet', line: 'Bill a shop for the copies it sold, or anyone else who owes you.' }));
     return;
   }
 

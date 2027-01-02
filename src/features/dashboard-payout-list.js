@@ -10,6 +10,7 @@ import { escapeHtml } from '../lib/html.js';
 import { fmt, fmtD, normalizeCurrencyCode, paymentSummary } from '../lib/money.js';
 import { settlementPayoutSummary } from '../lib/settle-up-view.js';
 import { calculateArtistEarnings } from './profit-settings.js';
+import { firstHtml } from '../lib/parts.js';
 
 // Bring every request's `settled` flag in line with what has actually been paid.
 // Both directions matter: deleting or reducing a payout has to re-open a request
@@ -120,11 +121,7 @@ export function getPayoutHistoryHtml(stats, bookId, cur) {
   }
 
   if (!payouts.length) {
-    return `<div class="empty-state sys-empty ps-payout-empty">
-      <div class="e-icon" aria-hidden="true">💸</div>
-      <strong>No payouts recorded yet</strong>
-      <span>${isAuthor() ? 'Every payment your publisher sends you lands here' : 'Every payment you send the artist belongs here'} — it is what the balance above is measured against.</span>
-    </div>${undone}`;
+    return `${firstHtml({ small: true, tint: 'mint', art: 'coins', title: 'No payouts yet', line: isAuthor() ? 'Every payment your publisher sends you shows here.' : 'Every payment you send the artist shows here, and comes off what you owe above.' })}${undone}`;
   }
 
   const book = BOOKS[bookId];

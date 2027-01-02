@@ -6,6 +6,7 @@ import { isOurCloudReceipt } from '../lib/receipt-storage.js';
 import { isShippoInvoiceReceipt, matchShippoReceiptDraftToExpenses } from '../lib/carriers/shippo-invoices.js';
 import { RECEIPT_QUERY, RECEIPT_NOISE } from '../lib/receipt-finder.js';
 import { now, on } from '../lib/actions.js';
+import { noneHtml, waitHtml } from '../lib/parts.js';
 import { _fetchEmailContent, extractReceiptsFromEmailText } from './email-receipt-read.js';
 import { mail } from './email-receipt-state.js';
 import { _attachShippoEmailToMatchedExpenses, _saveDraftReceiptFiles } from './email-receipts.js';
@@ -162,16 +163,12 @@ export async function searchGmailEmails() {
     // than a bad query. Point the user at the real fix instead of a vague hint.
     const isNetwork = /failed to fetch|networkerror|load failed|cors/i.test(msg);
     const hint = isCloudRoute('gmail')
-      ? 'Check that your Google account is connected under <b>Settings › Cloud services</b> and try again.'
+      ? 'Your receipts are safe. Check that your Google account is connected in Settings, under Cloud services, then search again.'
       : isNetwork
-        ? 'The legacy script didn\'t return a readable response. Re-deploy the latest code from <b>Settings › Google Sheet</b> as a Web App (Execute as: <b>Me</b> · Who has access: <b>Anyone</b>) and authorize Gmail access when prompted, then try again.'
-        : 'Check that the legacy Web App URL is correct and the latest code is deployed.';
+        ? 'The Google Sheet script didn’t answer. Copy the latest one from Settings, under Google Sheet, publish it as a web app that runs as you and is open to anyone, then search again.'
+        : 'Check in Settings, under Google Sheet, that the web app address is right and the latest script is in place.';
     if (listWrap) {
-      draw(listWrap, `
-        <div class="empty-state" style="padding:20px;color:var(--os-text-bad);">
-          ❌ Search failed: ${escapeHtml(msg)}<br>
-          <span style="font-size:12.5px;color:var(--os-muted);margin-top:6px;display:block;">${hint}</span>
-        </div>`);
+      draw(listWrap, noneHtml({ title: 'The search didn’t work', line: `${hint} Google said: ${msg}` }));
     }
     showToast(isCloudRoute('gmail') ? 'Gmail search failed — check Cloud services' : (isNetwork ? 'Gmail search failed: re-deploy legacy script' : 'Gmail search failed'), 'err');
   }
@@ -187,33 +184,20 @@ export function renderGmailEmailsList() {
   if (!listWrap) return;
   if (!mail.found.length) {
     const meta = mail.searchMeta || {};
-    const acct = meta.account ? escapeHtml(meta.account) : '';
+    const acct = meta.account || '';
     // Gmail matched threads but every one failed to read — an Apps Script
     // problem (usually a stale deployment), not an empty mailbox. Say so,
     // with the real error, instead of the misleading "no emails matched".
     const allSkipped = typeof meta.threadsFound === 'number' && meta.threadsFound > 0;
-    const acctLine = allSkipped
-      ? `Gmail matched <b>${meta.threadsFound}</b> conversation${meta.threadsFound > 1 ? 's' : ''}${acct ? ` in <b>${acct}</b>` : ''}, but none could be read.`
-      : (acct
-        ? `Searched the Gmail account <b>${acct}</b> — no emails matched.`
-        : 'No matching emails found.');
+    const many = meta.threadsFound > 1 ? 's' : '';
+    const title = allSkipped ? `${meta.threadsFound} email${many} found, but none could be read` : 'No receipts found';
+    const where = acct ? `Searched ${acct}. ` : '';
     const hint = allSkipped
       ? (isCloudRoute('gmail')
-        ? `Cloud Gmail hit an error on every email — check <b>Settings › Cloud services</b> and reconnect Google if needed.${meta.skipError ? `<br>Error: <code>${escapeHtml(meta.skipError)}</code>` : ''}`
-        : `The legacy script hit an error on every email — copy the latest code from <b>Settings › Google Sheet › Legacy Apps Script setup &amp; code</b> and deploy a new version.${meta.skipError ? `<br>Error: <code>${escapeHtml(meta.skipError)}</code>` : ''}`)
-      : (isCloudRoute('gmail')
-        ? `If your receipts are in a different Google account, reconnect it in <b>Settings › Cloud services</b>.
-          Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`
-        : `If your receipts are in a different Google account, re-deploy the legacy script from that account.
-          Otherwise widen the window (try the <b>Past 30 Days</b> chip) or simplify the query.`);
-    const q = meta.query ? escapeHtml(meta.query) : '';
-    listWrap.innerHTML = `
-      <div class="empty-state" style="padding:26px 20px;font-size:13px;color:var(--os-muted);text-align:center;line-height:1.6;">
-        <span style="font-size:24px;display:block;margin-bottom:8px;">📭</span>
-        ${acctLine}
-        <span style="font-size:12.5px;display:block;margin-top:8px;">${hint}</span>
-        ${q ? `<code style="font-size:12.5px;display:block;margin-top:8px;word-break:break-all;">${q}</code>` : ''}
-      </div>`;
+        ? 'Check Settings, under Cloud services, and connect Google again if it asks.'
+        : 'Copy the latest script from Settings, under Google Sheet, and publish it again.') + (meta.skipError ? ` Google said: ${meta.skipError}` : '')
+      : `Try Past 30 Days or a simpler search. If your receipts are in another Google account, ${isCloudRoute('gmail') ? 'connect that one in Settings, under Cloud services' : 'publish the Google Sheet script from that one'}.`;
+    draw(listWrap, noneHtml({ title, line: `${where}${hint}${meta.query ? ` Searched for: ${meta.query}` : ''}` }));
     return;
   }
 
@@ -397,18 +381,18 @@ function _directGmailQuery() {
 
 // Said in the list itself, where the owner is looking — a toast alone left the
 // list showing its "pick the emails" invitation as though nothing went wrong.
-function _directGmailNotice(icon, title, sub) {
+function _directGmailNotice(title, sub) {
   const list = $('email-direct-list-wrap');
-  if (list) draw(list, `<div class="email-zero-state"><div class="email-zero-state-icon" aria-hidden="true">${icon}</div><div class="email-zero-state-title">${escapeHtml(title)}</div><div class="email-zero-state-sub">${escapeHtml(sub)}</div></div>`);
+  if (list) draw(list, noneHtml({ title, line: sub }));
 }
 
 export async function searchDirectGmailEmails() {
   if (!hasBackend('gmail', sheetsUrl)) {
-    _directGmailNotice('🔌', 'Connect your Google Sheet first', 'This tab reads Gmail through the same Google script that keeps your sheet in sync. Set it up once in the “Connect your Google Sheet” tab.');
+    _directGmailNotice('Connect your Google Sheet first', 'This tab reads Gmail through the same Google script that keeps your sheet in sync. Set it up once in the “Connect your Google Sheet” tab.');
     return;
   }
   if (!navigator.onLine) {
-    _directGmailNotice('📴', 'You are offline', 'Gmail can only be searched with a connection. Anything already saved is still in your expenses.');
+    _directGmailNotice('You are offline', 'Gmail can only be searched with a connection. Anything already saved is still in your expenses.');
     return;
   }
   const query = _directGmailQuery();
@@ -417,7 +401,7 @@ export async function searchDirectGmailEmails() {
   const list = $('email-direct-list-wrap');
   const label = btn?.textContent || 'Search Gmail';
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Searching…'; }
-  if (list) draw(list, '<div class="email-zero-state"><div class="spinner"></div><div class="email-zero-state-sub">Reading your Gmail search…</div></div>');
+  if (list) draw(list, waitHtml('what Gmail found'));
 
   try {
     const data = await _gmailAction(
@@ -435,7 +419,7 @@ export async function searchDirectGmailEmails() {
     renderDirectGmailEmailsList();
   } catch (error) {
     console.error('[searchDirectGmailEmails]', error);
-    _directGmailNotice('⚠️', 'Gmail could not be searched', `${error.message || String(error)} — try again in a moment.`);
+    _directGmailNotice('Gmail could not be searched', `${error.message || String(error)} — try again in a moment.`);
     showToast('Gmail search failed', 'err');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = label; }
@@ -452,8 +436,8 @@ export function renderDirectGmailEmailsList() {
   const list = $('email-direct-list-wrap');
   if (!list) return;
   if (!mail.archiveFound.length) {
-    const account = mail.archiveSearchMeta?.account ? ` in ${escapeHtml(mail.archiveSearchMeta.account)}` : '';
-    draw(list, `<div class="email-zero-state"><div class="email-zero-state-icon">📭</div><div class="email-zero-state-title">No emails matched</div><div class="email-zero-state-sub">Try a wider search${account}, such as “receipt” or “invoice”.</div></div>`);
+    const account = mail.archiveSearchMeta?.account ? ` in ${mail.archiveSearchMeta.account}` : '';
+    draw(list, noneHtml({ title: 'No emails matched', line: `Try a wider search${account}, such as “receipt” or “invoice”.` }));
     return;
   }
 

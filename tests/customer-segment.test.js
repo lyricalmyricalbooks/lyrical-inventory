@@ -134,7 +134,7 @@ describe('the segment filter bar in the Customers tab', () => {
   it('escapes the filter labels it renders', () => {
     // Book titles and the search box are both free text a person types.
     expect(customers).toMatch(/const safe = escapeHtml\(f\.label\);/);
-    expect(customers).toMatch(/escapeHtml\(joinFilterLabels\(active\)\)/);
+    expect(customers).toMatch(/noneHtml\(\{ title: 'No buyers match these filters', line: `[^`]*\$\{clause\}/);
   });
 
   it('offers a way out for one filter and for all of them', () => {
@@ -170,26 +170,24 @@ describe('the empty buyer table', () => {
     // "Filtered to nothing" and "no buyers yet" need opposite advice, and giving
     // the wrong one sends the owner looking for a problem that is not there.
     expect(emptyFn).toMatch(/No buyers match these filters/);
-    expect(emptyFn).toMatch(/No buyers with an email yet/);
+    expect(emptyFn).toMatch(/Your first buyers/);
   });
 
   it('names the filters that emptied it', () => {
-    expect(emptyFn).toMatch(/none of them match \$\{clause\}/);
+    expect(emptyFn).toMatch(/none match \$\{clause\}/);
   });
 
   it('warns that the segment actions would reach nobody', () => {
     expect(emptyFn).toMatch(/would reach nobody/);
   });
 
-  it('uses the rich empty state with an icon and a call to action', () => {
-    expect(emptyFn.match(/empty-state sys-empty/g)).toHaveLength(2);
-    expect(emptyFn.match(/sys-empty-actions/g)).toHaveLength(2);
-    expect(emptyFn).toContain("on.click('clearCustomerFilters')");
-    expect(emptyFn).toContain("on.click('customerPullStripe')");
+  it('uses the shared empty pages, each with a way on', () => {
+    expect(emptyFn).toContain("press: ['clearCustomerFilters']");
+    expect(emptyFn).toContain("press: ['customerPullStripe']");
   });
 
-  it('counts the buyers that are hidden, in tabular figures', () => {
-    expect(emptyFn).toMatch(/<strong class="mono-num">\$\{n\}<\/strong> buyer/);
+  it('counts the buyers that are hidden', () => {
+    expect(emptyFn).toMatch(/You have \$\{n\} buyer/);
   });
 
   it('is rendered by the buyer table instead of the old one-line dead end', () => {

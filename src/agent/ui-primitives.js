@@ -254,5 +254,5 @@ export function stepLedgerHtml(steps = []) {
 export function emptyStateHtml(title, body, actionHtml = '') {
   const bodyText = body === undefined || body === null ? '' : String(body);
   const actions = actionHtml === undefined || actionHtml === null ? '' : String(actionHtml);
-  return `<div class="ag-empty"><strong class="ag-empty-title">${escapeHtml(title)}</strong>${bodyText ? `<p class="ag-empty-body">${escapeHtml(bodyText)}</p>` : ''}${actions ? `<div class="ag-empty-actions">${actions}</div>` : ''}</div>`;
+  return `<div class="pt-none"><strong>${escapeHtml(title)}</strong>${bodyText ? `<span>${escapeHtml(bodyText)}</span>` : ''}${actions}</div>`;
 }

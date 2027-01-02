@@ -37,8 +37,8 @@ describe('10 Additional UX/UI Improvements Suite (/ux-designer)', () => {
   });
 
   describe('3. Consignment Stores: Canonical Zero Blank State with Action CTA', () => {
-    it('renders .empty-state.sys-empty with 🏪 icon and primary button in renderStores()', () => {
-      expect(mainJs).toMatch(/class="empty-state sys-empty"[^>]*>[\s\S]*?🏪[\s\S]*?No consignment stores yet[\s\S]*?\+ Add consignment store/);
+    it('draws the shared first page with the book and its one button in renderStores()', () => {
+      expect(mainJs).toMatch(/firstHtml\(\{ tint: 'sky', covers: \[coverHtml\(getBook\(\)\)\][^\n]*Add a shop/);
     });
   });
 

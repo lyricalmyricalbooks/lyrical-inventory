@@ -17,13 +17,12 @@ describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
   });
 
   describe('Feature 14: Customer Directory & Mailing List Empty State', () => {
-    test('renderMailingList includes canonical .empty-state.sys-empty with ✉️ icon and CTAs', () => {
+    test('renderMailingList draws the shared first page with its way on', () => {
       const mlFn = customersJs.match(/function renderMailingList\(\)\s*\{([\s\S]*?)\n\}/);
       expect(mlFn).not.toBeNull();
-      expect(mlFn[1]).toMatch(/<div class="empty-state sys-empty"/);
-      expect(mlFn[1]).toMatch(/✉️/);
+      expect(mlFn[1]).toMatch(/firstHtml\(/);
       expect(mlFn[1]).toMatch(/Your newsletter list is empty/);
-      expect(mlFn[1]).toContain("on.click('addAllBuyersToMailingList')");
+      expect(mlFn[1]).toContain("press: ['addAllBuyersToMailingList']");
       expect(mlFn[1]).toMatch(/Add all buyers/);
     });
   });
@@ -39,9 +38,9 @@ describe('Milestone 2 UX Enhancements (Features 10–17)', () => {
       expect(customersJs).toMatch(/row\.classList\.add\('is-live'\)/);
     });
 
-    test('campaign drafts and sent lists render canonical sys-empty states with icons and CTAs', () => {
-      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📝[\s\S]*?No saved drafts/);
-      expect(customersJs).toMatch(/<div class="empty-state sys-empty"[\s\S]*?📣[\s\S]*?Nothing sent yet/);
+    test('campaign drafts and sent lists draw the shared empty pages', () => {
+      expect(customersJs).toMatch(/(first|none)Html\(\{[^}]*No saved drafts/);
+      expect(customersJs).toMatch(/(first|none)Html\(\{[^}]*Nothing sent yet/);
     });
   });
 

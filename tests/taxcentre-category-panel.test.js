@@ -92,7 +92,7 @@ describe('_tcRenderCategoryPanel', () => {
 
   it('renders an empty state and no footer when nothing is deductible', () => {
     const { body, foot } = render([{ isIncome: true, cat: 'Sales', baseAmount: 500 }]);
-    expect(body).toContain('empty-state');
+    expect(body).toContain('pt-none');
     expect(body).toContain('colspan="4"');
     expect(foot).toBe('');
   });

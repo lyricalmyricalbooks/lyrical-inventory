@@ -25,7 +25,7 @@
 .sk-ord-pill { height: 19px; width: 64px; border-radius: var(--os-r-pill); margin-bottom: 0; flex: 0 0 auto }
 .sk-ord-summary { height: 20px; width: 44%; border-radius: var(--os-r-pill); margin-bottom: 0 }
 .sk-ord-actions { height: 27px; width: 150px; border-radius: var(--os-r-field); margin-bottom: 0; flex: 0 0 auto }
-.orders-list, .web-empty { min-height: 230px }
+.orders-list { min-height: 230px }
 .apply-all-cta { justify-content: center }
 .order-card-top { align-items: flex-start; gap: 1rem }
 .order-identity { min-width: 0 }
@@ -105,7 +105,6 @@
 .web-stat-live .web-stat-label { margin-bottom: 0 }
 .web-stat-live.is-scanning { justify-content: center; gap: 6px }
 .order-card.is-skeleton { pointer-events: none;}
-.web-empty.success { border-color: var(--os-text-good); background: var(--os-mint) }
 .order-card:hover { border-color: var(--os-hair); box-shadow: var(--os-modal-shadow) }
 @media (max-width: 768px) {
   .web-orders-actions .btn, .order-actions .btn { flex: 1 1 auto }
@@ -180,7 +179,7 @@
 .wl-list > .wl-item:only-child { grid-column: 1 / -1 }
 .wl-title { margin: 0; text-wrap: balance; font-weight: 600; letter-spacing: -.02em }
 .web-orders-copy h2 { margin-bottom: .7rem; font-weight: 600; letter-spacing: -.02em }
-.web-empty strong, #tab-website .web-orders-copy h2 { font-weight: 600; letter-spacing: -.02em }
+#tab-website .web-orders-copy h2 { font-weight: 600; letter-spacing: -.02em }
 @media (max-width: 768px) {
   #tab-website .web-orders-status { grid-template-columns: repeat(3,minmax(0,1fr)) }
 }
@@ -232,7 +231,6 @@
 .order-card { display: grid; gap: 14px; margin: 0 0 var(--os-gap); padding: 20px 24px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .wl-latest h4 { margin: 0 0 8px; letter-spacing: -.015em; font: 600 15px/1.3 var(--os-font) }
 .order-card::before, #tab-website .apply-all-cta:disabled { display: none }
-#tab-website .orders-list > .empty-state { border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 @media (min-width: 769px) {
   .wl-card .wl-eyebrow { display: none }
   .wl-card .wl-status { margin: 4px 0 18px }

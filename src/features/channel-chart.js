@@ -10,6 +10,7 @@ import { escapeHtml } from '../lib/html.js';
 import { fmt, transferAmount } from '../lib/money.js';
 import { isTestBook } from '../lib/test-book.js';
 import { screens } from '../core/screens.js';
+import { firstHtml } from '../lib/parts.js';
 
 // Combined channel analytics on the "All Books" overview — collects structured
 // data grouped by currency so the view can render visually (stacked bars +
@@ -93,7 +94,7 @@ export function renderChannelAnalytics() {
   const byCur = window._allChData || {};
   const curKeys = Object.keys(byCur);
   if (!curKeys.length) {
-    draw(host, '<div class="empty-state"><div class="e-icon">📊</div><strong>No sales yet</strong><p>Once copies sell, this shows where: online, in person or through stores.</p></div>');
+    draw(host, firstHtml({ small: true, tint: 'mint', art: 'coins', title: 'No sales yet', line: 'Once copies sell, this shows where: online, in person or through shops.' }));
     return;
   }
   let cur = window._allChCur;

@@ -30,6 +30,7 @@ import { showToast } from '../lib/toast.js';
 import { getReconMemory, saveReconMemory } from '../core/stripe-memory.js';
 import { getInvoiceSettings } from '../core/invoice-records.js';
 import { screens } from '../core/screens.js';
+import { noneHtml } from '../lib/parts.js';
 
 async function reconcileSync() {
   const btn = document.getElementById('recon-sync-btn');
@@ -271,7 +272,7 @@ function renderReconcile() {
 
   const payments = window._reconPayments || [];
   if (!payments.length) {
-    draw(needsEl, '<div class="sp-empty"><span class="sp-empty-card" aria-hidden="true"></span><span>Press <b>Sync from Stripe</b> to pull your payments and see which ones still need logging.</span></div>');
+    draw(needsEl, noneHtml({ title: 'Your payments show here', line: 'Press Sync from Stripe to see which ones still need adding to your records.' }));
     matchedEl.innerHTML = '';
     if (toolbarEl) toolbarEl.style.display = 'none';
     return;
@@ -290,7 +291,7 @@ function renderReconcile() {
 
   let html = '';
   if (needs.length && !shown.length) {
-    html = `<div class="sp-empty sp-empty-short"><span>No payments match your search.</span><button type="button" class="btn sp-secondary" ${on.click('reconClearFilters')}>Clear search</button></div>`;
+    html = noneHtml({ title: 'No payments match your search', press: { label: 'Clear search', press: ['reconClearFilters'] } });
   } else {
     if (needYou.length) html += needTilesHtml(needYou);
     if (ready.length || confirmedNow.length) html += readyTileHtml(ready, confirmedNow);

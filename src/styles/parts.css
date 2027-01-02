@@ -97,10 +97,6 @@ table { border-radius: var(--os-r-field) }
 body::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); background-size: 200px 200px; opacity: .5 }
 .sys-container { container-type: inline-size }
 :where(.sys-target) { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center }
-.sys-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: .7rem }
-@container (max-width: 460px) {
-  .sys-empty-actions { flex-direction: column; align-items: stretch; width: min(100%, 280px) }
-}
 .r, .num, .price, .balance, .mono-num { font-feature-settings: "tnum" 1, "cv05" 1; font-variant-numeric: tabular-nums }
 .chip-status { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 1px 8px; font: 600 12.5px/1.3 var(--os-font); white-space: nowrap }
 .btn-hist-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; border-radius: var(--os-r-field); font-size: 12.5px; font-weight: 600; cursor: pointer }
@@ -267,8 +263,6 @@ tr.is-money-spotlit { outline-offset: -2px }
 tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: auto 44px }
 :where(.tbl tbody tr) { background: var(--os-tile) }
 .tbl-wrap.sys-sticky-head { overflow: clip }
-:where(.empty-state.sys-empty) { container-type: inline-size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem }
-.empty-state.sys-empty { padding: 2.75rem 1.25rem }
 .chip-status.amber { background: var(--os-apricot); color: var(--os-text-warn) }
 .chip-status.violet { background: var(--os-lilac); color: var(--os-ink) }
 .chip-status.gray { background: var(--os-inset); color: var(--os-second) }
@@ -304,8 +298,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .overlay.closing { animation: overlayOut .18s ease forwards }
 .hint-text.amber { color: var(--os-text-warn) }
 .save-indicator.show { opacity: 1; transform: none }
-:where(.empty-state) .e-icon { margin-bottom: .75rem }
-.empty-state .e-icon { opacity: .35 }
 @media (max-width: 768px) {
   .tab-author.on { display: none }
   .card-actions .field-note { max-width: none }
@@ -317,7 +309,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .skeleton-line:last-child { margin-bottom: 0 }
 .cf-detail-filter.is-active { border-color: var(--os-ink); background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
 .web-orders-copy .eyebrow { font-weight: 700; color: var(--os-ink); margin-bottom: .45rem }
-.web-empty .e-icon { justify-content: center }
 .sec-head.is-danger { --sec-accent: var(--os-text-bad) }
 .con-stat-bullet.gray { color: var(--os-muted) }
 .con-dot.active { color: var(--os-text-warn) }
@@ -349,7 +340,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .manual-link-hint.strong { background: var(--os-apricot); color: var(--os-text-warn) }
 .notif-device-fold .toggle-row { margin-top: 0 }
 .inv-disc-readout.is-warn { color: var(--os-text-warn) }
-.sc-empty .e-icon { color: var(--os-text-good) }
 @media (max-width: 768px) {
   [data-phone-fold] > .sec-head { display: flex }
   .is-phone-folded > .sec-head { margin-bottom: 0 }
@@ -416,8 +406,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 .wl-chip.is-neutral { background: var(--os-inset); color: var(--os-ink); --on: var(--os-tile) }
 .wl-shop-cover.is-empty { display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--os-muted) }
 .as-row.is-active { background: var(--os-inset); --on: var(--os-tile) }
-.empty-state.sys-empty > strong { font-size: 19px; font-weight: 600; line-height: 1.2; color: var(--os-ink) }
-:where(.empty-state.sys-empty) > span { max-width: 52ch; font-size: 14px; line-height: 1.45; color: var(--os-muted) }
 .tbl th.r { text-align: right }
 .tbl td.r { text-align: right; font-size: 13px }
 .tbl td.lead-cell { color: var(--os-ink) }
@@ -461,8 +449,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
 }
 .tbl tbody tr:last-child td { border-bottom: none }
 .tbl tbody tr.voided td { opacity: .35 }
-:where(.empty-state.sys-empty) .e-icon { display: flex; align-items: center; width: 56px; height: 56px; margin: 0 0 .35rem }
-.empty-state.sys-empty .e-icon { justify-content: center; opacity: 1 }
 .btn-hist-action.ship:hover { background: var(--os-tile); color: var(--os-ink) }
 .btn-hist-action.shipped:hover { background: var(--os-tile); border-color: var(--os-text-good) }
 .btn-hist-action.manage:hover { background: var(--os-tile); color: var(--os-ink); border-color: var(--os-line) }
@@ -529,7 +515,6 @@ tbody.sys-long-list > tr { content-visibility: auto; contain-intrinsic-size: aut
   :is(.tab-panel, .modal) .phone-records tr.phone-group-row > td:nth-child(5) { grid-column: span 2 }
 }
 #cust-body .money-cell, #cust-body .date-cell, #ml-body .date-cell, #cust-body td.r, #ml-body td.r { font-feature-settings: "tnum" 1, "zero" 1 }
-#all-books-list > .empty-state { grid-column: 1 / -1 }
 #phone-account-tools:empty, #pw-app:not(.pub-shell) .hdr-notif-btn, #pw-app:not(.pub-shell) .hdr-review-btn, #pw-app:not(.pub-shell) .hdr-search-btn, #d-profit-sharing-block.is-money-card > .sec-head, #pw-app:not(.pub-shell) .hdr-quicklog-btn { display: none }
 @media (max-width: 768px) {
   .pub-shell #phone-account-tools { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--os-hair) }
@@ -740,7 +725,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .pending-card > div:first-child { flex: 1; min-width: 0 }
 .modal input[type="color"]::-webkit-color-swatch-wrapper { padding: 0 }
 .modal input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--os-r-field) }
-#catalog-list:has(.empty-state), #test-catalog-list:has(.empty-state) { grid-template-columns: 1fr }
 .todo-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--os-gap); margin-bottom: 26px; grid-auto-columns: minmax(0, 1fr) }
 @supports (position-area: bottom span-left) {
   .cl-menu { inset: auto; position-area: bottom span-left; margin-top: 8px; position-try-fallbacks: flip-block }
@@ -760,7 +744,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 .store-shelf-books i { flex: 1 1 18px; max-width: 30px; min-width: 3px; height: var(--h); border-radius: var(--os-r-mini) var(--os-r-mini) 0 0; background: var(--os-sky) }
 .store-shelf-said b { font-weight: 600; color: var(--os-ink) }
 .todo-tile > small { grid-column: 1 / -1; justify-self: start; margin-top: -6px }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) :is(h3, h4, strong) { letter-spacing: -.02em }
 .bn-move-tile small { font: 500 13px/1.3 var(--os-font) }
 .bn-move-tile b { display: flex; align-items: baseline; gap: 8px; font: 700 24px/1.15 var(--os-font); letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 .bn-move-tile i { font-style: normal; opacity: .55 }
@@ -871,7 +854,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--os-ink) }
 }
 :is(#d-book-cover, .book-choice-card) .bn-cover { width: 54px; padding: 7px 5px 6px 9px; border-radius: var(--os-r-cover) }
 :is(#d-book-cover, .book-choice-card) .bn-cover b { font-size: 7.5px }
-#cust-sec-campaign .campaign-card-list:has(.empty, .empty-state, .sys-empty) { padding-block: 18px }
+#cust-sec-campaign .campaign-card-list:has(.empty) { padding-block: 18px }
 #today-tax:not([hidden]) .ic { flex: none; width: 22px; height: 22px }
 #dash-stores .tbl :is(th, td):first-child { width: 34% }
 #dash-stores .tbl :is(th, td):last-child { white-space: nowrap }
@@ -969,7 +952,6 @@ table thead, table thead tr { background: transparent; border-bottom: 1px solid 
 .dropzone { position: relative; padding: 22px 16px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 148px; justify-content: center; border: 2px dashed var(--os-line); border-radius: var(--os-r-small); background: var(--os-hover); --on: var(--os-tile) }
 .panel-label { font: 600 13px/1.4 var(--os-font) }
 .eyebrow { display: none }
-.empty-state { text-align: center; padding: 3rem 1rem; color: var(--os-muted); font-size: 14px; border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .money-pill, .exp-missing-pill { border: 0; border-radius: var(--os-r-pill); background: var(--os-apricot); color: var(--os-ink) }
 .stepper { border: 0; border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 .segmented-control { padding: 4px; border-radius: var(--os-r-pill); background: var(--os-inset); --on: var(--os-tile) }
@@ -1015,7 +997,6 @@ table thead, table thead tr { background: transparent; border-bottom: 1px solid 
 .todo-group > .sec-head { justify-content: flex-start; display: flex; align-items: center; gap: 10px }
 .todo-group .sec-head-title, .todo-group .sec-kicker { display: block; font: 600 19px/1.3 var(--os-font); letter-spacing: -.015em; color: var(--os-ink) }
 :is(.tc-vault-view-btn, .tc-trips-view-btn).active { background: var(--os-ink); color: var(--os-on-ink) }
-:where(.card) .empty-state { background: var(--os-hover); border-radius: var(--os-r-small); --on: var(--os-tile) }
 .ded-gap { display: flex; flex-direction: column; gap: 8px; border: 0; border-radius: var(--os-r-tile) }
 .ded-gap { padding: 20px !important }
 @media (max-width: 768px) {
@@ -1094,21 +1075,14 @@ table thead, table thead tr { background: transparent; border-bottom: 1px solid 
   #tc-sec-ledger > .sec-head, #tc-sec-ledger > .row-between { margin-top: 18px !important }
   #tc-expense-form-card .expense-grid { grid-template-columns: 1fr }
 }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) { padding: 36px 24px !important }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) { flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; display: flex; border: 0; background: none; --on: inherit }
 .exp-dropzone, .dropzone:not(:where(#tab-shipping, #tab-taxcenter) *) { border: 0; border-radius: var(--os-r-tile); background: var(--os-inset); --on: var(--os-tile) }
 .pending-card { flex-wrap: wrap; justify-content: space-between; gap: 16px; min-height: 68px; border-radius: var(--os-r-small); display: flex; margin: 0; border: 0; background: none; --on: inherit }
 .pending-card-meta, .pending-card-note { font: 400 13px/1.45 var(--os-font); color: var(--os-second) }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) :is(h4, strong) { margin: 0 !important; color: var(--os-ink) !important }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) p { margin: 0 }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) p { max-width: 46ch !important; font: 400 14px/1.5 var(--os-font) !important; color: var(--os-second) !important }
 div:has(> .pending-card) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 6px 24px }
 :is(#tab-history > .row-between .section-hed, #tab-sheets > .sec-head .section-hed, #tab-webanalytics > .sec-head .section-hed, #tab-help .help-page > .section-hed, #tab-consignment #con-sec-stores > .sec-head .section-hed, #tab-todo > .sec-head .section-hed, #tab-qrcodes > .sec-head .section-hed, #tab-booknet > .sec-head .section-hed) { display: none }
 .bank-recon-diff.is-ok { background: var(--os-mint) }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .btn { width: auto; margin-top: 10px }
 .catalog-actions .danger-btn { background: none; color: var(--os-dot-bad) }
 .cs-tile.is-ok { color: var(--os-ink); background: var(--os-inset); --on: var(--os-tile) }
-.finder-list > .empty-state { grid-column: 1 / -1; min-height: 0 }
 .recon-fold-body .lead-note { max-width: none; margin: 0 0 14px }
 .recon-fold-body .lead-note { font: 400 14px/1.5 var(--os-font) !important }
 .pending-card + .pending-card { border-top: 1px solid var(--os-hair) }
@@ -1119,7 +1093,6 @@ div:has(> .pending-card) { display: grid; grid-template-columns: minmax(0, 1fr);
 @media (min-width: 1024px) {
   #d-pending-expenses-list .pending-card .pill.amber, #d-pending-expenses-list .pending-card ~ .pending-card .btn.outline { display: none }
 }
-.rf:has(> .finder-gate.is-start):not(:has(> .finder-gate[hidden])) .finder-list > .empty-state { display: none }
 #settings-sec-catalog .sec-head { margin-bottom: 18px }
 #settings-sec-catalog .section-subcopy { font: 400 14px/1.5 var(--os-font) }
 @media (min-width: 769px) {
@@ -1146,13 +1119,11 @@ div:has(> .pending-card) { display: grid; grid-template-columns: minmax(0, 1fr);
 @media (max-width: 768px) {
   .todo-tile > small { padding-inline: 8px }
 }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) :is(h3, h4, strong) { font: 600 19px/1.3 var(--os-font) !important }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) > span { max-width: 46ch; font: 400 14px/1.5 var(--os-font); color: var(--os-second) }
 @media (max-width: 768px) {
   .phone-section-picker > select { padding-right: 56px }
 }
 #cust-sec-mailing .tbl-wrap:has(.sys-empty-row) { border-radius: var(--os-r-tile); background: var(--os-hover); --on: var(--os-tile) }
-#cust-sec-mailing .sys-empty-row :is(td, .empty-state) { border-radius: var(--os-r-tile); background: none; border: 0; --on: inherit }
+#cust-sec-mailing .sys-empty-row :is(td) { border-radius: var(--os-r-tile); background: none; border: 0; --on: inherit }
 @media (max-width: 768px) {
   #d-pending-expenses-list .pending-card-head > .pill { display: none }
   #cust-sec-mailing > .card > .row-between { display: grid; grid-template-columns: minmax(0, 1fr) }
@@ -1177,7 +1148,6 @@ html:has(.overlay[style*="flex"]) { background: color-mix(in srgb, var(--os-grou
 .store-shelf-books.is-bare { height: 28px }
 .bk-online .tbl-wrap { margin: 20px 0 0 !important }
 .bk-online .tbl-wrap { border-radius: var(--os-r-tile); background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon { place-items: center; position: relative; isolation: isolate; display: grid; color: var(--os-ink); opacity: 1; font-size: 24px; line-height: 1; width: 72px; height: 72px; margin: 10px 0 14px; border-radius: var(--os-r-tile); background: none; --on: inherit }
 @media (min-width: 769px) and (max-width: 1279px) {
   .hist-ledger :is(.ch-badge, .chip-status) { max-width: 100%; white-space: normal }
   .hist-ledger .chip-status { padding-inline: 8px }
@@ -1197,20 +1167,16 @@ html:has(.overlay[style*="flex"]) { background: color-mix(in srgb, var(--os-grou
   .todo-tile > span:not(.bn-tile-ic) { min-width: 0; font-size: 13px }
 }
 .modal .form-group > small { display: block; margin-top: 6px; font: 400 13px/1.4 var(--os-font); color: var(--os-second) }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon::after { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--os-sky); content: "" }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon::before { position: absolute; z-index: -1; inset: 5px; border-radius: var(--os-r-tile); background: var(--os-lilac); transform: translate(-32px, 7px) rotate(-14deg); content: "" }
 @media (min-width: 1024px) {
   .exp-ledger tbody .date-cell { align-items: center; gap: 12px; display: flex }
 }
-#cust-sec-mailing .tbl-wrap:has(.sys-empty-row) .sys-empty-actions { display: none !important }
 @media (max-width: 768px) {
   #cust-sec-mailing > .card > .row-between > :last-child { display: grid !important }
 }
 .modal .pos-discount-btn .mono-num { font: 700 15px/1.2 var(--os-font) }
 .sf-cur > .sp-note.is-warn { background: var(--os-apricot); color: var(--os-ink) }
 .sf-cur > .sp-note.is-warn * { color: inherit }
-.empty-state:not(:where(#tab-shipping, #tab-taxcenter) *) .e-icon .ic { width: 26px; height: 26px }
-:is(.modal, .rail-empty) .e-icon { width: 56px; height: 56px; border-radius: var(--os-r-small) }
+:is(.modal) .e-icon { width: 56px; height: 56px; border-radius: var(--os-r-small) }
 .cs-tiles .cs-tile.is-warn { background: var(--os-tile); color: var(--os-ink); --on: var(--os-inset) }
 .bx-tbl .bx-col-actions .lead-emoji { margin: 0 }
 @media (min-width: 769px) {
@@ -1233,7 +1199,6 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 #m-prompt .form-group { margin: 4px 0 8px; padding: 0; overflow: visible }
 #campaign-wizard-card .g3 { gap: 16px }
 #campaign-wizard-card .g3 { margin-bottom: 20px !important }
-:is(#stores-list, #invoices-list) > .empty-state { border-radius: var(--os-r-tile); background: var(--os-tile); --on: var(--os-inset) }
 #d-be-pill.pill { display: none }
 @media (max-width: 768px) {
   #m-import .tbl-wrap { overflow: visible; border: 0; background: none; --on: inherit }
@@ -1382,3 +1347,14 @@ html:has(.overlay[style*="flex"] ~ .overlay[style*="flex"]) { background: color-
 .bn-cal-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px }
 .bn-tip { position: fixed; inset: auto; width: max-content; max-width: 280px; margin: 0; padding: 8px 12px; border: 0; border-radius: var(--os-r-field); background: var(--os-rail); color: var(--os-rail-ink); font: 500 13px/1.4 var(--os-font); text-wrap: pretty; white-space: pre-line; overflow: hidden; pointer-events: none }
 [data-theme="dark"] .bn-tip { background: var(--os-ink); color: var(--os-on-ink) }
+
+/* The shared empty pages (one-parts.css) where they stand in this app: across a grid of cards, and on a tile of
+   their own when the list has none. A coloured one in a table takes the table's own tile away. */
+:is(#all-books-list, #catalog-list, #test-catalog-list, .finder-list) > :is(.pt-first, .pt-none) { grid-column: 1 / -1 }
+.rf:has(> .finder-gate.is-start):not(:has(> .finder-gate[hidden])) .finder-list > :is(.pt-first, .pt-none) { display: none }
+:is(#stores-list, #invoices-list, #all-books-list, #catalog-list, .orders-list, .finder-list) > .pt-none { border-radius: var(--os-r-tile); background: var(--os-tile) }
+.tbl-wrap:has(> .tbl > tbody > :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) .pt-first) { padding: 0; background: none; box-shadow: none }
+.tbl-wrap > .tbl.tbl:has(> tbody > :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) .pt-first), .tbl-wrap > .tbl.tbl > tbody:has(> :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) .pt-first) { display: block; width: 100%; border: 0; background: none; --on: inherit }
+.tbl-wrap > .tbl.tbl > tbody > :is(.sys-empty-row, .hist-empty-row, .ledger-empty-row) > td:has(> .pt-first) { display: block; width: 100%; padding: 0 !important }
+#tab-dashboard .tbl-wrap > .tbl.tbl .sys-empty-row > td:has(> .pt-first) { width: 100% !important; max-width: none; padding: 0 !important }
+.pub-shell #tab-history #hist-body:has(> .hist-empty-row .pt-first) { border: 0; background: none }

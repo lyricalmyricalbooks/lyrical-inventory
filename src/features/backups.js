@@ -25,6 +25,7 @@ import { showToast } from '../lib/toast.js';
 import { withButtonLoading } from '../lib/busy-button.js';
 import { getInvoiceSettings, saveInvoiceSettingsObj } from '../core/invoice-records.js';
 import { cloud } from '../data/cloud.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 let systemBackups = [];
 const SYSTEM_BACKUP_KEY = 'systemBackups';
@@ -313,15 +314,7 @@ function renderSystemBackups() {
     draw(body, `
       <tr class="sys-empty-row">
         <td colspan="4">
-          <div class="empty-state sys-backup-empty-state">
-            <div class="e-icon" aria-hidden="true">💾</div>
-            <strong>No online copies yet</strong>
-            <p>The app saves everything once a day. You can also save a copy right now.</p>
-            <button type="button" class="btn sm gold" ${on.click('createSystemBackup', 'manual')} title="Save a copy of everything now">
-              <span aria-hidden="true">💾</span>
-              <span>Save a copy now</span>
-            </button>
-          </div>
+          ${firstHtml({ small: true, tint: 'sky', art: 'shield', title: 'No online copies yet', line: 'The app saves everything once a day. You can also save a copy right now.', main: { label: 'Save a copy now', press: ['createSystemBackup', 'manual'] } })}
         </td>
       </tr>
     `);
@@ -606,7 +599,7 @@ function renderBookRestorePicker() {
   const { snapshot } = _bookRestoreCtx;
   const ids = Object.keys(snapshot.BOOKS);
   if (!ids.length) {
-    draw(host, '<div class="empty-state">There are no books in this backup.</div>');
+    draw(host, noneHtml({ title: 'There are no books in this backup' }));
     return;
   }
 

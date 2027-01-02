@@ -1218,7 +1218,7 @@
       <div class="web-stat web-stat-live"><span class="web-stat-label">Already applied</span><strong class="web-stat-value">0</strong><span class="web-stat-sub">None recorded from this scan</span></div>
       <div class="web-stat web-stat-live"><span class="web-stat-label">Last Gmail scan</span><strong class="web-stat-value">Never</strong><span class="web-stat-sub">Press Scan Gmail to check</span></div>
     </div>
-    <div id="orders-list" class="orders-list"><div class="empty-state web-empty"><div class="e-icon">📬</div><strong>Ready to scan for new orders</strong><span>Press “Scan Gmail” to look for this book’s orders.</span></div></div>
+    <div id="orders-list" class="orders-list"><div class="pt-none"><strong>Ready to look for new orders</strong><span>Press Scan Gmail to look for this book’s orders.</span></div></div>
     <button class="btn gold apply-all-cta" id="apply-all-btn" data-action='["applyAll"]' disabled aria-describedby="apply-all-hint">Apply all new orders</button>
     <p class="apply-all-hint" id="apply-all-hint">Scan Gmail first to find new orders.</p>
     <div class="log-console" id="log-web"></div>
@@ -1405,7 +1405,7 @@
         <input type="password" id="stripe-fees-key" placeholder="rk_live_… or sk_live_…" autocomplete="off">
         <span class="sp-set-note">A read-only restricted key is enough. <a href="https://dashboard.stripe.com/apikeys/create" target="_blank" rel="noopener">Create one in Stripe</a></span>
       </div>
-      <div class="empty-state sys-empty" id="stripe-fees-empty"><div class="e-icon" aria-hidden="true">📊</div><strong>No fees yet</strong><span>Press <b>Fetch Stripe fees</b> to see each year.</span></div>
+      <div class="pt-none" id="stripe-fees-empty"><strong>No fees yet</strong><span>Press Fetch Stripe fees to see each year.</span></div>
       <div id="stripe-fees-results-wrap" style="display:none;"></div>
       <div class="sp-actions" id="stripe-fees-actions">
         <button class="btn sp-primary" id="stripe-fees-insert-btn" data-action='["insertStripeFeesIntoLedger"]' style="display:none;">File in ledger</button>
@@ -1447,7 +1447,7 @@
     </div>
 
     <!-- Find, narrow, then write to them: one row. On a phone the lists fold behind Filter. -->
-    <div class="cust-bar">
+    <div class="cust-bar" id="cust-bar">
     <div class="cust-fold cust-filter-fold">
     <button type="button" class="btn cust-fold-toggle" id="cust-filter-toggle" aria-expanded="false" aria-controls="cust-filter-body" data-action='["toggleCustFold","$this"]'>Filter</button>
     <div class="cust-fold-body" id="cust-filter-body">
@@ -1503,7 +1503,7 @@
          and hidden entirely when no filter is on. -->
     <div id="cust-active-filters" class="seg-filter-bar" role="status" aria-live="polite" hidden></div>
 
-    <div id="cust-stripe-status" style="font-size:12.5px;color:var(--os-muted);margin-bottom:10px;min-height:14px;line-height:1.5;"></div>
+    <div id="cust-stripe-status" style="font-size:12.5px;color:var(--os-muted);margin-bottom:10px;line-height:1.5;"></div>
     <div class="tbl-wrap sys-sticky-head cust-tbl-wrap"><table class="tbl">
       <thead><tr><th>Name</th><th>Email</th><th class="r">Orders</th><th class="r">Units</th><th>Books</th><th class="r">Spent</th><th>Last order</th><th>Source</th><th>Action</th></tr></thead>
       <tbody id="cust-body"></tbody>
@@ -1813,12 +1813,12 @@
       </div>
       <div class="sec-head-badges">
         <button class="btn" data-action='["openBulkSend"]' title="Send books to several stores at once">Send to several</button>
-        <button class="btn gold" data-action='["openM","add-store"]'>+ Add store</button>
+        <button class="btn gold" id="stores-add-btn" data-action='["openM","add-store"]'>+ Add store</button>
       </div>
     </div>
     <!-- Phone: figures and filter chips above the store queue (renderStoresPhoneHead). -->
     <div class="stores-phone-head" id="stores-phone-head"></div>
-    <div id="stores-list"><div class="empty-state"><div class="e-icon">🏪</div>No stores yet.<div style="margin-top:12px;"><button class="btn gold" data-action='["openM","add-store"]'>+ Add store</button></div></div></div>
+    <div id="stores-list"></div>
   </div>
 
   <!-- INVOICES (publisher only) -->
@@ -1835,7 +1835,7 @@
         <button class="btn gold" data-action='["openCreateInvoice"]'>+ New invoice</button>
       </div>
     </div>
-    <div id="invoices-list"><div class="empty-state"><div class="e-icon">📄</div><strong>No invoices yet</strong><p>Bill a store for the copies it sold, or anyone else who owes you.</p><button class="btn gold" data-action='["openCreateInvoice"]'>+ New invoice</button></div></div>
+    <div id="invoices-list"></div>
   </div>
 
   <div class="overview-section" id="con-sec-ledger" data-con-section="ledger">
@@ -2446,9 +2446,7 @@
     <div class="tc-lightbox-viewport" id="tc-lightbox-viewport" style="display:flex;align-items:center;justify-content:center;transition:transform 0.2s ease;">
       <img id="tc-lightbox-img" src="" alt="Receipt preview" style="max-width:100%;max-height:56vh;object-fit:contain;border-radius:var(--os-r-field);box-shadow:none;display:none;">
       <canvas id="tc-lightbox-canvas" style="max-width:100%;max-height:56vh;border-radius:var(--os-r-field);box-shadow:none;display:none;"></canvas>
-      <div id="tc-lightbox-loading" class="empty-state" style="padding:40px 20px;">
-        <div class="e-icon">⏳</div>
-        <div>Loading receipt preview…</div>
+      <div id="tc-lightbox-loading" class="pt-none" role="status"><strong>Opening the receipt</strong>
       </div>
     </div>
   </div>
@@ -3160,9 +3158,8 @@
            finder into this element when the tab opens; this is only what shows
            for the moment before it does. -->
       <div id="email-panel-gmail" role="tabpanel" aria-labelledby="email-tab-gmail">
-        <div class="email-zero-state">
-          <div class="spinner" aria-hidden="true"></div>
-          <div class="email-zero-state-sub">Opening your receipt finder…</div>
+        <div class="pt-none" role="status">
+          <strong>Opening your receipt finder</strong>
         </div>
       </div>
 
@@ -3210,10 +3207,9 @@
         </div>
         <div class="email-chips-container" id="email-direct-chips" role="group" aria-label="Quick Gmail search presets"></div>
         <div id="email-direct-list-wrap" class="email-results-viewport" tabindex="0" role="region" aria-label="Gmail emails to archive without AI">
-          <div class="email-zero-state">
-            <div class="email-zero-state-icon" aria-hidden="true">🗂️</div>
-            <div class="email-zero-state-title">Pick the emails to keep</div>
-            <div class="email-zero-state-sub">Choose a period above or type a shop's name. Tick the emails you want, then save them with their attachments.</div>
+          <div class="pt-none">
+            <strong>Pick the emails to keep</strong>
+            <span>Choose a period above or type a shop's name. Tick the emails you want, then save them with their attachments.</span>
           </div>
         </div>
       </div>
@@ -3690,11 +3686,7 @@
         <div id="zonos-duty-card" class="zonos-duty-card" style="display:none;"></div>
         <div class="ship-results-group ship-results-group--rates">
           <div class="sect">Carrier rates comparison</div>
-          <div id="ship-results-placeholder" class="empty-state ship-empty-state">
-            <div class="e-icon" aria-hidden="true">📦</div>
-            <strong>Ready to quote postage</strong>
-            <p class="ship-empty-copy">Confirm the recipient and box on the left, then press <strong>Get postage rates</strong> (or pick one carrier tile) to compare prices and buy a label.</p>
-          </div>
+          <div id="ship-results-placeholder" class="pt-none"><strong>Ready to quote postage</strong><span>Check the recipient and box on the left, then press Get postage rates, or pick one carrier, to compare prices and buy a label.</span></div>
 
           <!-- Loading State -->
           <div id="ship-results-loading" style="display:none; flex-direction:column; gap:12px; padding:12px 0;">
@@ -4785,12 +4777,7 @@
         <thead><tr><th>Date</th><th>Type</th><th class="r">Books</th><th class="r">Actions</th></tr></thead>
         <tbody id="system-backup-list">
           <tr class="sys-empty-row"><td colspan="4">
-            <div class="empty-state sys-empty">
-              <div class="e-icon" aria-hidden="true">💾</div>
-              <strong>No online copies yet</strong>
-              <p>The app saves everything once a day. You can also save a copy right now.</p>
-              <button class="btn gold sm" data-action='["createSystemBackupNow"]'>Save a copy now</button>
-            </div>
+            <div class="pt-none"><strong>No online copies yet</strong><span>The app saves everything once a day. You can also save a copy right now.</span><button type="button" class="pt-btn is-small" data-action='["createSystemBackupNow"]'>Save a copy now</button></div>
           </td></tr>
         </tbody>
       </table>

@@ -31,6 +31,7 @@ import { $ } from '../lib/dom.js';
 import { isAuthor } from '../core/session.js';
 import { showToast } from '../lib/toast.js';
 import { screens } from '../core/screens.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 /** Modals the inbox steps aside for; it comes back when they close. */
 const HAND_OFF_MODALS = ['edit-expense', 'recover-website-order'];
@@ -380,13 +381,9 @@ function detailHtml(item) {
 
 function emptyDetailHtml(summary) {
   const clear = !summary.total;
-  return `<div class="empty-state sys-empty ri-empty">
-      <div class="e-icon" aria-hidden="true">${clear ? '✓' : '←'}</div>
-      <strong>${clear ? 'All caught up' : 'Pick one from the list'}</strong>
-      <span>${clear
-    ? 'Nothing is waiting for review. New receipts and shipping labels the app finds will show up here.'
-    : 'Choose a receipt or label to see what the app found and what to do with it.'}</span>
-    </div>`;
+  return (clear
+    ? firstHtml({ small: true, tint: 'mint', art: 'star', title: 'All caught up', line: 'New receipts and shipping labels the app finds show here.' })
+    : noneHtml({ title: 'Pick one from the list', line: 'You’ll see what the app found and what to do with it.' }));
 }
 
 function maybeHydrateSelectedShippoEmail(selected) {

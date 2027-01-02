@@ -6,7 +6,7 @@
 // are in consignment-moves.js.
 import { moreIconHtml } from '../lib/more-icons.js';
 import { activeBook, BOOK_LIST, getBook, getState, states } from '../core/store.js';
-import { cornerIconHtml, moveHtml, personHtml, storeBarHtml } from './bento.js';
+import { cornerIconHtml, coverHtml, moveHtml, personHtml, storeBarHtml } from './bento.js';
 import { addShop, shipToStore, shipToStores } from '../actions/consignment-moves.js';
 import { storeStepsHtml } from './store-next-step.js';
 import { collectUniqueConsignmentStores, storeBalanceComparison, storeBalanceSlug } from '../lib/consignment.js';
@@ -26,6 +26,7 @@ import { shopBoxes } from '../core/lazy-screens.js';
 import { storeById } from '../core/store-ledger.js';
 import { screens } from '../core/screens.js';
 import { fillConsignCurrencySelect } from '../lib/currency-menu.js';
+import { firstHtml } from '../lib/parts.js';
 
 // The shop whose Edit or Send books pop-up is open.
 let activeId = null;
@@ -191,15 +192,10 @@ export function addStore() {
 export function renderStores() {
   const s = getState(), el = $('stores-list'), book = getBook(), cur = book.currency;
   screens.setConTabCount('stores', s.stores.length);
+  // With no shop yet the big empty page has the one button.
+  const add = $('stores-add-btn'); if (add) add.hidden = !s.stores.length;
   if (!s.stores.length) {
-    draw(el, `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">🏪</div>
-      <h3>No consignment stores yet</h3>
-      <p>Add a shop that carries this book. You’ll see what is on its shelf, what it sold and what it owes you.</p>
-      <div class="empty-actions">
-        <button class="btn gold" ${on.click('openM', 'add-store')}>+ Add consignment store</button>
-      </div>
-    </div>`);
+    draw(el, firstHtml({ tint: 'sky', covers: [coverHtml(getBook())], title: 'Send this book out', line: 'Add a shop that carries it. You’ll see what is on its shelf, what it sold and what it owes you.', main: { label: 'Add a shop', press: ['openM', 'add-store'] } }));
     return;
   }
   // ⚡ Bolt Optimization: tally the ledger ONCE per render, grouped by store,

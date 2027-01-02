@@ -20,6 +20,7 @@ import { tcLedgerSearchInput, tcLedgerTypeFilter, tcYearChange } from './tax-led
 import { _fxRateCache } from '../core/exchange-rates.js';
 import { TAX_CENTER } from '../core/tax-book.js';
 import { $ } from '../lib/dom.js';
+import { firstHtml, noneHtml } from '../lib/parts.js';
 
 // ── Recurring subscriptions ─────────────────────────────────────────────────
 // The panel is a small ledger of its own: each row is a standing commitment,
@@ -318,16 +319,7 @@ function _tcRenderRecurringSubscriptions() {
     if (wrap) wrap.style.display = 'none';
     if (empty) {
       empty.style.display = '';
-      draw(empty, `
-        <div class="empty-state">
-          <div class="e-icon">🔁</div>
-          <span class="tc-empty-desk">No recurring costs tracked yet. Add hosting, software or rent once and it
-          posts itself to the ledger every period.</span>
-          <span class="tc-empty-phone">No subscriptions yet.</span>
-          <div class="tc-empty-action">
-            <button class="btn gold" ${on.click('openRecurringEditor')}>+ Add subscription</button>
-          </div>
-        </div>`);
+      draw(empty, firstHtml({ small: true, tint: 'sky', art: 'calendar', title: 'No subscriptions yet', line: 'Add hosting, software or rent once. It then goes into your costs every period.', main: { label: 'Add a subscription', press: ['openRecurringEditor'] } }));
     }
     recBody.innerHTML = '';
     return;
@@ -343,7 +335,7 @@ function _tcRenderRecurringSubscriptions() {
     );
     return _tcRecurringRowHtml(r.s, now, baseCurrency, sugResult.bySubId.get(r.s.id) || [], health);
   }).join('')
-    || `<tr><td colspan="7"><div class="empty-state" style="padding:1rem;">Nothing in this view. <button type="button" class="rec-charge-link" ${on.click('tcSetRecurringFilter', 'all')}>Show all</button></div></td></tr>`);
+    || `<tr><td colspan="7">${noneHtml({ title: 'Nothing in this view', press: { label: 'Show all', press: ['tcSetRecurringFilter', 'all'] } })}</td></tr>`);
 }
 
 export {

@@ -270,8 +270,8 @@ describe('renderHist wiring', () => {
   it('shows a no-match empty state with a way back rather than the never-sold one', () => {
     expect(mainJs).toContain('histNoSearchMatchHtml(describedSearch)');
     const fn = mainJs.slice(mainJs.indexOf('function histNoSearchMatchHtml'));
-    expect(fn.slice(0, 600)).toContain('empty-state sys-empty');
-    expect(fn.slice(0, 600)).toContain("on.click('clearHistSearch')");
+    expect(fn.slice(0, 600)).toContain('noneHtml(');
+    expect(fn.slice(0, 600)).toContain("press: ['clearHistSearch']");
   });
 
   it('escapes the query before it reaches the page', () => {

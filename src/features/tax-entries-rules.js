@@ -7,6 +7,7 @@ import { addExpenseRule, cleanExpenseRules, findExpenseRule, removeExpenseRule }
 import { escapeHtml } from '../lib/html.js';
 import { confirmDialog } from '../lib/modal.js';
 import { showToast } from '../lib/toast.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── TAX CENTER LOGIC
 export const TC_CATEGORIES = [
@@ -254,7 +255,7 @@ export function renderExpenseRules() {
 
   const rules = cleanExpenseRules(TAX_CENTER.expenseRules);
   if (!rules.length) {
-    draw(list, '<div class="empty-state" style="padding:1rem;">No rules yet. Try one for a shop you buy from often, like "Canva" under Software &amp; Subscriptions.</div>');
+    draw(list, noneHtml({ title: 'No rules yet', line: 'Try one for a shop you buy from often, like “Canva” under Software & Subscriptions.' }));
     return;
   }
   const rows = [...rules]

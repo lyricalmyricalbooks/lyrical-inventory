@@ -9,6 +9,11 @@
   --os-apricot: #ffcca2; --os-mint: #a9e8c6; --os-sky: #b0dcff; --os-lilac: #f0c7f9; --os-red: #ffd9d1; --os-on-colour: #1f1e1b;
   --os-dot-needs: #f08a3c; --os-dot-good: #33a868; --os-dot-bad: #d64938; --os-focus: #23588a;
   --os-text-good: #17653c; --os-text-warn: #834b14; --os-text-bad: #a8372a;
+  --os-danger: #a8372a; --os-on-danger: #ffffff;
+  /* charts: the one that matters now, and the rest */
+  --os-chart: #13805a; --os-chart-soft: #aed4c6;
+  /* a book keeps its own colour at night */
+  --os-book-mint: #a9e8c6; --os-book-sky: #b0dcff; --os-book-lilac: #f0c7f9; --os-book-apricot: #ffcca2; --os-book-ink: #1f1e1b;
   /* menu */
   --os-rail: #1f1e1b; --os-rail-ink: #efede8; --os-rail-text: rgba(239, 237, 232, 0.78); --os-rail-faint: rgba(239, 237, 232, 0.6);
   --os-rail-lit: rgba(239, 237, 232, 0.14); --os-rail-hover: rgba(239, 237, 232, 0.08); --os-rail-w: 252px; --os-rail-row: 40px;
@@ -32,4 +37,5 @@
   --os-ink: #efede8; --os-second: #c9c5bb; --os-muted: #a9a498; --os-on-ink: #1f1e1b; --os-ink-hover: #ffffff;
   --os-apricot: #54351a; --os-mint: #1e402f; --os-sky: #233a51; --os-lilac: #432f48; --os-red: #5c2e26; --os-on-colour: #efede8;
   --os-dot-needs: #f8a052; --os-focus: #a9d3f7; --os-text-good: #a9e8c6; --os-text-warn: #ffcca2; --os-text-bad: #ffb3a5; --os-rail: #0f0e0d;
+  --os-chart: #35a876; --os-chart-soft: #2c5a46;
 }

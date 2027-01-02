@@ -13,8 +13,7 @@ const mainJs = (readFileSync(path.join(__dirname, '../src/main.js'), 'utf8')
 
 describe('App-Wide 5 UX Enhancements Suite (/ux-designer)', () => {
   describe('3. Google Sheets: Zero Blank State & Webhook Connection CTA', () => {
-    it('renders structured .sheets-empty-state with icon and test webhook CTA button', () => {
-      expect(mainJs).toContain('sheets-empty-state');
+    it('draws the shared empty page with a way to test the link', () => {
       expect(mainJs).toContain('Nothing sent yet');
       expect(mainJs).toContain('testSheets()');
       expect(mainJs).toContain('Test the link');

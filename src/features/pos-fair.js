@@ -12,6 +12,7 @@ import { fairTableLeft, posBaseUnit, posOnHandFor, posRenderOversellNote, posSto
 import { convertCurrency, currencyToCode, getPOSCurrencies, posFormat } from './pos-money.js';
 import { fairHere, till } from './pos-state.js';
 import { renderFairSyncPill } from './sync-status.js';
+import { noneHtml } from '../lib/parts.js';
 
 // ── FAIR MODE (phones) ────────────────────────────────────────────────────
 // The register as a stall tool: big tiles, one pinned Charge button, and a
@@ -33,7 +34,7 @@ export function renderFairMode(booksArr, titleCount, cartRows, totalText) {
     const priceText = converted === null ? posFormat(base.unit, sourceCode) : posFormat(converted, till.currency);
     const stock = posStockView({ onHand: posOnHandFor(book.id), inCart: qty });
     return fairTileHtml({ id: book.id, title: book.title || 'Untitled', priceText, qty, stock, accent: book.accent, atTable: table && book.id in table ? Math.max(0, table[book.id] - qty) : null });
-  }).join('') || '<p class="fm-empty">No books to sell yet. Add a book to your catalogue, or add a book for the table on a larger screen.</p>');
+  }).join('') || noneHtml({ title: 'No books to sell yet', line: 'Add one to your catalogue, or for the table on a larger screen.' }));
   // Currency switch: same list and state as the full checkout's selector.
   const ccy = $('fm-currency');
   if (ccy) {

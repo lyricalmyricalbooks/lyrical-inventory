@@ -20,6 +20,7 @@ import { nextPhoneBooksSort, phoneBooksHtml } from '../lib/phone-books.js';
 import { storageGet, storageSet } from '../data/device.js';
 import { isTestBook } from '../lib/test-book.js';
 import { promisedPreorders } from '../lib/website-link.js';
+import { firstHtml } from '../lib/parts.js';
 
 // The all-books overview is the app's landing screen and it is visible from
 // first paint, but updateAllOverview() only runs once loadAllBooks() has pulled
@@ -53,14 +54,7 @@ function catalogueSkeletonHtml(rows = 3) {
 // Loaded, and there genuinely are no books. Distinct from the skeleton above:
 // one says "wait", this one says "there is nothing here and here is what to do".
 function catalogueEmptyHtml() {
-  return `<div class="empty-state sys-empty">
-      <div class="e-icon" aria-hidden="true">\ud83d\udcda</div>
-      <strong>No books in your catalogue yet</strong>
-      <span>Every title you add gets its own stock count, sales history and consignment ledger, and they all roll up onto this screen.</span>
-      <div class="sys-empty-actions">
-        <button class="btn gold lg" ${on.click('switchTab', 'sheets')}>\u2699 Open settings to add a book</button>
-      </div>
-    </div>`;
+  return firstHtml({ tint: 'sky', art: 'shelf', title: 'Add your first book', line: 'Each title gets its own stock count, sales and shops, and they all add up on this page.', main: { label: 'Add a book', press: ['switchTab', 'sheets'] } });
 }
 
 // Painted immediately at boot so the landing screen is never blank. Safe to call
